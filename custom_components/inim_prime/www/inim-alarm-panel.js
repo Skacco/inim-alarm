@@ -2886,8 +2886,10 @@ class InimAlarmPanel extends HTMLElement {
       ? `<h2>${t("Temperature, ultime 24 ore")}</h2><div class="slot" data-card="${THERMO_GRAPH}"></div>` : "";
     if (!tiles && !shutters && !thermo && !graph && !cams && !radios && !terms && !sysParts.length) return "";
     // "Riordina" next to each section title (one mode for all of them)
-    const reorderBtn = edit || !this._hass.user?.is_admin ? "" : `<button class="small rbtn ${this._reorder ? "sel" : ""}" data-reorder>
-      <ha-icon icon="${this._reorder ? "mdi:check" : "mdi:swap-horizontal"}"></ha-icon>${t(this._reorder ? "Fatto" : "Riordina")}</button>`;
+    // only the icon; the words stay in the tooltip
+    const reorderBtn = edit || !this._hass.user?.is_admin ? "" : `<button class="small rbtn ${this._reorder ? "sel" : ""}" data-reorder
+      title="${t(this._reorder ? "Fatto" : "Riordina")}" aria-label="${t(this._reorder ? "Fatto" : "Riordina")}">
+      <ha-icon icon="${this._reorder ? "mdi:check" : "mdi:swap-horizontal"}"></ha-icon></button>`;
     const head = (title) => `<h2 class="rhead"><span>${t(title)}</span>${reorderBtn}</h2>`;
     return `
       ${edit && this._hass.user?.is_admin ? `<div class="hint two"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span>
@@ -5598,7 +5600,8 @@ const STYLE = `
   h2.rhead > span { flex: 1; }
   .rbtn { display: inline-flex; align-items: center; gap: 4px; text-transform: none; letter-spacing: 0; font-weight: 500; }
   .rbtn.sel { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
-  .rbtn ha-icon { --mdc-icon-size: 16px; }
+  .rbtn ha-icon { --mdc-icon-size: 18px; }
+  .rbtn { width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 50%; }
   .mv { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; z-index: 2; }
   .srow .mv { position: static; order: 9; }
   .mvb { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; cursor: pointer;
