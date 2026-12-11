@@ -87,6 +87,14 @@ const outputIcon = (name, entityId, isOn) => {
   return isOn ? "mdi:toggle-switch" : "mdi:toggle-switch-off-outline";
 };
 
+// filters of the event list: what each one keeps (the log's own wording)
+const EVENT_FILTERS = [
+  ["all", "Tutti", null],
+  ["alarm", "Allarmi", /allarme|sabot|manomiss|panico|rapina|aggress/i],
+  ["fault", "Guasti", /guasto|mancanza|batteria|rete|fusibile/i],
+  ["arm", "Inserimenti", /ins\.|inserim|inserit|disins/i],
+  ["timer", "Timer", /timer/i],
+];
 const eventKind = (type) => {
   const k = EVENT_KINDS.find(([re]) => re.test(type || ""));
   return k ? { icon: k[1], color: k[2], important: k[3] } : { icon: "mdi:information-outline", color: "var(--secondary-text-color)", important: false };
@@ -264,7 +272,8 @@ const EN = {
   "Ultimi eventi": "Latest events",
   "Tutti": "All",
   "Allarmi": "Alarms",
-  "Nessun allarme, sabotaggio o guasto nel registro": "No alarm, tamper or fault in the log",
+  "Inserimenti": "Arming", "Timer": "Timers",
+  "Nessun evento di questo tipo nel registro": "No event of this kind in the log",
   "firmware": "firmware",
   "Scenario": "Scenario",
   "meno di un minuto": "less than a minute",
@@ -2381,7 +2390,8 @@ class InimAlarmPanel extends HTMLElement {
     this._prevState = ap?.state;
 
     const allEvents = this._s(p.panel.log_events)?.attributes.events || [];
-    const events = allEvents.filter((e) => this._evFilter === "all" || eventKind(e.type).important).slice(0, this._narrow ? 8 : 60);
+    const evRe = EVENT_FILTERS.find(([k]) => k === this._evFilter)?.[2];
+    const events = allEvents.filter((e) => !evRe || evRe.test(e.type || "")).slice(0, this._narrow ? 8 : 60);
     const volt = parseFloat(this._s(p.panel.supply_voltage)?.state);
     const scen = this._s(p.panel.active_scenario)?.state;
     const okv = (id) => { const v = this._s(id)?.state; return v && v !== "unavailable" && v !== "unknown" ? v : null; };
@@ -2569,10 +2579,9 @@ class InimAlarmPanel extends HTMLElement {
         ${allEvents.length ? `
           <div class="sidecol dash">${okline ? `<div class="okside">${okline}</div>` : ""}<div class="sidebox ${this._eventsHidden ? "short" : ""}"><div class="card side">
             <h3><ha-icon icon="mdi:format-list-bulleted"></ha-icon><span data-more="${esc(p.panel.log_events)}">${t("Ultimi eventi")}</span>
-              <span class="evf">
-                <button class="evbtn ${this._evFilter === "all" ? "sel" : ""}" data-evf="all">${t("Tutti")}</button>
-                <button class="evbtn ${this._evFilter === "alarm" ? "sel" : ""}" data-evf="alarm">${t("Allarmi")}</button>
-              </span><span class="evfold" data-fold="events" title="${t(this._eventsHidden ? "Mostra" : "Nascondi")}"><ha-icon icon="${this._eventsHidden ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon></span></h3>
+              <span class="evfold" style="margin-left:auto" data-fold="events" title="${t(this._eventsHidden ? "Mostra" : "Nascondi")}"><ha-icon icon="${this._eventsHidden ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon></span></h3>
+            ${this._eventsHidden ? "" : `<div class="evf">${EVENT_FILTERS.map(([k, label]) =>
+              `<button class="evbtn ${this._evFilter === k ? "sel" : ""}" data-evf="${k}">${t(label)}</button>`).join("")}</div>`}
             ${this._eventsHidden ? "" : `<div class="events" style="${this._narrow && this._evMinH ? `box-sizing:border-box;min-height:${this._evMinH}px` : ""}">${events.map((e) => {
               const k = eventKind(e.type);
               return `
@@ -2580,7 +2589,7 @@ class InimAlarmPanel extends HTMLElement {
                 <span class="t">${esc(fmt(e.timestamp))}</span>
                 <span class="w">${esc(e.type)}</span>
                 <span class="l">${esc([e.location, e.agent].filter(Boolean).join(" · "))}</span></div>`;
-            }).join("") || `<div class="muted">${t("Nessun allarme, sabotaggio o guasto nel registro")}</div>`}
+            }).join("") || `<div class="muted">${t("Nessun evento di questo tipo nel registro")}</div>`}
             </div>`}
           </div></div>${weekSide ? `<div class="wkside">${this._weekView(p, panelId, true)}</div>` : ""}</div>` : ""}
        </div>
@@ -5655,7 +5664,7 @@ const STYLE = `
   .ev .l { color: var(--secondary-text-color); font-size: 12px; grid-column: 3; }
   .ev.imp { background: color-mix(in srgb, var(--k) 8%, transparent); border-radius: 8px; }
   .ev.imp .w { color: var(--k); font-weight: 500; }
-  .evf { margin-left: auto; display: inline-flex; gap: 4px; }
+  .evf { display: flex; flex-wrap: wrap; gap: 4px; margin: -4px 0 8px; }
   .evbtn { padding: 3px 10px; border-radius: 12px; border: 1px solid var(--divider-color); background: transparent;
     color: var(--secondary-text-color); font-size: 12px; font-weight: 400; }
   .evbtn.sel { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
