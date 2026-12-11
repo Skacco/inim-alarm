@@ -94,6 +94,8 @@ const EVENT_FILTERS = [
   ["fault", "Guasti", /guasto|mancanza|batteria|rete|fusibile/i],
   ["arm", "Inserimenti", /ins\.|inserim|inserit|disins/i],
   ["timer", "Timer", /timer/i],
+  ["scen", "Scenari", /scenario/i],
+  ["byp", "Esclusioni", /esclus/i],
 ];
 const eventKind = (type) => {
   const k = EVENT_KINDS.find(([re]) => re.test(type || ""));
@@ -272,7 +274,7 @@ const EN = {
   "Ultimi eventi": "Latest events",
   "Tutti": "All",
   "Allarmi": "Alarms",
-  "Inserimenti": "Arming", "Timer": "Timers",
+  "Inserimenti": "Arming", "Timer": "Timers", "Scenari": "Scenarios", "Esclusioni": "Bypasses",
   "Nessun evento di questo tipo nel registro": "No event of this kind in the log",
   "firmware": "firmware",
   "Scenario": "Scenario",
@@ -1905,6 +1907,7 @@ class InimAlarmPanel extends HTMLElement {
     this._tab = "allarme";
     this._zoneFilter = "all";
     this._evFilter = "all";
+    try { this._evFilter = localStorage.getItem("inim-panel-ev-filter") || "all"; } catch (e) { /* no storage */ }
     this._saving = false;      // wall tablet screensaver
     this._prevOpen = null;     // open zones of the last render (new ones get an animation)
     this._prevState = null;
@@ -1950,6 +1953,7 @@ class InimAlarmPanel extends HTMLElement {
       if (typeof ui.eventsHidden === "boolean") this._eventsHidden = ui.eventsHidden;
       if (typeof ui.openHidden === "boolean") this._openHidden = ui.openHidden;
       if (Array.isArray(ui.boxFolds)) this._boxFolds = new Set(ui.boxFolds);
+      if (typeof ui.evFilter === "string") this._evFilter = ui.evFilter;
       if (["single", "main", "grid", "3d", "casa"].includes(ui.planLayout)) this._planLayout = ui.planLayout;
       if (ui.planView) this._setPlanView(ui.planView);
       this._sig = ""; this._maybeRender();
@@ -4877,12 +4881,19 @@ class InimAlarmPanel extends HTMLElement {
     }));
     root.querySelector(".ov-disarm")?.addEventListener("click", () => this._action("alarm_disarm"));
     root.querySelector("[data-ovhide]")?.addEventListener("click", () => { this._overlayHidden = true; this._sig = ""; this._maybeRender(); });
+    // the chosen filter stays in sight when the row scrolls sideways (phone)
+    const evRow = root.querySelector(".evf"), evSel = evRow?.querySelector(".sel");
+    if (evRow && evSel && evRow.scrollWidth > evRow.clientWidth) evRow.scrollLeft = evSel.offsetLeft - evRow.offsetLeft - 8;
     root.querySelectorAll("[data-evf]").forEach((el) => el.addEventListener("click", () => {
       // keep the list as tall as it was: switching filter doesn't move the page
       // (mobile; on a wide screen the list fills the side column anyway)
       const box = root.querySelector(".events:not(.camlist)");
       if (box && this._narrow) this._evMinH = Math.max(this._evMinH || 0, box.offsetHeight);
-      this._evFilter = el.dataset.evf; this._sig = ""; this._maybeRender();
+      this._evFilter = el.dataset.evf;
+      // remembered, like the other choices of the panel
+      try { localStorage.setItem("inim-panel-ev-filter", this._evFilter); } catch (e) { /* no storage */ }
+      this._saveUi("evFilter", this._evFilter);
+      this._sig = ""; this._maybeRender();
     }));
     root.querySelectorAll("button.filter").forEach((el) => el.addEventListener("click", () => {
       this._zoneFilter = el.dataset.filter; this._sig = ""; this._maybeRender();
@@ -5664,7 +5675,9 @@ const STYLE = `
   .ev .l { color: var(--secondary-text-color); font-size: 12px; grid-column: 3; }
   .ev.imp { background: color-mix(in srgb, var(--k) 8%, transparent); border-radius: 8px; }
   .ev.imp .w { color: var(--k); font-weight: 500; }
-  .evf { display: flex; flex-wrap: wrap; gap: 4px; margin: -4px 0 8px; }
+  .evf { display: flex; gap: 4px; margin: -4px -4px 8px; padding: 0 4px 2px; overflow-x: auto; scrollbar-width: none; }
+  .evf::-webkit-scrollbar { display: none; }
+  .evf .evbtn { flex: none; white-space: nowrap; }
   .evbtn { padding: 3px 10px; border-radius: 12px; border: 1px solid var(--divider-color); background: transparent;
     color: var(--secondary-text-color); font-size: 12px; font-weight: 400; }
   .evbtn.sel { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
