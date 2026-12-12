@@ -87,6 +87,18 @@ const outputIcon = (name, entityId, isOn) => {
   return isOn ? "mdi:toggle-switch" : "mdi:toggle-switch-off-outline";
 };
 
+// device drawings for the Periferiche tab (our own, line style, follow the theme colours)
+const PERIPH_SVG = {
+  keypad: `<rect x="9" y="4" width="22" height="32" rx="3"/><rect x="13" y="8" width="14" height="8" rx="1" class="f"/><circle cx="15" cy="21" r="1.3" class="d"/><circle cx="20" cy="21" r="1.3" class="d"/><circle cx="25" cy="21" r="1.3" class="d"/><circle cx="15" cy="26" r="1.3" class="d"/><circle cx="20" cy="26" r="1.3" class="d"/><circle cx="25" cy="26" r="1.3" class="d"/><circle cx="15" cy="31" r="1.3" class="d"/><circle cx="20" cy="31" r="1.3" class="d"/><circle cx="25" cy="31" r="1.3" class="d"/>`,
+  expansion: `<rect x="4" y="10" width="32" height="20" rx="2"/><path d="M8 30v4M14 30v4M20 30v4M26 30v4M32 30v4"/><rect x="9" y="15" width="10" height="7" rx="1" class="f"/><circle cx="27" cy="18" r="2" class="d"/>`,
+  domotic: `<rect x="6" y="5" width="28" height="5" rx="1.5"/><path d="M9 10v18h22V10"/><path d="M9 15h22M9 20h22M9 25h22" class="t"/><path d="M20 28v4"/><circle cx="20" cy="34" r="1.6" class="d"/>`,
+  siren: `<path d="M12 6h16l3 22H9z"/><rect x="6" y="28" width="28" height="6" rx="2"/><circle cx="20" cy="16" r="4" class="f"/><path d="M33 9l3-2M34 15h3M7 9L4 7M6 15H3" class="t"/>`,
+  isolator: `<rect x="6" y="9" width="28" height="22" rx="2"/><path d="M2 20h8M30 20h8"/><path d="M14 20h4l3-4" /><path d="M23 20h3"/><circle cx="29" cy="13" r="1.6" class="d"/>`,
+  reader: `<rect x="11" y="5" width="18" height="30" rx="3"/><path d="M16 14a6 6 0 0 1 8 0M14 11a9 9 0 0 1 12 0M18 17a3 3 0 0 1 4 0" class="t"/><circle cx="20" cy="27" r="2" class="d"/>`,
+  nexus: `<rect x="8" y="12" width="24" height="22" rx="2"/><path d="M26 12V4"/><circle cx="26" cy="4" r="1.5" class="d"/><path d="M13 28v-3M17 28v-6M21 28v-9M25 28v-12" class="t"/>`,
+};
+const periphSvg = (kind) => `<svg class="pico" viewBox="0 0 40 40" aria-hidden="true">${PERIPH_SVG[kind] || PERIPH_SVG.expansion}</svg>`;
+
 // filters of the event list: what each one keeps (the log's own wording)
 const EVENT_FILTERS = [
   ["all", "Tutti", null],
@@ -5034,7 +5046,7 @@ class InimAlarmPanel extends HTMLElement {
           x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
         ].join("");
         return `<div class="pcard ${x.fault ? "bad" : ""}">
-          <div class="phd"><ha-icon icon="${icon}"></ha-icon><span class="pn">${esc(name)}</span>
+          <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
             <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span></div>
           ${rows ? `<div class="pkv">${rows}</div>` : ""}</div>`;
       }).join("");
@@ -6329,7 +6341,11 @@ const STYLE = `
   .pcard { padding: 12px 14px; border-radius: 12px; background: var(--inim-card); border: 1px solid var(--divider-color); }
   .pcard.bad { border-color: var(--inim-alarm); background: color-mix(in srgb, var(--inim-alarm) 10%, var(--inim-card)); }
   .phd { display: flex; align-items: center; gap: 8px; }
-  .phd ha-icon { --mdc-icon-size: 20px; color: var(--secondary-text-color); flex: none; }
+  .pico { width: 36px; height: 36px; flex: none; fill: none; stroke: var(--secondary-text-color); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .pico .f { fill: color-mix(in srgb, var(--primary-color) 25%, transparent); stroke: var(--primary-color); }
+  .pico .d { fill: var(--primary-color); stroke: none; }
+  .pico .t { stroke: var(--primary-color); }
+  .pcard.bad .pico, .pcard.bad .pico .t { stroke: var(--inim-alarm); }
   .pn { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pst { font-size: 12px; padding: 2px 8px; border-radius: 999px; flex: none; }
   .pst.ok { background: color-mix(in srgb, var(--inim-ok) 16%, transparent); color: var(--inim-ok); }

@@ -6,6 +6,7 @@ Matched on a Prime with firmware 4.07.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 # {kind: (bus type, presence mask address, mask size, status mask addresses,
@@ -16,7 +17,7 @@ PERIPHERAL_KINDS: dict[str, tuple[int | None, int, int, tuple[int, int], str | N
     "keypad": (0x01, 0x24A, 4, (0x10089DBE, 0x10089D76), "keypad", True),
     "expansion": (0x02, 0x23C, 14, (0x10089DB0, 0x10089D68), "expansion", True),
     "reader": (None, 0x234, 8, (0x10089DA8, 0x10089D60), "reader", False),
-    "siren": (0x04, 0x24E, 2, (0x10089DC2, 0x10089D7A), "siren", False),
+    "siren": (0x04, 0x24E, 2, (0x10089DC2, 0x10089D7A), "siren", True),
     "nexus": (0x06, 0x250, 2, (0x10089DC4, 0x10089D7C), None, True),
     "domotic": (0x0D, 0x26D, 4, (0x10089DE1, 0x10089D99), "domotic", True),
 }
@@ -67,6 +68,15 @@ def mask_indexes(mask: bytes) -> list[int]:
     ]
 
 
+_FIRMWARE = re.compile(r"^\d\.\d\d$")
+
+
+def _firmware(raw: bytes) -> str | None:
+    """"5.13" and the like; None when the bytes are not a version."""
+    text = raw.decode("latin-1", "replace")
+    return text if _FIRMWARE.match(text) else None
+
+
 def _ascii(raw: bytes) -> str | None:
     text = raw.split(b"\x00", 1)[0].replace(b"\xff", b"").decode("latin-1").strip()
     return text or None
@@ -76,7 +86,7 @@ def parse_info(raw: bytes, kind: str = "") -> tuple[str | None, float | None]:
     """(firmware, voltage) from a peripheral's info record."""
     if len(raw) < 6:
         return None, None
-    firmware = _ascii(raw[2:6])
+    firmware = _firmware(raw[2:6])
     value = int.from_bytes(raw[0:2], "little")
     scale = (
         VOLTAGE_SCALE_5X if (firmware or "").startswith("5.")
@@ -111,10 +121,12 @@ def parse_isolator(answer: bytes) -> tuple[str | None, bool | None, float | None
     """(firmware, isolated, voltage), or None when no isolator answered."""
     if len(answer) < 13 or answer[4] != 0:
         return None
-    firmware = _ascii(answer[6:10])
+    firmware = _firmware(answer[6:10])
     if firmware is None:
         return None
-    isolated = answer[10] != 1
+    # 1 = line closed (green in Prime/STUDIO), 0 = isolated; other values
+    # (0xFC seen between two good readings) say nothing: None
+    isolated = {1: False, 0: True}.get(answer[10])
     voltage = round(answer[11] * ISOLATOR_VOLTAGE_SCALE, 2) if answer[11] else None
     return firmware, isolated, voltage
 

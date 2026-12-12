@@ -994,6 +994,8 @@ class NativeAdapter:
     async def _read_isolators(self) -> list:
         """The isolators: all 16 queried once, then only those that answered."""
         indexes = range(per.ISOLATOR_COUNT) if self._isolators is None else self._isolators
+        # an unclear answer keeps the last known state
+        previous = {p.index: p.isolated for p in (self._peripherals or []) if p.kind == "isolator"}
         answered: list[int] = []
         found: list = []
         for index in indexes:
@@ -1009,6 +1011,8 @@ class NativeAdapter:
                 continue
             answered.append(index)
             firmware, isolated, voltage = parsed
+            if isolated is None:
+                isolated = previous.get(index + 1)
             found.append(per.Peripheral("isolator", index + 1, None, firmware, voltage, bool(isolated), isolated))
         if self._isolators is None:
             self._isolators = answered
