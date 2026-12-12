@@ -117,6 +117,11 @@ def isolator_payload(index: int) -> bytes:
     return payload + bytes(530 - len(payload))
 
 
+def isolator_current(answer: bytes) -> int | None:
+    """Line current in mA (it moves a lot between readings, as in Prime/STUDIO)."""
+    return int.from_bytes(answer[14:16], "little") if len(answer) >= 16 else None
+
+
 def parse_isolator(answer: bytes) -> tuple[str | None, bool | None, float | None] | None:
     """(firmware, isolated, voltage), or None when no isolator answered."""
     if len(answer) < 13 or answer[4] != 0:

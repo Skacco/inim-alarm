@@ -5042,6 +5042,7 @@ class InimAlarmPanel extends HTMLElement {
         const rows = [
           x.firmware ? `<span>Firmware</span><b>${esc(x.firmware)}</b>` : "",
           x.voltage != null ? `<span>${t("Tensione")}</span><b>${num(x.voltage, 2)} V</b>` : "",
+          x.current != null ? `<span>${t("Corrente")}</span><b>${x.current} mA</b>` : "",
           x.operator ? `<span>${t("Operatore")}</span><b>${esc(x.operator)}</b>` : "",
           x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
         ].join("");

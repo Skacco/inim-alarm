@@ -1013,7 +1013,10 @@ class NativeAdapter:
             firmware, isolated, voltage = parsed
             if isolated is None:
                 isolated = previous.get(index + 1)
-            found.append(per.Peripheral("isolator", index + 1, None, firmware, voltage, bool(isolated), isolated))
+            found.append(per.Peripheral(
+                "isolator", index + 1, None, firmware, voltage, bool(isolated), isolated,
+                {"current": per.isolator_current(answer)},
+            ))
         if self._isolators is None:
             self._isolators = answered
         return found
