@@ -105,8 +105,8 @@ def parse_nexus(raw: bytes) -> dict:
         dbm = int.from_bytes(raw[16:18], "little", signed = True)
         if -120 <= dbm < 0:
             extra["signal_dbm"] = dbm
-            # same 0..100 scale as the GSM signal (CSQ 0..31)
-            extra["signal"] = max(0, min(100, round((dbm + 113) / 2 * 100 / 31)))
+            # as PrimeLAN: CSQ ((dBm + 113) / 2, whole) out of 32 (-64 dBm = 75%)
+            extra["signal"] = max(0, min(100, round((dbm + 113) // 2 * 100 / 32)))
     return extra
 
 
