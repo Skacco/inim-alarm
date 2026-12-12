@@ -111,6 +111,8 @@ def _build_gateway(data: InimPrimeConfigData) -> InimPrimeGateway:
             host = host,
             port = smartliving_conf["port"],
             password = smartliving_conf.get("password") or None,
+            # a username is a SmartLAN/G board (AES-encrypted transport)
+            username = smartliving_conf.get("username") or None,
             # debug logging of the integration also shows the library's
             logger = logging.getLogger(f"{__name__}.smartliving"),
         )

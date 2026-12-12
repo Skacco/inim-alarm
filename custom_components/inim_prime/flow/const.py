@@ -10,6 +10,7 @@ class DataKey:
     class Native:
         PORT: Final = "port"
         USE_OUTER_FRAME: Final = "use_outer_frame"
+        USERNAME: Final = "username"          # SmartLAN/G only
         PASSWORD: Final = "password"
         USE_CUSTOM_PIN: Final = "use_custom_pin"
         PIN: Final = "pin"

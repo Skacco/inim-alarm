@@ -238,6 +238,14 @@
       },
       "smartliving": {
         "title": "SmartLiving panel",
+        "description": "Which SmartLAN board does the panel have?",
+        "menu_options": {
+          "smartliving_si": "SmartLAN/SI",
+          "smartliving_g": "SmartLAN/G"
+        }
+      },
+      "smartliving_si": {
+        "title": "SmartLiving panel",
         "description": "Address of the panel's SmartLAN board.\n\nThe TCP password is needed only if it is enabled on the board (SmartLeague). The PIN of a panel user is needed for every command (arm, disarm, bypass zones, scenarios, outputs, alarm memory reset): without it the integration only reads.\n\nWhile the integration is connected, SmartLeague and apps connecting locally cannot: the board accepts one connection at a time.{error}",
         "data": {
           "host": "IP address",
@@ -252,12 +260,24 @@
           "port_check_server": "Address of the service that runs the test (an \"echoip\" server). Used only if the check is on."
         }
       },
+      "smartliving_g": {
+        "title": "SmartLiving panel (SmartLAN/G)",
+        "description": "Address of the panel's SmartLAN/G board.\n\nThe username and password are the ones set on the board (SmartLeague): together they encrypt the connection, so both are required. The PIN of a panel user is needed for every command (arm, disarm, bypass zones, scenarios, outputs, alarm memory reset): without it the integration only reads.\n\nWhile the integration is connected, SmartLeague and apps connecting locally cannot: the board accepts one connection at a time.{error}",
+        "data": {
+          "host": "IP address",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password",
+          "pin": "User PIN"
+        }
+      },
       "reconfigure_smartliving": {
         "title": "Reconfigure the SmartLiving panel",
         "description": "Address of the panel's SmartLAN board.\n\nThe TCP password is needed only if it is enabled on the board (SmartLeague). The PIN of a panel user is needed for every command (arm, disarm, bypass zones, scenarios, outputs, alarm memory reset): without it the integration only reads.\n\nWhile the integration is connected, SmartLeague and apps connecting locally cannot: the board accepts one connection at a time.{error}",
         "data": {
           "host": "IP address",
           "port": "Port",
+          "username": "Username",
           "password": "TCP password (if enabled)",
           "pin": "User PIN"
         }
@@ -278,7 +298,9 @@
       "smartliving_unsupported": "Unsupported panel model.",
       "invalid_pin": "The PIN must be 4 to 6 digits.",
       "smartliving_port_exposed": "SmartLAN port {port} of the panel can be reached from the Internet: the protocol is not encrypted, so PIN and commands travel in clear text. Remove its forwarding on the router and try again. To go on anyway turn the port check off.",
-      "smartliving_port_check_failed": "SmartLAN port check failed: the check service did not answer, so it is not known whether port {port} can be reached from the Internet. Try again, change the check service or turn the port check off."
+      "smartliving_port_check_failed": "SmartLAN port check failed: the check service did not answer, so it is not known whether port {port} can be reached from the Internet. Try again, change the check service or turn the port check off.",
+      "smartliving_g_username_required": "The SmartLAN/G board needs a username.",
+      "smartliving_g_password_required": "The SmartLAN/G board needs a password."
     },
     "abort": {
       "already_configured": "This INIM Prime panel is already configured.",
