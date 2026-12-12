@@ -72,6 +72,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_set_hidden_tabs)
     websocket_api.async_register_command(hass, ws_floorplans_get)
     websocket_api.async_register_command(hass, ws_floorplans_set)
+    websocket_api.async_register_command(hass, ws_peripherals)
 
     @callback
     def _listener(event: Event) -> None:
@@ -274,6 +275,31 @@ async def ws_dashboard_entities(hass: HomeAssistant, connection, msg: dict) -> N
         panel["hidden_tabs"] = favorites.get(f"{entry.entry_id}:hidden_tabs", {})
         panels.append(panel)
     connection.send_result(msg["id"], {"panels": panels})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/peripherals",
+    vol.Required("entry_id"): str,
+    vol.Optional("refresh", default = False): bool,
+})
+@websocket_api.async_response
+async def ws_peripherals(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Bus peripherals as Prime/STUDIO's page shows them (read only, cached a minute)."""
+    from .adapters.native_peripherals import as_dict
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        connection.send_error(msg["id"], "not_found", "Panel not loaded")
+        return
+    gateway = entry.runtime_data.gateway
+    if not gateway.supports_peripherals:
+        connection.send_result(msg["id"], {"supported": False, "peripherals": []})
+        return
+    try:
+        items = await gateway.update_peripherals(force = msg["refresh"])
+    except Exception as err:  # noqa: BLE001 - shown in the panel
+        connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
+        return
+    connection.send_result(msg["id"], {"supported": True, "peripherals": [as_dict(p) for p in items]})
 
 
 @websocket_api.websocket_command({

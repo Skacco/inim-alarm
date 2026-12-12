@@ -43,10 +43,15 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
             _add_power_sensors_when_known(entry, system_faults_coordinator, async_add_entities)
 
     if gsm_coordinator is not None:
-        entities.append(GSMSupplyVoltageSensor(gsm_coordinator))
-        entities.append(GSMOperatorSensor(gsm_coordinator))
-        entities.append(GSMSignalStrengthSensor(gsm_coordinator))
-        entities.append(GSMCreditSensor(gsm_coordinator))
+        gsm_entities = [
+            GSMSupplyVoltageSensor(gsm_coordinator), GSMOperatorSensor(gsm_coordinator),
+            GSMSignalStrengthSensor(gsm_coordinator), GSMCreditSensor(gsm_coordinator),
+        ]
+        if gsm_coordinator.gateway.primelan_adapter is not None:
+            entities.extend(gsm_entities)
+        else:
+            # native only: added once the panel shows it has a Nexus
+            _add_gsm_sensors_when_known(entry, gsm_coordinator, gsm_entities, async_add_entities)
 
     if scenarios_coordinator is not None:
         entities.append(ActiveScenarioSensor(scenarios_coordinator))
@@ -115,3 +120,28 @@ def _add_power_sensors_when_known(entry, coordinator, async_add_entities) -> Non
 
     entry.async_on_unload(remove)
     _check()
+
+
+def _add_gsm_sensors_when_known(entry, coordinator, new, async_add_entities) -> None:
+    from homeassistant.core import callback
+
+    unsubscribe = None
+
+    @callback
+    def _check() -> None:
+        nonlocal unsubscribe
+        if coordinator.gateway.gsm is None or unsubscribe is None:
+            return
+        unsubscribe()
+        unsubscribe = None
+        async_add_entities(new)
+
+    unsubscribe = coordinator.async_add_listener(_check)
+
+    def _remove() -> None:
+        nonlocal unsubscribe
+        if unsubscribe is not None:
+            unsubscribe()
+            unsubscribe = None
+
+    entry.async_on_unload(_remove)

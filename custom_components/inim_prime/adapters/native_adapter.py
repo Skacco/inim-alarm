@@ -58,6 +58,8 @@ from ..models.scenarios import UnifiedScenario
 from ..models.system_faults import UnifiedSystemFaults
 from ..models.log_events import UnifiedLogEvent
 from . import native_extras as extras
+from . import native_peripherals as per
+from ..models.gsm import UnifiedGSM
 from ..models.outputs import (
     UnifiedOutput,
 )
@@ -194,10 +196,14 @@ TIMERS_ACTIVE_ADDRESS = 0x10089C40
 TIMERS_ENABLED_ADDRESS = 0x000057DC
 TIMERS_MASK_SIZE = 6
 # Timer programming, as Prime/STUDIO reads it (firmware 4.07): 180 bytes per
-# timer. Bytes 8 + 8*day (Monday first): hours on1, on2, off1, off2, then the
-# minutes in the same order; 0xFF = no slot. The rest (exceptions) is not read.
+# timer. 7 days of 8 bytes, Sunday first: hours on1, on2, off1, off2, then the
+# minutes in the same order; 0xFF = no slot. Then 15 exceptions of 8 bytes:
+# month from (0 = January), day from, month to, day to, hour on, minute on,
+# hour off, minute off. The last 4 bytes are left alone.
 TIMER_PROGRAM_ADDRESS = {"4": 0x14086544}
 TIMER_PROGRAM_SIZE = 180
+TIMER_EXCEPTIONS_OFFSET = 56
+TIMER_EXCEPTIONS = 15
 # Astronomical offsets: 8 bytes per timer, seconds after sunset and after
 # sunrise (int32 LE); 100000 or -1 = not an astronomical timer.
 TIMER_ASTRO_ADDRESS = {"4": 0x14100894}
@@ -217,6 +223,10 @@ _LOGGER = logging.getLogger(__name__)
 
 # power supply values: read every 5 minutes (they change slowly)
 POWER_VALUES_INTERVAL = 300
+# Bus peripherals: addresses matched on firmware 4.07 only
+PERIPHERALS_FIRMWARES = ("4",)
+PERIPHERALS_REFRESH = 60
+GSM_REFRESH = 300
 
 
 def _partial_response_bytes(err: BaseException) -> int:
@@ -299,14 +309,56 @@ def _parse_hhmm(value: str) -> tuple[int, int]:
     return int(match[1]), int(match[2])
 
 
+def _day_offset(day: int) -> int:
+    """Offset of a day (0 = Monday) in a timer record, where Sunday comes first."""
+    return 8 * ((day + 1) % 7)
+
+
+def _parse_exceptions(record: bytes) -> tuple | None:
+    """((from "dd/mm", to "dd/mm", on "HH:MM", off "HH:MM"), ...) or None if not plausible."""
+    result = []
+    for n in range(TIMER_EXCEPTIONS):
+        e = record[TIMER_EXCEPTIONS_OFFSET + 8 * n:TIMER_EXCEPTIONS_OFFSET + 8 * n + 8]
+        if len(e) < 8 or e[0] == 0xFF:
+            continue
+        mf, df, mt, dt, hon, mon, hoff, moff = e
+        if mf > 11 or mt > 11 or not 1 <= df <= 31 or not 1 <= dt <= 31:
+            return None
+        on = f"{hon:02d}:{mon:02d}" if hon <= 23 and mon <= 59 else ""
+        off = f"{hoff:02d}:{moff:02d}" if hoff <= 23 and moff <= 59 else ""
+        result.append((f"{df:02d}/{mf + 1:02d}", f"{dt:02d}/{mt + 1:02d}", on, off))
+    return tuple(result)
+
+
+def _build_exceptions(items: list[tuple[str, str, str, str]]) -> bytes:
+    """15 exception records from (from "dd/mm", to "dd/mm", on, off); empty slots 0xFF."""
+    if len(items) > TIMER_EXCEPTIONS:
+        raise ValueError(f"At most {TIMER_EXCEPTIONS} exceptions")
+    out = bytearray(b"\xff" * (8 * TIMER_EXCEPTIONS))
+    for n, (start, end, on, off) in enumerate(items):
+        (df, mf), (dt, mt) = _parse_ddmm(start), _parse_ddmm(end)
+        hon, mon = _parse_hhmm(on) if on else (0xFF, 0xFF)
+        hoff, moff = _parse_hhmm(off) if off else (0xFF, 0xFF)
+        out[8 * n:8 * n + 8] = bytes([mf - 1, df, mt - 1, dt, hon, mon, hoff, moff])
+    return bytes(out)
+
+
+def _parse_ddmm(value: str) -> tuple[int, int]:
+    """"dd/mm" -> (day, month), checked."""
+    match = re.fullmatch(r"\s*(\d{1,2})/(\d{1,2})\s*", value or "")
+    if not match or not 1 <= int(match[1]) <= 31 or not 1 <= int(match[2]) <= 12:
+        raise ValueError(f"Invalid date {value!r} (dd/mm)")
+    return int(match[1]), int(match[2])
+
+
 def _parse_timer_program(raw: bytes, astro_raw: bytes) -> dict[int, tuple]:
-    """{timer: (days, astro)} from the timer table; {} if it does not look like one."""
+    """{timer: (days, astro, exceptions)} from the timer table; {} if it does not look like one."""
     result: dict[int, tuple] = {}
     for i in range(min(len(raw) // TIMER_PROGRAM_SIZE, len(astro_raw) // 8)):
         record = raw[i * TIMER_PROGRAM_SIZE:(i + 1) * TIMER_PROGRAM_SIZE]
         days = []
         for day in range(7):
-            entry = record[8 + 8 * day:16 + 8 * day]
+            entry = record[_day_offset(day):_day_offset(day) + 8]
             hours, minutes = entry[:4], entry[4:]
             slots = []
             for on, off in ((0, 2), (1, 3)):
@@ -323,7 +375,10 @@ def _parse_timer_program(raw: bytes, astro_raw: bytes) -> dict[int, tuple]:
             if abs(sunset) > 86400 or abs(sunrise) > 86400:
                 return {}
             astro = (sunset // 60, sunrise // 60)
-        result[i] = (tuple(days), astro)
+        exceptions = _parse_exceptions(record)
+        if exceptions is None:
+            return {}
+        result[i] = (tuple(days), astro, exceptions)
     return result
 
 
@@ -359,6 +414,10 @@ class NativeAdapter:
         "_lines",
         "_radio_devices",
         "_radio",
+        "_peripherals",
+        "_peripherals_at",
+        "_isolators",
+        "_gsm",
         "_label_pointers",
         "_labels",
         "_scenario_labels",
@@ -415,6 +474,11 @@ class NativeAdapter:
         self._lines: dict[int, TerminalLine] | None = None
         self._radio_devices: dict | None = None
         self._radio: dict = {}
+        self._peripherals: list | None = None
+        self._peripherals_at: float = 0.0
+        # isolator indexes that answered the first probe (None = not probed yet)
+        self._isolators: list[int] | None = None
+        self._gsm: UnifiedGSM | None = None
         self._label_pointers: dict[str, int] | None = None
         self._labels: dict[tuple[str, int], str] = {}
         self._scenario_labels: dict[int, str] | None = None
@@ -868,6 +932,104 @@ class NativeAdapter:
         return self._radio
 
     # ------------------------------------------------------------------
+    # Bus peripherals and Nexus (see native_peripherals): read only
+    # ------------------------------------------------------------------
+    @property
+    def peripherals(self) -> list | None:
+        return self._peripherals
+
+    async def update_peripherals(self, max_age: float = PERIPHERALS_REFRESH) -> list:
+        if self._peripherals is not None and time.monotonic() - self._peripherals_at < max_age:
+            return self._peripherals
+
+        firmware, _ = self.panel_firmware_and_model
+        if (firmware or "").strip().split(".", 1)[0] not in PERIPHERALS_FIRMWARES:
+            self._peripherals = []
+            return []
+
+        async def _do() -> list:
+            found: list = []
+            await self._label("keypad", 0)  # loads the label pointers
+            pointers = self._label_pointers or {}
+            if "domotic" not in pointers:
+                raw = await self._read_memory(per.DOMOTIC_LABEL_POINTER, 4)
+                pointers["domotic"] = int.from_bytes(raw, "little")
+            for kind, (bus_type, mask_at, size, status_at, labels, has_info) in per.PERIPHERAL_KINDS.items():
+                present = per.mask_indexes(await self._read_memory(mask_at, size))
+                if not present:
+                    continue
+                faulty: set[int] = set()
+                for address in status_at:
+                    faulty.update(per.mask_indexes(await self._read_memory(address, size)))
+                for index in present:
+                    name = await self._label(labels, index - 1) if labels else None
+                    firmware = voltage = extra = None
+                    if has_info and bus_type is not None:
+                        length = per.NEXUS_INFO_LENGTH if kind == "nexus" else per.PERIPHERAL_INFO_LENGTH
+                        try:
+                            raw = await self._read_memory(per.info_address(bus_type, index), length)
+                            firmware, voltage = per.parse_info(raw, kind)
+                            if kind == "nexus":
+                                extra = per.parse_nexus(raw)
+                        except Exception as err:  # noqa: BLE001 - one device
+                            _LOGGER.debug("Peripheral %s %d not read: %r", kind, index, err)
+                    found.append(per.Peripheral(
+                        kind, index, name or ("Nexus" if kind == "nexus" else None),
+                        firmware, voltage, index in faulty, None, extra,
+                    ))
+            found.extend(await self._read_isolators())
+            self._peripherals = found
+            self._peripherals_at = time.monotonic()
+            nexus = next((p for p in found if p.kind == "nexus"), None)
+            if nexus is not None:
+                extra = nexus.extra or {}
+                self._gsm = UnifiedGSM(
+                    supply_voltage = nexus.voltage, firmware_version = nexus.firmware,
+                    operator = extra.get("operator"), signal_strength = extra.get("signal"),
+                    credit = None,
+                )
+            return found
+        return await self._on_link(_do, "peripherals")
+
+    async def _read_isolators(self) -> list:
+        """The isolators: all 16 queried once, then only those that answered."""
+        indexes = range(per.ISOLATOR_COUNT) if self._isolators is None else self._isolators
+        answered: list[int] = []
+        found: list = []
+        for index in indexes:
+            try:
+                answer = await self._command(per.isolator_payload(index), per.ISOLATOR_LENGTH)
+            except Exception as err:  # noqa: BLE001 - optional page
+                _LOGGER.debug("Isolator %d not read: %r", index + 1, err)
+                if self._isolators is None:
+                    break
+                continue
+            parsed = per.parse_isolator(answer)
+            if parsed is None:
+                continue
+            answered.append(index)
+            firmware, isolated, voltage = parsed
+            found.append(per.Peripheral("isolator", index + 1, None, firmware, voltage, bool(isolated), isolated))
+        if self._isolators is None:
+            self._isolators = answered
+        return found
+
+    @property
+    def gsm(self) -> UnifiedGSM | None:
+        return self._gsm
+
+    @property
+    def has_nexus(self) -> bool | None:
+        """None until the peripherals are read once."""
+        if self._peripherals is None:
+            return None
+        return any(p.kind == "nexus" for p in self._peripherals)
+
+    async def update_gsm(self) -> UnifiedGSM | None:
+        await self.update_peripherals(max_age = GSM_REFRESH)
+        return self._gsm
+
+    # ------------------------------------------------------------------
     # Scenarios, system faults and event log (see native_extras)
     # ------------------------------------------------------------------
     async def _command(self, payload: bytes, length: int) -> bytes:
@@ -1264,7 +1426,7 @@ class NativeAdapter:
                 h, m = _parse_hhmm(value)
                 hours[pos], minutes[pos] = h, m
         data = bytes(hours + minutes)
-        address = base + timer_id * TIMER_PROGRAM_SIZE + 8 + 8 * day
+        address = base + timer_id * TIMER_PROGRAM_SIZE + _day_offset(day)
 
         async def _do() -> tuple[tuple[str, str], ...]:
             await self._write_memory(address, data)
@@ -1295,7 +1457,7 @@ class NativeAdapter:
             values = (offsets[0] * 60, offsets[1] * 60)
         data = b"".join(v.to_bytes(4, "little", signed = True) for v in values)
         address = astro_base + timer_id * 8
-        days_address = program_base + timer_id * TIMER_PROGRAM_SIZE + 8
+        days_address = program_base + timer_id * TIMER_PROGRAM_SIZE
 
         async def _do() -> None:
             if offsets is not None:
@@ -1306,6 +1468,25 @@ class NativeAdapter:
                 raise ConnectionError(f"Timer {timer_id + 1}: the panel kept {back.hex(' ')}")
             self._timer_program_at = None
         await self._call_command(_do, ("timer_astro", timer_id, data))
+
+    async def set_timer_exceptions(self, timer_id: int, items: list[tuple[str, str, str, str]]) -> None:
+        """Replace the 15 exceptions of a timer (date range, then on/off times)."""
+        if not 0 <= timer_id < TIMERS_COUNT:
+            raise ValueError(f"Invalid timer {timer_id}")
+        firmware, _ = self.panel_firmware_and_model
+        base = TIMER_PROGRAM_ADDRESS.get((firmware or "").strip().split(".", 1)[0])
+        if base is None:
+            raise ValueError(f"Timer times are not known on firmware {firmware}")
+        data = _build_exceptions(items)
+        address = base + timer_id * TIMER_PROGRAM_SIZE + TIMER_EXCEPTIONS_OFFSET
+
+        async def _do() -> None:
+            await self._write_memory(address, data)
+            back = await self._read_memory(address, len(data))
+            if back != data:
+                raise ConnectionError(f"Timer {timer_id + 1}: the panel kept other exceptions")
+            self._timer_program_at = None
+        await self._call_command(_do, ("timer_exceptions", timer_id, data))
 
     async def update_timers(self) -> MappingProxyType[int, UnifiedTimer]:
         async def _do() -> MappingProxyType[int, UnifiedTimer]:
@@ -1334,7 +1515,7 @@ class NativeAdapter:
             await self._load_timer_program()
             self._timers = {
                 i: UnifiedTimer(i, label, _bit(active, i), _bit(enabled, i),
-                                *self._timer_program.get(i, (None, None)))
+                                *self._timer_program.get(i, (None, None, None)))
                 for i, label in self._timer_labels.items()
             }
             return self.timers

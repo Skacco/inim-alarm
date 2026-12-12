@@ -1,0 +1,131 @@
+"""Bus peripherals (Prime/STUDIO's "Periferiche" page): addresses and decoding.
+
+Pure functions (no I/O), used by NativeAdapter. Everything here is read only:
+memory reads, plus the isolator query Prime/STUDIO sends to each isolator.
+Matched on a Prime with firmware 4.07.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+# {kind: (bus type, presence mask address, mask size, status mask addresses,
+#         label table, has an info record)}
+# The two status masks were all zero with everything working: a set bit is
+# reported as a generic fault until we know which is which (missing/tamper).
+PERIPHERAL_KINDS: dict[str, tuple[int | None, int, int, tuple[int, int], str | None, bool]] = {
+    "keypad": (0x01, 0x24A, 4, (0x10089DBE, 0x10089D76), "keypad", True),
+    "expansion": (0x02, 0x23C, 14, (0x10089DB0, 0x10089D68), "expansion", True),
+    "reader": (None, 0x234, 8, (0x10089DA8, 0x10089D60), "reader", False),
+    "siren": (0x04, 0x24E, 2, (0x10089DC2, 0x10089D7A), "siren", False),
+    "nexus": (0x06, 0x250, 2, (0x10089DC4, 0x10089D7C), None, True),
+    "domotic": (0x0D, 0x26D, 4, (0x10089DE1, 0x10089D99), "domotic", True),
+}
+# Label pointer of the home-automation modules (the shared table only covers
+# the first 72 bytes): 0x1A002400 + 0x328.
+DOMOTIC_LABEL_POINTER = 0x1A002728
+PERIPHERAL_INFO_OFFSET = 0x2000
+PERIPHERAL_INFO_LENGTH = 7
+NEXUS_INFO_LENGTH = 22
+# Raw supply reading -> volts, per device family: matched on Prime/STUDIO's
+# page (keypads and expansions with firmware 5.x: 726 = 13.13 V; home
+# automation modules: 902 = 14.17 V; expansions 1.05: 855 = 13.22 V) and on
+# PrimeLAN for the Nexus (870 = 13.5 V).
+VOLTAGE_SCALE_5X = 0.01811
+VOLTAGE_SCALES = {"domotic": 0.01573, "expansion": 0.01546, "nexus": 0.0155}
+VOLTAGE_SCALE_DEFAULT = 0.0155
+
+ISOLATOR_OPERATION = 0x20
+ISOLATOR_COUNT = 16
+ISOLATOR_LENGTH = 523
+# Isolator voltage: one byte, matched on Prime/STUDIO (0x35 = 13.56 V)
+ISOLATOR_VOLTAGE_SCALE = 0.256
+
+
+@dataclass(frozen = True)
+class Peripheral:
+    kind: str
+    index: int              # 1-based, as Prime/STUDIO numbers them
+    name: str | None
+    firmware: str | None = None
+    voltage: float | None = None
+    fault: bool = False
+    isolated: bool | None = None   # isolators only: True = line isolated
+    extra: dict | None = None
+
+
+def info_address(bus_type: int, index: int) -> int:
+    return (bus_type << 40) | (index << 32) | PERIPHERAL_INFO_OFFSET
+
+
+def mask_indexes(mask: bytes) -> list[int]:
+    """1-based indexes of the bits set in a little-endian bit mask."""
+    return [
+        byte_index * 8 + bit + 1
+        for byte_index, byte in enumerate(mask)
+        for bit in range(8)
+        if byte >> bit & 1
+    ]
+
+
+def _ascii(raw: bytes) -> str | None:
+    text = raw.split(b"\x00", 1)[0].replace(b"\xff", b"").decode("latin-1").strip()
+    return text or None
+
+
+def parse_info(raw: bytes, kind: str = "") -> tuple[str | None, float | None]:
+    """(firmware, voltage) from a peripheral's info record."""
+    if len(raw) < 6:
+        return None, None
+    firmware = _ascii(raw[2:6])
+    value = int.from_bytes(raw[0:2], "little")
+    scale = (
+        VOLTAGE_SCALE_5X if (firmware or "").startswith("5.")
+        else VOLTAGE_SCALES.get(kind, VOLTAGE_SCALE_DEFAULT)
+    )
+    voltage = round(value * scale, 2) if value not in (0, 0xFFFF) else None
+    return firmware, voltage
+
+
+def parse_nexus(raw: bytes) -> dict:
+    """Operator and signal from the Nexus record (after firmware and voltage)."""
+    extra: dict = {}
+    if len(raw) >= 16:
+        extra["operator"] = _ascii(raw[6:16])
+    if len(raw) >= 18:
+        dbm = int.from_bytes(raw[16:18], "little", signed = True)
+        if -120 <= dbm < 0:
+            extra["signal_dbm"] = dbm
+            # same 0..100 scale as the GSM signal (CSQ 0..31)
+            extra["signal"] = max(0, min(100, round((dbm + 113) / 2 * 100 / 31)))
+    return extra
+
+
+def isolator_payload(index: int) -> bytes:
+    """The query Prime/STUDIO sends to isolator `index` (0-based)."""
+    body = bytes([0x08, index, 0x02, 0x00, 0x01, 0x00, 0x0D, 0x00, 0x20, 0x4E, 0x00, 0x00, 0x02])
+    payload = ISOLATOR_OPERATION.to_bytes(4, "little") + body
+    return payload + bytes(530 - len(payload))
+
+
+def parse_isolator(answer: bytes) -> tuple[str | None, bool | None, float | None] | None:
+    """(firmware, isolated, voltage), or None when no isolator answered."""
+    if len(answer) < 13 or answer[4] != 0:
+        return None
+    firmware = _ascii(answer[6:10])
+    if firmware is None:
+        return None
+    isolated = answer[10] != 1
+    voltage = round(answer[11] * ISOLATOR_VOLTAGE_SCALE, 2) if answer[11] else None
+    return firmware, isolated, voltage
+
+
+def as_dict(p: Peripheral) -> dict:
+    out = {
+        "kind": p.kind, "index": p.index, "name": p.name, "firmware": p.firmware,
+        "voltage": p.voltage, "fault": p.fault,
+    }
+    if p.isolated is not None:
+        out["isolated"] = p.isolated
+    if p.extra:
+        out.update(p.extra)
+    return out

@@ -16,6 +16,7 @@ from .const import DOMAIN
 
 SERVICE_SET_TIMER_SCHEDULE = "set_timer_schedule"
 DAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
+_EXCEPTION = vol.All(str, vol.Match(r"^\s*\d{1,2}/\d{1,2}\s*-\s*\d{1,2}/\d{1,2}(\s+\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})?\s*$"))
 _SLOT = vol.All(str, vol.Match(r"^\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*$"))
 
 SET_TIMER_SCHEDULE_SCHEMA = vol.Schema({
@@ -25,6 +26,8 @@ SET_TIMER_SCHEDULE_SCHEMA = vol.Schema({
     vol.Optional("slots", default = []): vol.All([_SLOT], vol.Length(max = 2)),
     vol.Optional("enabled"): bool,
     # ordinario: day slots; astronomico: minutes after sunset / after sunrise
+    # all 15 exceptions at once: "dd/mm-dd/mm HH:MM-HH:MM"; an empty list clears them
+    vol.Optional("exceptions"): vol.All([_EXCEPTION], vol.Length(max = 15)),
     vol.Optional("type"): vol.In(["ordinario", "astronomico"]),
     vol.Optional("sunset_offset", default = 0): vol.All(vol.Coerce(int), vol.Range(min = -720, max = 720)),
     vol.Optional("sunrise_offset", default = 0): vol.All(vol.Coerce(int), vol.Range(min = -720, max = 720)),
@@ -45,7 +48,7 @@ async def _set_timer_schedule(hass: HomeAssistant, call: ServiceCall) -> Service
     timer_id = call.data["timer"] - 1
     written: dict = {}
     kind = call.data.get("type")
-    if kind != "astronomico" and not call.data["days"] and "enabled" not in call.data and kind is None:
+    if not call.data["days"] and "enabled" not in call.data and kind is None and "exceptions" not in call.data:
         raise ServiceValidationError("Give the days, a type or enabled")
     try:
         if kind == "astronomico":
@@ -57,6 +60,15 @@ async def _set_timer_schedule(hass: HomeAssistant, call: ServiceCall) -> Service
         for day in call.data["days"] if kind != "astronomico" else []:
             result = await gateway.set_timer_day(timer_id, DAYS.index(day), slots)
             written[day] = ["-".join(slot) for slot in result]
+        if "exceptions" in call.data:
+            items = []
+            for text in call.data["exceptions"]:
+                dates, _, times = text.strip().partition(" ")
+                start, end = (x.strip() for x in dates.split("-"))
+                on, off = (x.strip() for x in times.split("-")) if times.strip() else ("", "")
+                items.append((start, end, on, off))
+            await gateway.set_timer_exceptions(timer_id, items)
+            written["exceptions"] = call.data["exceptions"]
         if "enabled" in call.data:
             await gateway.set_timer_enabled(timer_id, call.data["enabled"])
     except ValueError as err:

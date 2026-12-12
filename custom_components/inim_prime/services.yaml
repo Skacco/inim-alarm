@@ -105,6 +105,10 @@ set_timer_schedule:
     enabled:
       selector:
         boolean:
+    exceptions:
+      selector:
+        text:
+          multiple: true
     type:
       selector:
         select:

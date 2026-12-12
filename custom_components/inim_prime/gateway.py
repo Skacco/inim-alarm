@@ -106,7 +106,8 @@ class InimPrimeGateway:
 
     @property
     def supports_gsm(self) -> bool:
-        return self._primelan is not None
+        # native: from the Nexus record, when the panel has one
+        return self._primelan is not None or self._native is not None
 
     @property
     def supports_system_faults(self) -> bool:
@@ -199,6 +200,11 @@ class InimPrimeGateway:
         if self._native is None:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         await self._native.set_timer_astro(timer_id, offsets)
+
+    async def set_timer_exceptions(self, timer_id: int, items: list) -> None:
+        if self._native is None:
+            raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
+        await self._native.set_timer_exceptions(timer_id, items)
 
     @property
     def backends_active(self) -> list[str]:
@@ -300,6 +306,20 @@ class InimPrimeGateway:
     def radio(self) -> dict:
         return self._native.radio if self._native is not None else {}
 
+    @property
+    def supports_peripherals(self) -> bool:
+        return self._native is not None
+
+    async def update_peripherals(self, force: bool = False) -> list:
+        """Bus peripherals (native only); read on demand, cached a minute."""
+        if self._native is None:
+            return []
+        if self._polling_held() and self._native.peripherals is not None:
+            return self._native.peripherals
+        if force:
+            return await self._native.update_peripherals(max_age = 5)
+        return await self._native.update_peripherals()
+
     async def update_radio(self) -> dict:
         if self._native is None:
             return {}
@@ -391,6 +411,9 @@ class InimPrimeGateway:
 
     @property
     def gsm(self) -> UnifiedGSM | None:
+        if self._native is not None and self._native.has_nexus is not False:
+            if self._native.gsm is not None or self._primelan is None:
+                return self._native.gsm
         return self._primelan.gsm if self._primelan is not None else None
 
     @property
@@ -510,7 +533,13 @@ class InimPrimeGateway:
             await self._wait_polling_released()
         return await self._primelan.update_scenarios()
 
-    async def update_gsm(self) -> UnifiedGSM:
+    async def update_gsm(self) -> UnifiedGSM | None:
+        if self._native is not None:
+            if not (self._polling_held() and self._native.gsm is not None):
+                await self._wait_polling_released()
+                await self._native.update_gsm()
+            if self._native.has_nexus or self._primelan is None:
+                return self._native.gsm
         if self._primelan is None:
             raise InimPrimeFeatureNotSupportedError("GSM status requires PrimeLAN")
         await self._wait_polling_released()

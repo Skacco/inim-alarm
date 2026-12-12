@@ -190,6 +190,14 @@ const EN = {
   "Alba": "Sunrise",
   "Nessun orario": "No times set",
   "Modifica orari": "Edit times",
+  "Eccezioni": "Exceptions",
+  "eccezioni": "exceptions",
+  "spento": "off",
+  "periodo dal / al, con i suoi orari (vuoti = spento)": "from / to, with their own times (empty = off)",
+  "gg/mm": "dd/mm",
+  "Elimina": "Delete",
+  "Aggiungi eccezione": "Add exception",
+  "Le date delle eccezioni vanno scritte gg/mm": "Exception dates as dd/mm",
   "Ordinario": "Ordinary",
   "Astronomico": "Astronomical",
   "Si accende al tramonto": "On at sunset",
@@ -277,6 +285,12 @@ const EN = {
   "Diodo": "Diode",
   "Ancora pochi dati": "Not enough data yet",
   "Nessun problema": "No problems",
+  "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
+  "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sirene": "Sirens", "Sirena": "Siren",
+  "Isolatori": "Isolators", "Isolatore": "Isolator", "Lettori": "Readers", "Lettore": "Reader",
+  "Linea isolata": "Line isolated", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
+  "periferiche": "peripherals", "Aggiorna": "Refresh", "Lettura delle periferiche…": "Reading the peripherals…",
+  "Periferiche non lette": "Peripherals not read", "Nessuna periferica sul bus": "No peripherals on the bus",
   "problema": "problem",
   "problemi": "problems",
   "controlli": "checks",
@@ -596,6 +610,9 @@ const InimTimerDialog = {
     this.kind = this.origKind;
     this.origAstro = [attrs.sunset_offset || 0, attrs.sunrise_offset || 0];
     this.astro = [...this.origAstro];
+    // exceptions: [from, to, on, off]
+    this.origEx = (attrs.exceptions || []).map((e) => [e.from || "", e.to || "", e.on || "", e.off || ""]);
+    this.ex = this.origEx.map((e) => [...e]);
     // [[on1, off1, on2, off2] x 7], "" = empty
     this.orig = Array.from({ length: 7 }, (_, d) => {
       const day = sched[d] || [];
@@ -614,6 +631,13 @@ const InimTimerDialog = {
         if (c === "x") return this.close();
         if (c === "save") return this.save();
         if (c === "kind") { this.kind = b.dataset.k; this.msg = ""; return this.draw(); }
+        if (c === "undo") {
+          this.kind = this.origKind; this.astro = [...this.origAstro];
+          this.days = this.orig.map((d) => [...d]); this.ex = this.origEx.map((e) => [...e]);
+          this.msg = ""; return this.draw();
+        }
+        if (c === "exadd") { if (this.ex.length < 15) this.ex.push(["", "", "", ""]); return this.draw(); }
+        if (c === "exdel") { this.ex.splice(Number(b.dataset.k), 1); return this.draw(); }
         if (c === "clr") { const [d, k] = b.dataset.k.split(":").map(Number); this.days[d][k * 2] = ""; this.days[d][k * 2 + 1] = ""; return this.draw(); }
         if (c === "wk" || c === "all") {
           const src = [...this.days[0]];
@@ -622,6 +646,8 @@ const InimTimerDialog = {
         }
       });
       this.el.addEventListener("input", (e) => {
+        const x = e.target.closest("input[data-x]");
+        if (x) { const [r, f] = x.dataset.x.split(":").map(Number); this.ex[r][f] = x.value; return; }
         const n = e.target.closest("input[data-a]");
         if (n) { this.astro[Number(n.dataset.a)] = Math.max(-720, Math.min(720, Math.round(Number(n.value) || 0))); return; }
         const i = e.target.closest("input[data-f]");
@@ -653,10 +679,23 @@ const InimTimerDialog = {
       groups.get(key).days.push(DAYS[i]);
     });
     const calls = [...groups.values()].map((g) => ({ timer: this.no, days: g.days, slots: g.slots }));
+    // the exceptions: all of them at once when something changed
+    const dm = /^\s*\d{1,2}\/\d{1,2}\s*$/;
+    const exList = this.ex.filter((e) => e.some((v) => v));
+    for (const e of exList) {
+      if (!dm.test(e[0]) || !dm.test(e[1])) { this.msg = t("Le date delle eccezioni vanno scritte gg/mm"); return this.draw(); }
+      if (!e[2] !== !e[3]) { this.msg = t("Ogni fascia vuole ON e OFF"); return this.draw(); }
+    }
+    if (JSON.stringify(exList) !== JSON.stringify(this.origEx)) {
+      calls.push({ timer: this.no, exceptions: exList.map((e) => `${e[0].trim()}-${e[1].trim()}${e[2] ? ` ${e[2]}-${e[3]}` : ""}`) });
+    }
     // from astronomical to ordinary: first the type, then the days
     if (this.origKind === "astro") calls.unshift({ timer: this.no, type: "ordinario" });
     if (!calls.length) { this.msg = t("Nessuna modifica"); return this.draw(); }
-    return this._send(calls, () => { this.origKind = "ord"; this.orig = this.days.map((d) => [...d]); });
+    return this._send(calls, () => {
+      this.origKind = "ord"; this.orig = this.days.map((d) => [...d]);
+      this.ex = exList.map((e) => [...e]); this.origEx = exList.map((e) => [...e]);
+    });
   },
   async _send(calls, done) {
     this.saving = true; this.msg = t("Salvataggio…"); this.draw();
@@ -704,6 +743,21 @@ const InimTimerDialog = {
       .inim-tdlg .msg { flex: 1; font-size: 13px; color: var(--secondary-text-color, #aaa); }
       .inim-tdlg .save { padding: 10px 22px; border-radius: 999px; font-weight: 600; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
       .inim-tdlg .save[disabled] { opacity: .5; }
+      .inim-tdlg .undo { padding: 10px 16px; border-radius: 999px; font-weight: 500; color: var(--primary-color, #03a9f4); }
+      .inim-tdlg .exh { font-size: 14px; font-weight: 600; margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--divider-color, #333); }
+      .inim-tdlg .exh span { font-size: 12px; font-weight: 400; color: var(--secondary-text-color, #aaa); margin-left: 6px; }
+      .inim-tdlg .exr { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+      .inim-tdlg .exr span { color: var(--secondary-text-color, #aaa); font-size: 12px; }
+      .inim-tdlg .exr input { min-width: 0; flex: 1; font: inherit; font-size: 14px; padding: 6px 4px; border-radius: 8px; text-align: center;
+        border: 1px solid var(--divider-color, #444); background: color-mix(in srgb, var(--primary-text-color, #fff) 5%, transparent);
+        color: var(--primary-text-color, #fff); color-scheme: light dark; }
+      .inim-tdlg .exr input[type=text] { max-width: 70px; }
+      .inim-tdlg .exr input::-webkit-calendar-picker-indicator { display: none; }
+      .inim-tdlg .chip.add { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 12px; --mdc-icon-size: 16px; }
+      .inim-tdlg { overflow-y: auto; }
+      .inim-tdlg .ft { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 12px 16px;
+        background: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1c)));
+        border-top: 1px solid var(--divider-color, #333); }
       .inim-tdlg .kd { display: inline-flex; padding: 3px; border-radius: 999px; margin-bottom: 12px;
         background: color-mix(in srgb, var(--primary-text-color, #fff) 8%, transparent); }
       .inim-tdlg .kd button { padding: 6px 16px; border-radius: 999px; font-size: 14px; }
@@ -732,8 +786,17 @@ const InimTimerDialog = {
     </div>` : `
     <div class="hl"><span></span><span>${t("Fascia")} 1 · ON → OFF</span><span>${t("Fascia")} 2 · ON → OFF</span></div>
     ${DAYS.map((n, d) => `<div class="dy"><div class="dn">${t(n)}</div>${slot(d, 0)}${slot(d, 1)}</div>`).join("")}
-    <div class="cp"><span class="cpl">${t("Copia gli orari del lunedì")}:</span><button class="chip" data-t="wk">${t("da martedì a venerdì")}</button><button class="chip" data-t="all">${t("su tutta la settimana")}</button></div>`}
+    <div class="cp"><span class="cpl">${t("Copia gli orari del lunedì")}:</span><button class="chip" data-t="wk">${t("da martedì a venerdì")}</button><button class="chip" data-t="all">${t("su tutta la settimana")}</button></div>
+    <div class="exh">${t("Eccezioni")} <span>${t("periodo dal / al, con i suoi orari (vuoti = spento)")}</span></div>
+    ${this.ex.map((e, r) => `<div class="exr">
+      <input type="text" inputmode="numeric" placeholder="${t("gg/mm")}" data-x="${r}:0" value="${esc(e[0])}">
+      <span>–</span>
+      <input type="text" inputmode="numeric" placeholder="${t("gg/mm")}" data-x="${r}:1" value="${esc(e[1])}">
+      <input type="time" data-x="${r}:2" value="${esc(e[2])}"><span>→</span><input type="time" data-x="${r}:3" value="${esc(e[3])}">
+      <button class="clr" data-t="exdel" data-k="${r}" title="${t("Elimina")}"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>`).join("")}
+    ${this.ex.length < 15 ? `<button class="chip add" data-t="exadd"><ha-icon icon="mdi:plus"></ha-icon>${t("Aggiungi eccezione")}</button>` : ""}`}
     <div class="ft"><div class="msg">${esc(this.msg)}</div>
+      <button class="undo" data-t="undo" ${this.saving ? "disabled" : ""}>${t("Annulla")}</button>
       <button class="save" data-t="save" ${this.saving ? "disabled" : ""}>${t(this.saving ? "Salvataggio…" : "Salva")}</button></div>`;
   },
 };
@@ -2457,7 +2520,7 @@ class InimAlarmPanel extends HTMLElement {
     if (this._card || !this._tabs(p).some((t) => t.id === this._tab)) this._tab = "allarme";
     if (this._tab !== "allarme") {
       const body = { zone: () => this._zonesTab(p), uscite: () => this._outputsTab(p, true), clima: () => this._climateTab(p), timer: () => this._timersTab(p), camere: () => this._camerasTab(p), piantina: () => this._planTab(p), notifiche: () => this._notifyTab(p),
-        radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p) }[this._tab]();
+        radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p) }[this._tab]();
       root.innerHTML = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}">${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
       this._fitLog();
       this._placeCards();
@@ -2954,6 +3017,11 @@ class InimAlarmPanel extends HTMLElement {
       const sysBadge = [...flags, ...(p.faults || [])].filter(on).length;
       tabs.push({ id: "centrale", label: "Centrale", icon: "mdi:server", badge: sysBadge });
     }
+    // bus peripherals (native): read on demand from the panel
+    if (flags.length) {
+      const perBad = this._per?.entry === p.entry_id ? (this._per.items || []).filter((x) => x.fault).length : 0;
+      tabs.push({ id: "periferiche", label: "Periferiche", icon: "mdi:lan", badge: perBad });
+    }
     // settings: everyone (the sound of this device); notifications and tabs only for admins
     tabs.push({ id: "notifiche", label: "Impostazioni", icon: "mdi:cog-outline" });
     if (all) return tabs;
@@ -3130,19 +3198,28 @@ class InimAlarmPanel extends HTMLElement {
         <div class="tmcard ${isAct && isEn ? "tm-act" : ""} ${isEn ? "" : "tm-off"} ${editable ? "tm-edit" : ""}" ${editable ? `data-timeredit="${esc(x.active)}" data-timerno="${x.timer_id + 1}"` : ""}>
           <div class="tmhead">
             ${edit ? this._star(p, x.active) : mv(x.active)}
-            <span class="tmdot"></span>
             <div class="tmname">
               <div class="zname">${esc(x.name || this._name(x.active))}</div>
-              <div class="zsub">${t(!act || act.state === "unavailable" ? "Non disponibile" : !isEn ? "Disabilitato" : isAct ? "Attivo ora" : "Non attivo")}</div>
+              ${isAct && isEn ? `<span class="tmbadge"><i></i>${t("Attivo ora")}</span>`
+                : `<div class="zsub">${t(!act || act.state === "unavailable" ? "Non disponibile" : !isEn ? "Disabilitato" : "Non attivo")}</div>`}
             </div>
             ${x.enabled ? `<button class="tmsw ${isEn ? "on" : ""}" ${na || busy ? "disabled" : ""} data-toggle="${esc(x.enabled)}"
               data-what="${t(isEn ? "disabilita" : "abilita")} ${esc(x.name || "")}" title="${t(isEn ? "Abilitato" : "Disabilitato")}">
               ${busy ? `<span class="spin"></span>` : `<span class="knob"></span>`}</button>` : ""}
           </div>
           ${this._timerWeek(a)}
-          ${editable ? `<div class="tmedit"><ha-icon icon="mdi:pencil-outline"></ha-icon>${t("Modifica orari")}</div>` : ""}
+          ${this._timerExceptions(a)}
         </div>`;
     }).join("");
+  }
+
+  // the exceptions (date ranges with their own times), at most 3 shown
+  _timerExceptions(a) {
+    const ex = Array.isArray(a.exceptions) ? a.exceptions : [];
+    if (!ex.length) return "";
+    const row = (e) => `<div class="tmex"><ha-icon icon="mdi:calendar-alert"></ha-icon>
+      <b>${esc(e.from)}–${esc(e.to)}</b><span>${e.on ? `${esc(e.on)}–${esc(e.off)}` : t("spento")}</span></div>`;
+    return `<div class="tmexs">${ex.slice(0, 3).map(row).join("")}${ex.length > 3 ? `<div class="tmex more">+${ex.length - 3} ${t("eccezioni")}</div>` : ""}</div>`;
   }
 
   // the week: a row per day with its slots on a 0-24 h bar; astronomical: sunset → sunrise
@@ -4908,6 +4985,64 @@ class InimAlarmPanel extends HTMLElement {
       .map(([k, title]) => `<h2 class="gh">${this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
   }
 
+  _loadPeripherals(p, refresh = false) {
+    const cur = this._per;
+    if (cur?.loading) return;
+    if (!refresh && cur?.entry === p.entry_id && Date.now() - cur.at < 60000) return;
+    this._per = { ...(cur?.entry === p.entry_id ? cur : {}), entry: p.entry_id, loading: true, at: Date.now() };
+    this._hass.connection.sendMessagePromise({ type: "inim_prime/peripherals", entry_id: p.entry_id, refresh })
+      .then((res) => { this._per = { entry: p.entry_id, at: Date.now(), items: res.peripherals || [] }; })
+      .catch((err) => { this._per = { ...this._per, loading: false, error: err?.message || String(err), at: Date.now() }; })
+      .finally(() => { this._sig = ""; this._maybeRender(); });
+  }
+
+  _periphTab(p) {
+    this._loadPeripherals(p);
+    const per = this._per || {};
+    const items = per.items;
+    const refresh = `<button class="small" data-perrefresh ${per.loading ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>${t("Aggiorna")}</button>`;
+    if (!items) {
+      return per.error
+        ? `<div class="card"><b>${t("Periferiche non lette")}</b><div class="muted">${esc(per.error)}</div>${refresh}</div>`
+        : `<div class="card muted">${t("Lettura delle periferiche…")}</div>`;
+    }
+    if (!items.length) return `<div class="card muted">${t("Nessuna periferica sul bus")}</div>`;
+    const KINDS = [
+      ["keypad", "Tastiere", "Tastiera", "mdi:dialpad"], ["expansion", "Espansioni", "Espansione", "mdi:expansion-card-variant"],
+      ["domotic", "Moduli domotici", "Modulo", "mdi:home-automation"], ["siren", "Sirene", "Sirena", "mdi:bullhorn-outline"],
+      ["isolator", "Isolatori", "Isolatore", "mdi:transit-connection-variant"], ["reader", "Lettori", "Lettore", "mdi:nfc-variant"],
+      ["nexus", "Nexus", "Nexus", "mdi:signal-cellular-3"],
+    ];
+    const num = (v, d) => (v === null || v === undefined ? null : Number(v).toFixed(d).replace(".", ","));
+    const bad = items.filter((x) => x.fault).length;
+    const summary = `<div class="ssum ${bad ? "bad" : ""}">
+      <ha-icon icon="${bad ? "mdi:alert-circle" : "mdi:check-network-outline"}"></ha-icon>
+      <b>${bad ? `${bad} ${t(bad === 1 ? "problema" : "problemi")}` : t("Nessun problema")}</b>
+      <span class="muted">${items.length} ${t("periferiche")}</span>${refresh}</div>`;
+    const groups = KINDS.map(([kind, title, one, icon]) => {
+      const list = items.filter((x) => x.kind === kind);
+      if (!list.length) return "";
+      const cards = list.map((x) => {
+        const name = x.name || `${t(one)} ${x.index}`;
+        const state = kind === "isolator"
+          ? (x.isolated ? t("Linea isolata") : "OK")
+          : (x.fault ? t("Anomalia") : "OK");
+        const rows = [
+          x.firmware ? `<span>Firmware</span><b>${esc(x.firmware)}</b>` : "",
+          x.voltage != null ? `<span>${t("Tensione")}</span><b>${num(x.voltage, 2)} V</b>` : "",
+          x.operator ? `<span>${t("Operatore")}</span><b>${esc(x.operator)}</b>` : "",
+          x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
+        ].join("");
+        return `<div class="pcard ${x.fault ? "bad" : ""}">
+          <div class="phd"><ha-icon icon="${icon}"></ha-icon><span class="pn">${esc(name)}</span>
+            <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span></div>
+          ${rows ? `<div class="pkv">${rows}</div>` : ""}</div>`;
+      }).join("");
+      return `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2><div class="pgrid">${cards}</div>`;
+    }).join("");
+    return summary + groups;
+  }
+
   _climateTab(p) {
     return `${this._hass.user?.is_admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("I termostati con la stella compaiono anche nella <b>Dashboard</b>.")}</span></div>` : ""}
       <div class="tgrid">${this._thermoTiles(p, true)}</div>
@@ -5027,6 +5162,11 @@ class InimAlarmPanel extends HTMLElement {
       e.stopPropagation();
       InimCoverDialog.open(this._hass, el.dataset.cover || el.dataset.more);
     }));
+    root.querySelector("[data-perrefresh]")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (this._p) this._loadPeripherals(this._p, true);
+      this._sig = ""; this._maybeRender();
+    });
     root.querySelector("[data-sysall]")?.addEventListener("click", () => { this._sysAll = !this._sysAll; this._sig = ""; this._maybeRender(); });
     root.querySelectorAll("[data-more]").forEach((el) => el.addEventListener("click", (e) => {
       if (e.target.closest("[data-press]") || el.closest(".srow")) return;
@@ -5898,16 +6038,16 @@ const STYLE = `
     border: 1px solid var(--divider-color); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
   .tmcard.tm-edit { cursor: pointer; }
   .tmcard.tm-edit:hover { border-color: var(--primary-color); }
-  .tmcard.tm-act { border-color: color-mix(in srgb, var(--success-color, #43a047) 60%, transparent); }
   .tmcard.tm-off .tmweek, .tmcard.tm-off .tmastro { opacity: .45; }
   .tmhead { display: flex; align-items: center; gap: 10px; }
   .tmhead .star { position: static; flex: none; }
   .tmhead .mv { position: static; order: 9; }
-  .tmdot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--divider-color); }
-  .tmcard.tm-act .tmdot { background: var(--success-color, #43a047); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success-color, #43a047) 25%, transparent); }
+  .tmbadge { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    color: var(--success-color, #43a047); background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
+  .tmbadge i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: tmpulse 1.6s ease-in-out infinite; }
+  @keyframes tmpulse { 50% { opacity: .35; } }
   .tmname { flex: 1; min-width: 0; }
   .tmname .zname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tmcard.tm-act .tmname .zsub { color: var(--success-color, #43a047); }
   .tmsw { all: unset; flex: none; cursor: pointer; width: 44px; height: 26px; border-radius: 13px; position: relative;
     background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); transition: background .2s; }
   .tmsw .knob { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; }
@@ -5931,8 +6071,11 @@ const STYLE = `
   .tmastro ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   .tmastro .arrow { --mdc-icon-size: 16px; }
   .tmempty { font-size: 13px; color: var(--secondary-text-color); }
-  .tmedit { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--primary-color); margin-top: auto; }
-  .tmedit ha-icon { --mdc-icon-size: 16px; }
+  .tmexs { display: flex; flex-direction: column; gap: 3px; padding-top: 6px; border-top: 1px dashed var(--divider-color); }
+  .tmex { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); }
+  .tmex ha-icon { --mdc-icon-size: 14px; color: var(--warning-color, #ffa600); }
+  .tmex b { font-weight: 500; color: var(--primary-text-color); }
+  .tmex.more { padding-left: 20px; }
   .ttile .star + .tname { padding-left: 28px; }
   h2.gh { display: flex; align-items: center; gap: 4px; }
   h2.fold { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
@@ -6180,6 +6323,21 @@ const STYLE = `
   .ssum.bad { background: color-mix(in srgb, var(--inim-alarm) 10%, var(--inim-card)); border-color: color-mix(in srgb, var(--inim-alarm) 40%, transparent); }
   .ssum.bad ha-icon { color: var(--inim-alarm); }
   .ssum + .sgrid { margin-top: 8px; }
+  .ssum .small { margin: 0 0 0 4px; }
+  h2.gh .n { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--secondary-text-color); }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .pcard { padding: 12px 14px; border-radius: 12px; background: var(--inim-card); border: 1px solid var(--divider-color); }
+  .pcard.bad { border-color: var(--inim-alarm); background: color-mix(in srgb, var(--inim-alarm) 10%, var(--inim-card)); }
+  .phd { display: flex; align-items: center; gap: 8px; }
+  .phd ha-icon { --mdc-icon-size: 20px; color: var(--secondary-text-color); flex: none; }
+  .pn { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pst { font-size: 12px; padding: 2px 8px; border-radius: 999px; flex: none; }
+  .pst.ok { background: color-mix(in srgb, var(--inim-ok) 16%, transparent); color: var(--inim-ok); }
+  .pst.bad { background: color-mix(in srgb, var(--inim-alarm) 16%, transparent); color: var(--inim-alarm); }
+  .pkv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 8px; font-size: 13px; }
+  .pkv span { color: var(--secondary-text-color); }
+  .pkv b { font-weight: 500; text-align: right; }
+  .pkv i { font-style: normal; color: var(--secondary-text-color); font-weight: 400; }
   .ttile { position: relative; padding: 14px; border-radius: 12px; cursor: pointer; background: var(--inim-card); border: 1px solid var(--divider-color); }
   .tname { font-size: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tval { font-size: 32px; font-weight: 300; margin-top: 4px; }

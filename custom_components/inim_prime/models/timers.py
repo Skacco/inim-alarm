@@ -12,3 +12,5 @@ class UnifiedTimer:
     days: tuple[tuple[tuple[str, str], ...], ...] | None = None
     # Astronomical timer: minutes after sunset and after sunrise (negative = before).
     astro: tuple[int, int] | None = None
+    # Exceptions: ("dd/mm" from, "dd/mm" to, "HH:MM" on, "HH:MM" off)
+    exceptions: tuple[tuple[str, str, str, str], ...] | None = None
