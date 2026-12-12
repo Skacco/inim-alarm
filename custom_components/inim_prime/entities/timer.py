@@ -52,7 +52,15 @@ class TimerActiveBinarySensor(_TimerEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         timer = self._timer()
-        return {"enabled": timer.enabled} if timer else {}
+        if not timer:
+            return {}
+        attrs: dict = {"enabled": timer.enabled}
+        if timer.astro is not None:
+            attrs["sunset_offset"], attrs["sunrise_offset"] = timer.astro   # minutes
+        elif timer.days is not None:
+            # Monday first; each day: list of [on, off]
+            attrs["schedule"] = [[list(slot) for slot in day] for day in timer.days]
+        return attrs
 
 
 class TimerEnabledSwitch(_TimerEntity, SwitchEntity):

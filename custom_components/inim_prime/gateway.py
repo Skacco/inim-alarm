@@ -190,6 +190,16 @@ class InimPrimeGateway:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         await self._native.set_timer_enabled(timer_id, enabled)
 
+    async def set_timer_day(self, timer_id: int, day: int, slots: list[tuple[str, str]]) -> tuple:
+        if self._native is None:
+            raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
+        return await self._native.set_timer_day(timer_id, day, slots)
+
+    async def set_timer_astro(self, timer_id: int, offsets: tuple[int, int] | None) -> None:
+        if self._native is None:
+            raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
+        await self._native.set_timer_astro(timer_id, offsets)
+
     @property
     def backends_active(self) -> list[str]:
         active = []

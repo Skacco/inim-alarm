@@ -7,3 +7,8 @@ class UnifiedTimer:
     label: str
     active: bool
     enabled: bool
+    # Programmed times, when the panel's timer table is known for its firmware:
+    # per day (Monday first) up to two ("HH:MM", "HH:MM") on/off slots.
+    days: tuple[tuple[tuple[str, str], ...], ...] | None = None
+    # Astronomical timer: minutes after sunset and after sunrise (negative = before).
+    astro: tuple[int, int] | None = None

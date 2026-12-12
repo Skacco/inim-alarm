@@ -11,7 +11,7 @@ from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
-from . import connection_drops, debug_services, native_handoff  # noqa: F401  (must run before native clients initialize)
+from . import connection_drops, debug_services, native_handoff, timer_services  # noqa: F401  (must run before native clients initialize)
 from inim.prime.native.client import Client as NativeClient
 from inim.prime.primelan.client import InimPrimeClient as PrimelanClient
 from .adapters.native_adapter import NativeAdapter, NativePasswordRejected
@@ -548,6 +548,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     async_register_websocket(hass)
     debug_services.async_register(hass)
     connection_drops.async_register(hass)
+    timer_services.async_register(hass)
     # the port check now runs only in the connection form
     clear_port_exposed_notice(hass, entry.entry_id)
     _setup_realtime_webhook(hass, entry)

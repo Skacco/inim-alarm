@@ -54,6 +54,7 @@ _OUTPUT = re.compile(r"^output_(\d+)$")
 _SHUTTER = re.compile(r"^shutter_(\d+)$")
 _THERMOSTAT = re.compile(r"^thermostat_(\d+)$")
 _RADIO = re.compile(r"^radio_(\d+)_(field|battery)$")
+_TIMER = re.compile(r"^timer_(\d+)(_enabled)?$")
 _PARTITION = re.compile(r"^partition_(\d+)_(stato|arming_status|alarm_memory|reset_memory)$")
 _FAULT_PREFIX = "panel_system_fault_"
 
@@ -156,6 +157,7 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
     shutters: dict[int, dict] = {}
     thermostats: dict[int, dict] = {}
     radio: dict[int, dict] = {}
+    timers: dict[int, dict] = {}
     partitions: dict[int, dict] = {}
     # the panel itself (native): {"flags": {flag: entity}, "values": {value: entity}}
     system: dict[str, dict] = {"flags": {}, "values": {}}
@@ -204,6 +206,13 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
                 "index": int(match[1]), "entity": entity.entity_id,
                 "name": entity.name or entity.original_name,
             }
+        elif match := _TIMER.match(key):
+            timer = timers.setdefault(int(match[1]), {"timer_id": int(match[1])})
+            if match[2]:
+                timer["enabled"] = entity.entity_id
+            else:
+                timer["active"] = entity.entity_id
+                timer["name"] = entity.name or entity.original_name
         elif match := _SHUTTER.match(key):
             shutters[int(match[1])] = {
                 "module": int(match[1]), "entity": entity.entity_id,
@@ -234,6 +243,7 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
         "shutters": [shutters[k] for k in sorted(shutters)],
         "thermostats": [thermostats[k] for k in sorted(thermostats)],
         "radio": [radio[k] for k in sorted(radio) if "field" in radio[k]],
+        "timers": [timers[k] for k in sorted(timers) if "active" in timers[k]],
         "system": system,
     }
 

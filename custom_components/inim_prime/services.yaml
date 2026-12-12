@@ -86,3 +86,32 @@ debug_read_status:
       selector:
         select:
           options: ["system", "power"]
+set_timer_schedule:
+  fields:
+    timer:
+      required: true
+      selector:
+        number: {min: 1, max: 40, mode: box}
+    days:
+      required: true
+      selector:
+        select:
+          multiple: true
+          options: ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
+    slots:
+      selector:
+        text:
+          multiple: true
+    enabled:
+      selector:
+        boolean:
+    type:
+      selector:
+        select:
+          options: ["ordinario", "astronomico"]
+    sunset_offset:
+      selector:
+        number: {min: -720, max: 720, unit_of_measurement: min, mode: box}
+    sunrise_offset:
+      selector:
+        number: {min: -720, max: 720, unit_of_measurement: min, mode: box}

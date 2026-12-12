@@ -1,0 +1,80 @@
+"""Action setting the programmed times of a panel timer (Prime, native).
+
+Only the times of one day of one timer: the values are checked, only the 8
+bytes of that day are written, and they are read back. Nothing else of the
+panel programming can be written from here. Admin only.
+"""
+from __future__ import annotations
+
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.service import async_register_admin_service
+
+from .const import DOMAIN
+
+SERVICE_SET_TIMER_SCHEDULE = "set_timer_schedule"
+DAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
+_SLOT = vol.All(str, vol.Match(r"^\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*$"))
+
+SET_TIMER_SCHEDULE_SCHEMA = vol.Schema({
+    vol.Required("timer"): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 40)),
+    vol.Optional("days", default = []): [vol.In(DAYS)],
+    # up to two "HH:MM-HH:MM" slots; none clears the day
+    vol.Optional("slots", default = []): vol.All([_SLOT], vol.Length(max = 2)),
+    vol.Optional("enabled"): bool,
+    # ordinario: day slots; astronomico: minutes after sunset / after sunrise
+    vol.Optional("type"): vol.In(["ordinario", "astronomico"]),
+    vol.Optional("sunset_offset", default = 0): vol.All(vol.Coerce(int), vol.Range(min = -720, max = 720)),
+    vol.Optional("sunrise_offset", default = 0): vol.All(vol.Coerce(int), vol.Range(min = -720, max = 720)),
+})
+
+
+def _gateway(hass: HomeAssistant):
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        gateway = getattr(entry.runtime_data, "gateway", None)
+        if gateway is not None and getattr(gateway, "_native", None) is not None:
+            return entry, gateway
+    raise ServiceValidationError("No loaded Inim Prime entry with the native protocol")
+
+
+async def _set_timer_schedule(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    entry, gateway = _gateway(hass)
+    slots = [tuple(part.strip() for part in s.split("-")) for s in call.data["slots"]]
+    timer_id = call.data["timer"] - 1
+    written: dict = {}
+    kind = call.data.get("type")
+    if kind != "astronomico" and not call.data["days"] and "enabled" not in call.data and kind is None:
+        raise ServiceValidationError("Give the days, a type or enabled")
+    try:
+        if kind == "astronomico":
+            offsets = (call.data["sunset_offset"], call.data["sunrise_offset"])
+            await gateway.set_timer_astro(timer_id, offsets)
+            written["astronomico"] = {"sunset_offset": offsets[0], "sunrise_offset": offsets[1]}
+        elif kind == "ordinario":
+            await gateway.set_timer_astro(timer_id, None)
+        for day in call.data["days"] if kind != "astronomico" else []:
+            result = await gateway.set_timer_day(timer_id, DAYS.index(day), slots)
+            written[day] = ["-".join(slot) for slot in result]
+        if "enabled" in call.data:
+            await gateway.set_timer_enabled(timer_id, call.data["enabled"])
+    except ValueError as err:
+        raise ServiceValidationError(str(err)) from err
+    except Exception as err:  # noqa: BLE001 - reported to the caller
+        raise HomeAssistantError(f"Timer {call.data['timer']}: {err}") from err
+    timers = getattr(entry.runtime_data.coordinators, "timers", None)
+    if timers is not None:
+        await timers.async_request_refresh()
+    return {"timer": call.data["timer"], "days": written}
+
+
+def async_register(hass: HomeAssistant) -> None:
+    if hass.services.has_service(DOMAIN, SERVICE_SET_TIMER_SCHEDULE):
+        return
+
+    async def _handler(call: ServiceCall) -> ServiceResponse:
+        return await _set_timer_schedule(hass, call)
+    async_register_admin_service(hass, DOMAIN, SERVICE_SET_TIMER_SCHEDULE, _handler,
+                                 schema = SET_TIMER_SCHEDULE_SCHEMA,
+                                 supports_response = SupportsResponse.OPTIONAL)

@@ -619,6 +619,28 @@
           "description": "system: system status; power: power supply values."
         }
       }
+    },
+    "set_timer_schedule": {
+      "name": "Set timer times",
+      "description": "Set the time slots of a panel timer (Prime, Native) on the chosen days. Writes only the times of those days and reads them back.",
+      "fields": {
+        "timer": {
+          "name": "Timer",
+          "description": "Timer number (1-40)."
+        },
+        "days": {
+          "name": "Days",
+          "description": "Days to apply the slots to."
+        },
+        "slots": {
+          "name": "Slots",
+          "description": "Up to two \"HH:MM-HH:MM\" slots; none clears the day."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Also enable or disable the timer."
+        }
+      }
     }
   },
   "selector": {

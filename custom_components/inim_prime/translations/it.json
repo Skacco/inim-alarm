@@ -619,6 +619,28 @@
           "description": "system: stato di sistema; power: valori dell'alimentatore."
         }
       }
+    },
+    "set_timer_schedule": {
+      "name": "Imposta orari timer",
+      "description": "Imposta le fasce orarie di un timer della centrale (Prime, Native) per i giorni scelti. Scrive solo gli orari di quei giorni e li rilegge.",
+      "fields": {
+        "timer": {
+          "name": "Timer",
+          "description": "Numero del timer (1-40)."
+        },
+        "days": {
+          "name": "Giorni",
+          "description": "Giorni a cui applicare le fasce."
+        },
+        "slots": {
+          "name": "Fasce",
+          "description": "Fino a due fasce \"HH:MM-HH:MM\"; nessuna fascia svuota il giorno."
+        },
+        "enabled": {
+          "name": "Abilitato",
+          "description": "Abilita o disabilita anche il timer."
+        }
+      }
     }
   },
   "selector": {

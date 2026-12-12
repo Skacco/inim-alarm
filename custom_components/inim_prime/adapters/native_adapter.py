@@ -193,6 +193,18 @@ TIMER_LABEL_SIZE = 16
 TIMERS_ACTIVE_ADDRESS = 0x10089C40
 TIMERS_ENABLED_ADDRESS = 0x000057DC
 TIMERS_MASK_SIZE = 6
+# Timer programming, as Prime/STUDIO reads it (firmware 4.07): 180 bytes per
+# timer. Bytes 8 + 8*day (Monday first): hours on1, on2, off1, off2, then the
+# minutes in the same order; 0xFF = no slot. The rest (exceptions) is not read.
+TIMER_PROGRAM_ADDRESS = {"4": 0x14086544}
+TIMER_PROGRAM_SIZE = 180
+# Astronomical offsets: 8 bytes per timer, seconds after sunset and after
+# sunrise (int32 LE); 100000 or -1 = not an astronomical timer.
+TIMER_ASTRO_ADDRESS = {"4": 0x14100894}
+TIMER_ASTRO_UNSET = (100000, -1)
+# How often the programmed times are read again (they change only from
+# Prime/STUDIO or a keypad).
+TIMER_PROGRAM_REFRESH = 1800
 # Scenario settings (19 bytes each, one nibble per area in the first 15),
 # by firmware major version; same layout as the inim-prime-native library.
 SCENARIO_SETTINGS_ADDRESS = {"4": 0x1407DFA8, "5": 0x14099368}
@@ -279,6 +291,42 @@ _DEFAULT_TIMER_SLOT = re.compile(r"(?i)^TIMER\s+\d+$")
 _DEFAULT_SCENARIO = re.compile(r"(?i)^SCENARIO\s+\d+$")
 
 
+def _parse_hhmm(value: str) -> tuple[int, int]:
+    """"HH:MM" -> (hours, minutes), checked."""
+    match = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", value or "")
+    if not match or int(match[1]) > 23 or int(match[2]) > 59:
+        raise ValueError(f"Invalid time {value!r} (HH:MM)")
+    return int(match[1]), int(match[2])
+
+
+def _parse_timer_program(raw: bytes, astro_raw: bytes) -> dict[int, tuple]:
+    """{timer: (days, astro)} from the timer table; {} if it does not look like one."""
+    result: dict[int, tuple] = {}
+    for i in range(min(len(raw) // TIMER_PROGRAM_SIZE, len(astro_raw) // 8)):
+        record = raw[i * TIMER_PROGRAM_SIZE:(i + 1) * TIMER_PROGRAM_SIZE]
+        days = []
+        for day in range(7):
+            entry = record[8 + 8 * day:16 + 8 * day]
+            hours, minutes = entry[:4], entry[4:]
+            slots = []
+            for on, off in ((0, 2), (1, 3)):
+                if hours[on] == 0xFF or hours[off] == 0xFF:
+                    continue
+                if hours[on] > 23 or hours[off] > 23 or minutes[on] > 59 or minutes[off] > 59:
+                    return {}   # not a timer table on this panel
+                slots.append((f"{hours[on]:02d}:{minutes[on]:02d}", f"{hours[off]:02d}:{minutes[off]:02d}"))
+            days.append(tuple(slots))
+        sunset = int.from_bytes(astro_raw[i * 8:i * 8 + 4], "little", signed = True)
+        sunrise = int.from_bytes(astro_raw[i * 8 + 4:i * 8 + 8], "little", signed = True)
+        astro = None
+        if sunset not in TIMER_ASTRO_UNSET and sunrise not in TIMER_ASTRO_UNSET:
+            if abs(sunset) > 86400 or abs(sunrise) > 86400:
+                return {}
+            astro = (sunset // 60, sunrise // 60)
+        result[i] = (tuple(days), astro)
+    return result
+
+
 def _bit(mask: bytes, index: int) -> bool:
     return bool(mask[index // 8] & (1 << (index % 8)))
 
@@ -303,6 +351,8 @@ class NativeAdapter:
         "_outages_seen",
         "_closed",
         "_timer_labels",
+        "_timer_program",
+        "_timer_program_at",
         "_timers",
         "_thermostat_names",
         "_thermostats",
@@ -357,6 +407,8 @@ class NativeAdapter:
         self._outages_seen = 0
         self._closed = False
         self._timer_labels: dict[int, str] | None = None
+        self._timer_program: dict[int, tuple] = {}
+        self._timer_program_at: float | None = None
         self._timers: dict[int, UnifiedTimer] = {}
         self._thermostat_names: tuple[dict[int, str], dict[int, str]] | None = None
         self._thermostats: dict = {}
@@ -913,6 +965,30 @@ class NativeAdapter:
         """Areas each scenario arms ({scenario_id: area ids}); empty if unknown."""
         return self._scenario_areas or {}
 
+    async def _load_timer_program(self) -> None:
+        """Programmed times of the timers (read only, every 30 minutes).
+
+        Only on firmwares whose table is known; anything that does not decode
+        as times leaves the timers without a schedule."""
+        now = time.monotonic()
+        if self._timer_program_at is not None and now - self._timer_program_at < TIMER_PROGRAM_REFRESH:
+            return
+        self._timer_program_at = now
+        firmware, _ = self.panel_firmware_and_model
+        major = (firmware or "").strip().split(".", 1)[0]
+        program_address = TIMER_PROGRAM_ADDRESS.get(major)
+        astro_address = TIMER_ASTRO_ADDRESS.get(major)
+        if program_address is None or astro_address is None:
+            self._timer_program = {}
+            return
+        try:
+            raw = await self._read_memory(program_address, TIMERS_COUNT * TIMER_PROGRAM_SIZE)
+            astro_raw = await self._read_memory(astro_address, TIMERS_COUNT * 8)
+        except Exception:  # noqa: BLE001 - optional detail
+            _LOGGER.debug("Timer programming not readable", exc_info=True)
+            return
+        self._timer_program = _parse_timer_program(raw, astro_raw)
+
     async def _load_scenario_areas(self) -> None:
         """Read the scenario settings: one nibble per area, as Prime/STUDIO sets them.
 
@@ -1166,6 +1242,71 @@ class NativeAdapter:
                 await self._write_memory(address, bytes([new]))
         await self._call_command(_do, ("timer", timer_id, enabled))
 
+    async def set_timer_day(
+            self, timer_id: int, day: int, slots: list[tuple[str, str]],
+    ) -> tuple[tuple[str, str], ...]:
+        """Set the on/off slots (at most two, "HH:MM") of one day (0 = Monday)
+        of one timer, then read them back. Only the 8 bytes of that day are
+        written, in the timer table of a known firmware."""
+        if not 0 <= timer_id < TIMERS_COUNT:
+            raise ValueError(f"Invalid timer {timer_id}")
+        if not 0 <= day < 7:
+            raise ValueError(f"Invalid day {day}")
+        if len(slots) > 2:
+            raise ValueError("At most two slots per day")
+        firmware, _ = self.panel_firmware_and_model
+        base = TIMER_PROGRAM_ADDRESS.get((firmware or "").strip().split(".", 1)[0])
+        if base is None:
+            raise ValueError(f"Timer times are not known on firmware {firmware}")
+        hours, minutes = [0xFF] * 4, [0xFF] * 4
+        for n, (on, off) in enumerate(slots):
+            for pos, value in ((n, on), (n + 2, off)):
+                h, m = _parse_hhmm(value)
+                hours[pos], minutes[pos] = h, m
+        data = bytes(hours + minutes)
+        address = base + timer_id * TIMER_PROGRAM_SIZE + 8 + 8 * day
+
+        async def _do() -> tuple[tuple[str, str], ...]:
+            await self._write_memory(address, data)
+            back = await self._read_memory(address, 8)
+            if back != data:
+                raise ConnectionError(f"Timer {timer_id + 1}: the panel kept {back.hex(' ')}")
+            self._timer_program_at = None   # read the table again at the next update
+            return tuple(slots)
+        return await self._call_command(_do, ("timer_day", timer_id, day, data))
+
+    async def set_timer_astro(self, timer_id: int, offsets: tuple[int, int] | None) -> None:
+        """Make a timer astronomical, with minutes after sunset and after sunrise
+        (negative = before), or ordinary again (offsets None). Like Prime/STUDIO:
+        the two offsets in the astronomical table, 100000 each for an ordinary
+        timer; an astronomical one has no day slots."""
+        if not 0 <= timer_id < TIMERS_COUNT:
+            raise ValueError(f"Invalid timer {timer_id}")
+        firmware, _ = self.panel_firmware_and_model
+        major = (firmware or "").strip().split(".", 1)[0]
+        astro_base, program_base = TIMER_ASTRO_ADDRESS.get(major), TIMER_PROGRAM_ADDRESS.get(major)
+        if astro_base is None or program_base is None:
+            raise ValueError(f"Timer times are not known on firmware {firmware}")
+        if offsets is None:
+            values = (TIMER_ASTRO_UNSET[0], TIMER_ASTRO_UNSET[0])
+        else:
+            if any(not -720 <= m <= 720 for m in offsets):
+                raise ValueError("Offsets must be between -720 and 720 minutes")
+            values = (offsets[0] * 60, offsets[1] * 60)
+        data = b"".join(v.to_bytes(4, "little", signed = True) for v in values)
+        address = astro_base + timer_id * 8
+        days_address = program_base + timer_id * TIMER_PROGRAM_SIZE + 8
+
+        async def _do() -> None:
+            if offsets is not None:
+                await self._write_memory(days_address, b"\xff" * 56)   # no day slots
+            await self._write_memory(address, data)
+            back = await self._read_memory(address, 8)
+            if back != data:
+                raise ConnectionError(f"Timer {timer_id + 1}: the panel kept {back.hex(' ')}")
+            self._timer_program_at = None
+        await self._call_command(_do, ("timer_astro", timer_id, data))
+
     async def update_timers(self) -> MappingProxyType[int, UnifiedTimer]:
         async def _do() -> MappingProxyType[int, UnifiedTimer]:
             if self._timer_labels is None:
@@ -1190,8 +1331,10 @@ class NativeAdapter:
                 self._timer_labels = labels
             active = await self._read_memory(TIMERS_ACTIVE_ADDRESS, TIMERS_MASK_SIZE)
             enabled = await self._read_memory(TIMERS_ENABLED_ADDRESS, TIMERS_MASK_SIZE)
+            await self._load_timer_program()
             self._timers = {
-                i: UnifiedTimer(i, label, _bit(active, i), _bit(enabled, i))
+                i: UnifiedTimer(i, label, _bit(active, i), _bit(enabled, i),
+                                *self._timer_program.get(i, (None, None)))
                 for i, label in self._timer_labels.items()
             }
             return self.timers
