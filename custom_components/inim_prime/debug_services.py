@@ -1,7 +1,7 @@
 """Low-level read-only services, for troubleshooting.
 
 They expose the raw terminal status table and raw memory reads of the native
-protocol, and the PrimeLAN output list, so a panel the library does not read
+protocol (the memory reads also on SmartLiving panels), and the PrimeLAN output list, so a panel the library does not read
 correctly can be studied from Home Assistant without extra tools. They only
 read: nothing here writes to the panel or sends it commands. They are admin
 only. Every call goes through the integration's own native connection and its
@@ -33,8 +33,9 @@ SERVICE_MEMORY_DIFF = "debug_memory_diff"
 SERVICE_FIND_BYTES = "debug_find_bytes"
 SERVICE_READ_STATUS = "debug_read_status"
 SERVICE_PRIMELAN_OUTPUTS = "debug_primelan_outputs"
-_SNAPSHOTS: dict[tuple[int, int], bytes] = {}
+_SNAPSHOTS: dict[tuple[int, int, int], bytes] = {}
 
+_BANK = vol.All(vol.Coerce(int), vol.Range(min = 0, max = 4))  # SmartLiving only
 _TERMINAL_RANGE = vol.All(vol.Coerce(int), vol.Range(min = 0, max = 1599))  # firmware 5: 500 more terminals
 
 READ_TERMINALS_SCHEMA = vol.Schema({
@@ -52,11 +53,13 @@ WATCH_TERMINALS_SCHEMA = vol.Schema({
 
 READ_MEMORY_SCHEMA = vol.Schema({
     vol.Required("address"): vol.Coerce(int),
+    vol.Optional("bank", default = 0): _BANK,
     vol.Optional("length", default = 16): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 4096)),
 })
 
 MEMORY_DIFF_SCHEMA = vol.Schema({
     vol.Required("address"): vol.Coerce(int),
+    vol.Optional("bank", default = 0): _BANK,
     vol.Required("length"): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 262144)),
     vol.Optional("snapshot", default = False): cv.boolean,
     vol.Optional("max_changes", default = 200): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 2000)),
@@ -64,6 +67,7 @@ MEMORY_DIFF_SCHEMA = vol.Schema({
 
 FIND_BYTES_SCHEMA = vol.Schema({
     vol.Required("address"): vol.Coerce(int),
+    vol.Optional("bank", default = 0): _BANK,
     vol.Required("length"): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 0x800000)),
     vol.Required("pattern"): cv.string,
     vol.Optional("max_matches", default = 20): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 200)),
@@ -86,6 +90,29 @@ def _native_client(hass: HomeAssistant):
         if native is not None:
             return native._client
     raise ServiceValidationError("No loaded Inim Prime entry with the native protocol")
+
+
+def _memory_reader(hass: HomeAssistant, bank: int):
+    """An async read(address, length) on the native protocol of a Prime, or on
+    a SmartLiving panel (where `bank` selects the memory bank)."""
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        gateway = getattr(entry.runtime_data, "gateway", None)
+        native = getattr(gateway, "_native", None) if gateway else None
+        if native is not None:
+            client = native._client
+
+            async def _native_read(address: int, length: int) -> bytes:
+                async with client._lock:
+                    return await client._protocol.read_memory(address, length)
+            return _native_read
+        smartliving = getattr(gateway, "_smartliving", None) if gateway else None
+        if smartliving is not None:
+            sl_client = smartliving._client
+
+            async def _smartliving_read(address: int, length: int) -> bytes:
+                return await sl_client.read_memory(bank, address, length)
+            return _smartliving_read
+    raise ServiceValidationError("No loaded Inim Prime entry with the native protocol or SmartLiving")
 
 
 async def _labels(client) -> dict[int, str]:
@@ -140,9 +167,8 @@ async def _watch_terminals(hass: HomeAssistant, call: ServiceCall) -> ServiceRes
 
 
 async def _read_memory(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
-    client = _native_client(hass)
-    async with client._lock:
-        data = await client._protocol.read_memory(call.data["address"], call.data["length"])
+    read = _memory_reader(hass, call.data["bank"])
+    data = await read(call.data["address"], call.data["length"])
     return {"hex": data.hex(" "), "ascii": data.decode("latin-1").replace("\x00", ".")}
 
 
@@ -163,21 +189,20 @@ async def _read_status(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
     }
 
 
-async def _read_block(client, address: int, length: int) -> bytes:
+async def _read_block(read, address: int, length: int) -> bytes:
     data = bytearray()
     for offset in range(0, length, 1024):
         size = min(1024, length - offset)
-        async with client._lock:
-            data += await client._protocol.read_memory(address + offset, size)
+        data += await read(address + offset, size)
     return bytes(data)
 
 
 async def _memory_diff(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     """First call with snapshot=true stores the block, later calls list what changed."""
-    client = _native_client(hass)
+    read = _memory_reader(hass, call.data["bank"])
     address, length = call.data["address"], call.data["length"]
-    current = await _read_block(client, address, length)
-    key = (address, length)
+    current = await _read_block(read, address, length)
+    key = (call.data["bank"], address, length)
     if call.data["snapshot"] or key not in _SNAPSHOTS:
         _SNAPSHOTS[key] = current
         return {"snapshot": True, "bytes": length}
@@ -214,7 +239,7 @@ async def _find_bytes(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse
         raise ServiceValidationError(f"pattern is not hex: {err}") from err
     if not pattern:
         raise ServiceValidationError("pattern is empty")
-    client = _native_client(hass)
+    read = _memory_reader(hass, call.data["bank"])
     start, length = call.data["address"], call.data["length"]
     started = time.monotonic()
     matches: list[dict] = []
@@ -224,10 +249,12 @@ async def _find_bytes(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse
     for offset in range(0, length, _FIND_CHUNK):
         size = min(_FIND_CHUNK, length - offset)
         try:
-            async with client._lock:
-                chunk = await client._protocol.read_memory(start + offset, size)
+            chunk = await read(start + offset, size)
         except Exception:  # noqa: BLE001 - an unreadable area is not an error here
             unreadable += 1
+            # a SmartLiving panel hangs up on an unreadable address: give it
+            # a moment before the next read connects again
+            await asyncio.sleep(1)
             tail, tail_address = b"", start + offset + size
             continue
         data = tail + chunk

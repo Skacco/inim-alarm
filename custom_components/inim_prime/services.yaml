@@ -34,6 +34,9 @@ debug_read_memory:
       required: true
       selector:
         number: {min: 0, max: 4294967295, mode: box}
+    bank:
+      selector:
+        number: {min: 0, max: 4, mode: box}
     length:
       selector:
         number: {min: 1, max: 4096, mode: box}
@@ -43,6 +46,9 @@ debug_find_bytes:
       required: true
       selector:
         number: {min: 0, max: 4294967295, mode: box}
+    bank:
+      selector:
+        number: {min: 0, max: 4, mode: box}
     length:
       required: true
       selector:
@@ -61,6 +67,9 @@ debug_memory_diff:
       required: true
       selector:
         number: {min: 0, max: 4294967295, mode: box}
+    bank:
+      selector:
+        number: {min: 0, max: 4, mode: box}
     length:
       required: true
       selector:

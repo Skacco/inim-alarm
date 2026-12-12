@@ -542,11 +542,15 @@
     },
     "debug_read_memory": {
       "name": "Debug: leggi memoria",
-      "description": "Protocollo Native: legge la memoria grezza della centrale.",
+      "description": "Protocollo Native o SmartLiving: legge la memoria grezza della centrale.",
       "fields": {
         "address": {
           "name": "Indirizzo",
           "description": "Indirizzo iniziale."
+        },
+        "bank": {
+          "name": "Banco",
+          "description": "Solo SmartLiving: banco di memoria (0-4, di solito 0 o 1)."
         },
         "length": {
           "name": "Lunghezza",
@@ -556,11 +560,15 @@
     },
     "debug_memory_diff": {
       "name": "Debug: confronto memoria",
-      "description": "Protocollo Native: legge un blocco di memoria ed elenca i byte cambiati dalla chiamata precedente (snapshot=true lo memorizza soltanto).",
+      "description": "Protocollo Native o SmartLiving: legge un blocco di memoria ed elenca i byte cambiati dalla chiamata precedente (snapshot=true lo memorizza soltanto).",
       "fields": {
         "address": {
           "name": "Indirizzo",
           "description": "Indirizzo iniziale."
+        },
+        "bank": {
+          "name": "Banco",
+          "description": "Solo SmartLiving: banco di memoria (0-4, di solito 0 o 1)."
         },
         "length": {
           "name": "Lunghezza",
@@ -578,11 +586,15 @@
     },
     "debug_find_bytes": {
       "name": "Debug: cerca byte in memoria",
-      "description": "Protocollo Native: cerca una sequenza di byte in un tratto di memoria della centrale e restituisce gli indirizzi dove la trova (solo lettura, 1 KB alla volta). Su tratti lunghi può durare qualche minuto.",
+      "description": "Protocollo Native o SmartLiving: cerca una sequenza di byte in un tratto di memoria della centrale e restituisce gli indirizzi dove la trova (solo lettura, 1 KB alla volta). Su tratti lunghi può durare qualche minuto.",
       "fields": {
         "address": {
           "name": "Indirizzo",
           "description": "Indirizzo iniziale."
+        },
+        "bank": {
+          "name": "Banco",
+          "description": "Solo SmartLiving: banco di memoria (0-4, di solito 0 o 1)."
         },
         "length": {
           "name": "Lunghezza",

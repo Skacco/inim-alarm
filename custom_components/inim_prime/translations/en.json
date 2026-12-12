@@ -542,11 +542,15 @@
     },
     "debug_read_memory": {
       "name": "Debug: read memory",
-      "description": "Native protocol: read raw panel memory.",
+      "description": "Native protocol or SmartLiving: read raw panel memory.",
       "fields": {
         "address": {
           "name": "Address",
           "description": "Start address."
+        },
+        "bank": {
+          "name": "Bank",
+          "description": "SmartLiving only: memory bank (0-4, usually 0 or 1)."
         },
         "length": {
           "name": "Length",
@@ -556,11 +560,15 @@
     },
     "debug_memory_diff": {
       "name": "Debug: memory diff",
-      "description": "Native protocol: read a memory block and list the bytes changed since the previous call (snapshot=true only stores it).",
+      "description": "Native protocol or SmartLiving: read a memory block and list the bytes changed since the previous call (snapshot=true only stores it).",
       "fields": {
         "address": {
           "name": "Address",
           "description": "Start address."
+        },
+        "bank": {
+          "name": "Bank",
+          "description": "SmartLiving only: memory bank (0-4, usually 0 or 1)."
         },
         "length": {
           "name": "Length",
@@ -578,11 +586,15 @@
     },
     "debug_find_bytes": {
       "name": "Debug: find bytes in memory",
-      "description": "Native protocol: searches a panel memory range for a byte sequence and returns the addresses where it is found (read-only, 1 KB at a time). Long ranges can take a few minutes.",
+      "description": "Native protocol or SmartLiving: searches a panel memory range for a byte sequence and returns the addresses where it is found (read-only, 1 KB at a time). Long ranges can take a few minutes.",
       "fields": {
         "address": {
           "name": "Address",
           "description": "Start address."
+        },
+        "bank": {
+          "name": "Bank",
+          "description": "SmartLiving only: memory bank (0-4, usually 0 or 1)."
         },
         "length": {
           "name": "Length",
