@@ -45,6 +45,10 @@ Attivi le due modalità di integrazione insieme: **Native** fa tutto il lavoro l
 ## Inim SmartLiving
 Centrali **Inim SmartLiving** con scheda **SmartLAN/SI** o **SmartLAN/G**, in locale (porta TCP **5004**): zone, aree con inserimento e disinserimento, esclusione zone, uscite, scenari con scenario attivo e registro eventi. Si sceglie **SmartLiving** all'inizio della configurazione. Il protocollo SmartLAN **non è cifrato**: non esporre la porta su Internet (in configurazione e nelle opzioni c'è «🌐 Controlla porta SmartLAN»).
 
+- **Zone doppie** (SmartLiving 10100, es. MC200 contatto + inerziale): la seconda zona di un terminale doppio è una zona a sé, con nome, stato, esclusione e memoria.
+- **SmartLiving 10100**: anche timer (attivo e abilitato), termostati delle tastiere (temperatura), dispositivi radio (campo e batteria) e Nexus (operatore, segnale, credito, tensione), in sola lettura.
+- **Firmware 5.x**: i nomi si trovano dai puntatori della centrale, quindi funzionano anche le 1050 con firmware 5.11, che hanno la memoria disposta diversamente.
+
 ## Compatibilità firmware (Prime)
 Testata sia con centrali a **firmware 4.x** sia a **firmware 5.x**.
 
@@ -197,6 +201,9 @@ Conviene dare a queste uscite nomi riconoscibili (es. "Apri tenda sala", "Chiudi
 
 ## Mostra uscite non disponibili via PrimeLAN
 Se spento mostra solo le uscite che PrimeLAN pubblica all'utente collegato; se acceso mostra anche le uscite interne/scheda madre (sirena, aux…).
+
+## Utente per le uscite
+Solo Prime Native, firmware 4 e 5. Scegli un utente della centrale: vengono mostrate solo le uscite che quell'utente può comandare, come fa PrimeLAN con il suo utente collegato. Con **Tutte le uscite** non si filtra per utente; in quel caso, se non c'è PrimeLAN, vengono nascoste le uscite che hanno ancora il nome predefinito della centrale.
 
 ## Nascondi aree inutilizzate
 Nasconde le aree mai nominate nella centrale (col nome predefinito tipo `AREA 013`) e le loro entità.
@@ -369,6 +376,12 @@ Scegli quali telecamere usare e, con la ⭐, quali mostrare nella Dashboard e ne
 
 <img width="900" alt="Scheda Telecamere" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-telecamere.png" />
 
+### Timer
+I timer della centrale, nel suo ordine, con il badge **Attivo** e l'interruttore per abilitarli. Sul Prime con firmware 4 si modificano anche gli orari: fino a due fasce per giorno, con i pulsanti per copiare un giorno da martedì a venerdì o su tutta la settimana, timer **astronomici** (scostamento in minuti da alba e tramonto) ed **eccezioni** (periodi con orari diversi). *Annulla* ripristina gli orari letti dalla centrale.
+
+### Periferiche
+Solo Prime Native, firmware 4 e 5. Le periferiche del bus come nella pagina Periferiche di Prime/STUDIO: **tastiere**, **espansioni**, **lettori**, **moduli domotici**, **sonde di temperatura**, **sirene** (stati di allarme, guasto, IN e LED, verde quando il LED è acceso), **isolatori** (stato, tensione e corrente) e **Nexus** (segnale, credito, rete). Per ognuna firmware e tensione; in rosso quelle con un problema. Si leggono aprendo la scheda e poi ogni minuto (*Aggiorna* per rileggerle subito); con la ⭐ una periferica compare anche nella Dashboard.
+
 ### Termostati, Radio, Terminali
 **Termostati** con il grafico delle ultime 24 ore, **Radio** (segnale e batteria), **Terminali** (resistenze con le fasce di Prime/STUDIO e l'elenco dei terminali non a riposo).
 
@@ -525,10 +538,12 @@ strategy:
 Per personalizzarla a mano: *⋮ → Prendi il controllo*. La plancia diventa normale e modificabile, ma da quel momento non si aggiorna più da sola.
 
 ## Timer
-Device unico con i timer della centrale: un binary sensor "attivo" e uno switch "abilitato" per ciascuno. Creato **solo se la centrale ha dei timer** (come Termostati, Tapparelle e Uscite).
+Device unico con i timer della centrale: un binary sensor "attivo" e uno switch "abilitato" per ciascuno (su SmartLiving l'abilitazione è un binary sensor, in sola lettura). Creato **solo se la centrale ha dei timer** (come Termostati, Tapparelle e Uscite).
+
+Sul Prime con firmware 4 gli orari si modificano dalla scheda **Timer** del pannello o con l'azione `inim_prime.set_timer_schedule`: timer, giorni, fasce `HH:MM-HH:MM` (fino a due), abilitato, tipo (*ordinario* o *astronomico* con gli scostamenti da tramonto e alba) ed eccezioni `gg/mm-gg/mm HH:MM-HH:MM` (fino a 15). Scrive solo i dati indicati e li rilegge dalla centrale.
 
 ## GSM
-Operatore, Potenza segnale, Credito, Tensione alimentazione.
+Operatore, Potenza segnale, Credito, Tensione alimentazione. Con il Nexus si leggono anche in Native, senza PrimeLAN, e su SmartLiving 10100.
 
 # Azioni
 ## Cadute di connessione (`inim_prime.connection_drops`)
