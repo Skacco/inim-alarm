@@ -320,7 +320,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     if inim_gateway.supports_gsm:
        gsm_coordinator = InimPrimeGSMUpdateCoordinator(
             hass = hass,
-            update_interval = timedelta(milliseconds = scan_intervals["gsm"]),
+            # SmartLiving and Prime Native entries have no "gsm" interval saved
+            update_interval = timedelta(milliseconds = scan_intervals.get("gsm", GSM_SCAN_INTERVAL_PRIMELAN_DEFAULT)),
             entry = entry,
             gateway = inim_gateway,
         )
