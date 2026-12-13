@@ -59,8 +59,9 @@ NEXUS_INFO_LENGTH = 22
 # automation modules: 902 = 14.17 V; expansions 1.05: 855 = 13.22 V) and on
 # Prime/STUDIO for the Nexus too (870 = 13.70 V).
 VOLTAGE_SCALE_5X = 0.01811
-# Probes (firmware 1.10): expansion scale for now, not matched on Prime/STUDIO.
-VOLTAGE_SCALES = {"domotic": 0.01573, "expansion": 0.01546, "nexus": 0.01575, "probe": 0.01546}
+# Probes (firmware 1.10): same scale as the home automation modules, matched
+# on Prime/STUDIO (885 = 13.92 V, 870 = 13.69 V).
+VOLTAGE_SCALES = {"domotic": 0.01573, "expansion": 0.01546, "nexus": 0.01575, "probe": 0.01573}
 VOLTAGE_SCALE_DEFAULT = 0.0155
 
 ISOLATOR_OPERATION = 0x20
