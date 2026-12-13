@@ -95,10 +95,12 @@ const PERIPH_SVG = {
   siren: `<path d="M12 6h16l3 22H9z"/><rect x="6" y="28" width="28" height="6" rx="2"/><circle cx="20" cy="16" r="4" class="f"/><path d="M33 9l3-2M34 15h3M7 9L4 7M6 15H3" class="t"/>`,
   isolator: `<rect x="6" y="9" width="28" height="22" rx="2"/><path d="M2 20h8M30 20h8"/><path d="M14 20h4l3-4" /><path d="M23 20h3"/><circle cx="29" cy="13" r="1.6" class="d"/>`,
   reader: `<rect x="11" y="5" width="18" height="30" rx="3"/><path d="M16 14a6 6 0 0 1 8 0M14 11a9 9 0 0 1 12 0M18 17a3 3 0 0 1 4 0" class="t"/><circle cx="20" cy="27" r="2" class="d"/>`,
+  probe: `<rect x="10" y="6" width="20" height="28" rx="3"/><path d="M20 12v12" /><circle cx="20" cy="26" r="3" class="f"/><path d="M24 13h2M24 17h2M24 21h2" class="t"/>`,
   nexus: `<rect x="8" y="12" width="24" height="22" rx="2"/><path d="M26 12V4"/><circle cx="26" cy="4" r="1.5" class="d"/><path d="M13 28v-3M17 28v-6M21 28v-9M25 28v-12" class="t"/>`,
 };
 const PERIPH_KINDS = [
   ["keypad", "Tastiere", "Tastiera"], ["expansion", "Espansioni", "Espansione"], ["domotic", "Moduli domotici", "Modulo"],
+  ["probe", "Sonde di temperatura", "Sonda"],
   ["siren", "Sirene", "Sirena"], ["isolator", "Isolatori", "Isolatore"], ["reader", "Lettori", "Lettore"], ["nexus", "Nexus", "Nexus"],
 ];
 const periphSvg = (kind) => `<svg class="pico" viewBox="0 0 40 40" aria-hidden="true">${PERIPH_SVG[kind] || PERIPH_SVG.expansion}</svg>`;
@@ -302,7 +304,7 @@ const EN = {
   "Ancora pochi dati": "Not enough data yet",
   "Nessun problema": "No problems",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
-  "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sirene": "Sirens", "Sirena": "Siren",
+  "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sonde di temperatura": "Temperature probes", "Sonda": "Probe", "Sirene": "Sirens", "Sirena": "Siren",
   "Isolatori": "Isolators", "Isolatore": "Isolator", "Lettori": "Readers", "Lettore": "Reader",
   "Linea isolata": "Line isolated", "Guasto": "Fault", "Rete": "Network", "Credito": "Credit", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
   "periferiche": "peripherals", "Aggiorna": "Refresh", "Lettura delle periferiche…": "Reading the peripherals…",

@@ -17,6 +17,7 @@ PERIPHERAL_KINDS: dict[str, tuple[int | None, int, str | None, bool]] = {
     "siren": (0x04, 2, "siren", False),
     "nexus": (0x06, 2, None, True),
     "domotic": (0x0D, 4, "domotic", True),
+    "probe": (0x0B, 2, "probe", True),
 }
 # {firmware major: {kind: (presence mask, (status mask, status mask))}}.
 # The two status masks were all zero with everything working: a set bit is
@@ -31,6 +32,7 @@ PERIPHERAL_ADDRESSES: dict[str, dict[str, tuple[int, tuple[int, int]]]] = {
         "siren": (0x24E, (0x10089DC2, 0x10089D7A)),
         "nexus": (0x250, (0x10089DC4, 0x10089D7C)),
         "domotic": (0x26D, (0x10089DE1, 0x10089D99)),
+        "probe": (0x26B, (0x10089DDF, 0x10089D97)),
     },
     "5": {
         "reader": (0x0C, (0x10089E28, 0x10089DE0)),
@@ -39,11 +41,16 @@ PERIPHERAL_ADDRESSES: dict[str, dict[str, tuple[int, tuple[int, int]]]] = {
         "siren": (0x26, (0x10089E42, 0x10089DFA)),
         "nexus": (0x28, (0x10089E44, 0x10089DFC)),
         "domotic": (0x45, (0x10089E61, 0x10089E19)),
+        # temperature probes: Prime/STUDIO's Termostati page on a 5.00
+        # (mask 0x16 = probes 2, 3, 5); the 4.x addresses follow the same shift
+        "probe": (0x43, (0x10089E5F, 0x10089E17)),
     },
 }
 # Label pointer of the home-automation modules (the shared table only covers
 # the first 72 bytes): 0x1A002400 + 0x328.
 DOMOTIC_LABEL_POINTER = 0x1A002728
+# Temperature probe names: the 15 labels right after the 30 keypad labels.
+PROBE_LABEL_OFFSET = 30 * 16
 PERIPHERAL_INFO_OFFSET = 0x2000
 PERIPHERAL_INFO_LENGTH = 7
 NEXUS_INFO_LENGTH = 22
@@ -52,7 +59,8 @@ NEXUS_INFO_LENGTH = 22
 # automation modules: 902 = 14.17 V; expansions 1.05: 855 = 13.22 V) and on
 # Prime/STUDIO for the Nexus too (870 = 13.70 V).
 VOLTAGE_SCALE_5X = 0.01811
-VOLTAGE_SCALES = {"domotic": 0.01573, "expansion": 0.01546, "nexus": 0.01575}
+# Probes (firmware 1.10): expansion scale for now, not matched on Prime/STUDIO.
+VOLTAGE_SCALES = {"domotic": 0.01573, "expansion": 0.01546, "nexus": 0.01575, "probe": 0.01546}
 VOLTAGE_SCALE_DEFAULT = 0.0155
 
 ISOLATOR_OPERATION = 0x20

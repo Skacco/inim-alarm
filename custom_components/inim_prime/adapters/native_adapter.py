@@ -1000,6 +1000,8 @@ class NativeAdapter:
             if "domotic" not in pointers:
                 raw = await self._read_memory(per.DOMOTIC_LABEL_POINTER, 4)
                 pointers["domotic"] = int.from_bytes(raw, "little")
+            if "probe" not in pointers and pointers.get("keypad"):
+                pointers["probe"] = pointers["keypad"] + per.PROBE_LABEL_OFFSET
             for kind, (bus_type, size, labels, has_info) in per.PERIPHERAL_KINDS.items():
                 mask_at, status_at = layout[kind]
                 present = per.mask_indexes(await self._read_memory(mask_at, size))
