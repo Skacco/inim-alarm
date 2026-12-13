@@ -103,6 +103,18 @@ SIREN_VOLTAGE_OFFSET = 0x0107
 SIREN_VOLTAGE_SCALE = 0.065
 
 
+# Siren states (Prime/STUDIO: "Allarmi", "Guasti", "Stati IN-OUT"): two
+# bytes, all zero with the siren at rest. Taken in that order, bits 0..2 of
+# the first byte: to be confirmed with a siren in alarm or in fault.
+SIREN_STATUS_OFFSET = 0x0111
+SIREN_STATUS_BITS = ("alarm", "fault", "in_out")
+
+
+def parse_siren_status(raw: bytes) -> dict:
+    value = int.from_bytes(raw[:2], "little") if len(raw) >= 2 else 0
+    return {name: bool(value >> bit & 1) for bit, name in enumerate(SIREN_STATUS_BITS)}
+
+
 def siren_address(index: int, offset: int) -> int:
     return (0x04 << 40) | (index << 32) | offset
 

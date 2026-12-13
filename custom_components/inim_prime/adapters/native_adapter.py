@@ -978,6 +978,10 @@ class NativeAdapter:
                             fw = await self._read_memory(per.siren_address(index, per.SIREN_FIRMWARE_OFFSET), 1)
                             volts = await self._read_memory(per.siren_address(index, per.SIREN_VOLTAGE_OFFSET), 1)
                             firmware, voltage = per.parse_siren(fw[0], volts[0])
+                            status = await self._read_memory(per.siren_address(index, per.SIREN_STATUS_OFFSET), 2)
+                            extra = {"states": per.parse_siren_status(status)}
+                            if extra["states"]["alarm"] or extra["states"]["fault"]:
+                                faulty.add(index)
                         except Exception as err:  # noqa: BLE001 - one device
                             _LOGGER.debug("Siren %d not read: %r", index, err)
                     found.append(per.Peripheral(

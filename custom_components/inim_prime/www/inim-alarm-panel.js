@@ -97,6 +97,10 @@ const PERIPH_SVG = {
   reader: `<rect x="11" y="5" width="18" height="30" rx="3"/><path d="M16 14a6 6 0 0 1 8 0M14 11a9 9 0 0 1 12 0M18 17a3 3 0 0 1 4 0" class="t"/><circle cx="20" cy="27" r="2" class="d"/>`,
   nexus: `<rect x="8" y="12" width="24" height="22" rx="2"/><path d="M26 12V4"/><circle cx="26" cy="4" r="1.5" class="d"/><path d="M13 28v-3M17 28v-6M21 28v-9M25 28v-12" class="t"/>`,
 };
+const PERIPH_KINDS = [
+  ["keypad", "Tastiere", "Tastiera"], ["expansion", "Espansioni", "Espansione"], ["domotic", "Moduli domotici", "Modulo"],
+  ["siren", "Sirene", "Sirena"], ["isolator", "Isolatori", "Isolatore"], ["reader", "Lettori", "Lettore"], ["nexus", "Nexus", "Nexus"],
+];
 const periphSvg = (kind) => `<svg class="pico" viewBox="0 0 40 40" aria-hidden="true">${PERIPH_SVG[kind] || PERIPH_SVG.expansion}</svg>`;
 
 // filters of the event list: what each one keeps (the log's own wording)
@@ -300,7 +304,7 @@ const EN = {
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sirene": "Sirens", "Sirena": "Siren",
   "Isolatori": "Isolators", "Isolatore": "Isolator", "Lettori": "Readers", "Lettore": "Reader",
-  "Linea isolata": "Line isolated", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
+  "Linea isolata": "Line isolated", "Stati IN-OUT": "IN-OUT states", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
   "periferiche": "peripherals", "Aggiorna": "Refresh", "Lettura delle periferiche…": "Reading the peripherals…",
   "Periferiche non lette": "Peripherals not read", "Nessuna periferica sul bus": "No peripherals on the bus",
   "problema": "problem",
@@ -2709,6 +2713,7 @@ class InimAlarmPanel extends HTMLElement {
     const camIds = this._houseReady(p) ? (p.favorites || []).filter((id) => id.startsWith("camera.") && new Set(this._cameras(p)).has(id)) : [];
     this._camsBeside = camIds.length > 0;
     const outputs = (p.outputs || []).length || (p.shutters || []).length || (p.thermostats || []).length
+      || (p.favorites || []).some((k) => k.startsWith("per:"))
       ? (this._outputsTab(p, false) || `<div class="hint"><ha-icon icon="mdi:star-outline"></ha-icon><span>${t((p.thermostats || []).length ? "Scegli con la stella, nelle schede <b>Uscite</b> e <b>Termostati</b>, cosa mostrare qui." : "Scegli dalla scheda <b>Uscite</b>, con la stella, quali uscite e tapparelle mostrare qui.")}</span></div>`)
       : "";
     this._camsBeside = false;
@@ -3150,6 +3155,13 @@ class InimAlarmPanel extends HTMLElement {
       .map((k) => `<div class="slot fs" data-card="${esc(k)}">${mv(k)}</div>`).join("");
     const radios = cardFavs("radio:", (f) => (p.radio || []).some((r) => String(r.field) === f));
     const terms = cardFavs("term:", (id) => (p.terminals || []).some((x) => x.resistance === id));
+    // peripherals starred in their tab (read from the panel when the Dashboard shows them)
+    const perFavs = edit ? [] : (p.favorites || []).filter((k) => k.startsWith("per:"));
+    if (perFavs.length) this._loadPeripherals(p);
+    const periphs = perFavs.map((k) => {
+      const x = (this._per?.entry === p.entry_id ? this._per.items || [] : []).find((it) => `per:${it.kind}:${it.index}` === k);
+      return x ? this._periphCard(x, "", mv(k)) : "";
+    }).join("");
     // the Centrale sections starred there (state, battery, power supply), each with its own title
     const SYS = { stato: "Centrale", batteria: "Batteria", alimentatore: "Alimentatore" };
     const sysParts = edit ? [] : (p.favorites || []).filter((k) => k.startsWith("sys:") && SYS[k.slice(4)])
@@ -3158,7 +3170,7 @@ class InimAlarmPanel extends HTMLElement {
       ? `<h2>${t("Temperature, ultime 24 ore")}</h2><div class="slot" data-card="${THERMO_GRAPH}"></div>` : "";
     const outFilter = edit || !(p.outputs || []).length ? "" : `<div class="evf outf">${[["fav", "Preferite"], ["on", "Accese"], ["both", "Entrambe"]]
       .map(([k, label]) => `<button class="evbtn ${of === k ? "sel" : ""}" data-outf="${k}">${t(label)}</button>`).join("")}</div>`;
-    if (!tiles && !outFilter && !shutters && !thermo && !timers && !graph && !cams && !radios && !terms && !sysParts.length) return "";
+    if (!tiles && !outFilter && !shutters && !thermo && !timers && !graph && !cams && !radios && !terms && !periphs && !sysParts.length) return "";
     // "Riordina" next to each section title (one mode for all of them)
     // only the icon; the words stay in the tooltip
     const reorderBtn = edit || !this._hass.user?.is_admin ? "" : `<button class="small rbtn ${this._reorder ? "sel" : ""}" data-reorder
@@ -3176,6 +3188,7 @@ class InimAlarmPanel extends HTMLElement {
       ${timers ? `${head("Timer")}<div class="tmgrid">${timers}</div>` : ""}
       ${radios ? `${head("Radio")}<div class="cgrid radio">${radios}</div>` : ""}
       ${terms ? `${head("Terminali")}<div class="cgrid terminali">${terms}</div>` : ""}
+      ${periphs ? `${head("Periferiche")}<div class="pgrid">${periphs}</div>` : ""}
       ${sysParts.map(([k, h]) => `<h2 class="rhead"><span>${t(SYS[k.slice(4)])}</span>${this._reorder ? mv(k) : ""}${reorderBtn}</h2>${h}`).join("")}
       ${cams ? `${head("Telecamere")}<div class="camgrid">${cams}</div>` : ""}
       ${graph}`;
@@ -5019,41 +5032,42 @@ class InimAlarmPanel extends HTMLElement {
         : `<div class="card muted">${t("Lettura delle periferiche…")}</div>`;
     }
     if (!items.length) return `<div class="card muted">${t("Nessuna periferica sul bus")}</div>`;
-    const KINDS = [
-      ["keypad", "Tastiere", "Tastiera", "mdi:dialpad"], ["expansion", "Espansioni", "Espansione", "mdi:expansion-card-variant"],
-      ["domotic", "Moduli domotici", "Modulo", "mdi:home-automation"], ["siren", "Sirene", "Sirena", "mdi:bullhorn-outline"],
-      ["isolator", "Isolatori", "Isolatore", "mdi:transit-connection-variant"], ["reader", "Lettori", "Lettore", "mdi:nfc-variant"],
-      ["nexus", "Nexus", "Nexus", "mdi:signal-cellular-3"],
-    ];
-    const num = (v, d) => (v === null || v === undefined ? null : Number(v).toFixed(d).replace(".", ","));
     const bad = items.filter((x) => x.fault).length;
     const summary = `<div class="ssum ${bad ? "bad" : ""}">
       <ha-icon icon="${bad ? "mdi:alert-circle" : "mdi:check-network-outline"}"></ha-icon>
       <b>${bad ? `${bad} ${t(bad === 1 ? "problema" : "problemi")}` : t("Nessun problema")}</b>
       <span class="muted">${items.length} ${t("periferiche")}</span>${refresh}</div>`;
-    const groups = KINDS.map(([kind, title, one, icon]) => {
+    const admin = this._hass.user?.is_admin;
+    const groups = PERIPH_KINDS.map(([kind, title]) => {
       const list = items.filter((x) => x.kind === kind);
       if (!list.length) return "";
-      const cards = list.map((x) => {
-        const name = x.name || `${t(one)} ${x.index}`;
-        const state = kind === "isolator"
-          ? (x.isolated ? t("Linea isolata") : "OK")
-          : (x.fault ? t("Anomalia") : "OK");
-        const rows = [
-          x.firmware ? `<span>Firmware</span><b>${esc(x.firmware)}</b>` : "",
-          x.voltage != null ? `<span>${t("Tensione")}</span><b>${num(x.voltage, 2)} V</b>` : "",
-          x.current != null ? `<span>${t("Corrente")}</span><b>${x.current} mA</b>` : "",
-          x.operator ? `<span>${t("Operatore")}</span><b>${esc(x.operator)}</b>` : "",
-          x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
-        ].join("");
-        return `<div class="pcard ${x.fault ? "bad" : ""}">
-          <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
-            <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span></div>
-          ${rows ? `<div class="pkv">${rows}</div>` : ""}</div>`;
-      }).join("");
+      const cards = list.map((x) => this._periphCard(x, this._star(p, `per:${x.kind}:${x.index}`))).join("");
       return `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2><div class="pgrid">${cards}</div>`;
     }).join("");
-    return summary + groups;
+    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + groups;
+  }
+
+  // one peripheral: drawing, name, state, then firmware, voltage and the rest
+  _periphCard(x, star = "", mv = "") {
+    const kind = x.kind;
+    const one = (PERIPH_KINDS.find((k) => k[0] === kind) || [])[2] || "";
+    const num = (v, d) => (v === null || v === undefined ? null : Number(v).toFixed(d).replace(".", ","));
+    const name = x.name || `${t(one)} ${x.index}`;
+    const state = kind === "isolator" ? (x.isolated ? t("Linea isolata") : "OK") : (x.fault ? t("Anomalia") : "OK");
+    const STATES = [["alarm", "Allarmi", "bad"], ["fault", "Guasti", "bad"], ["in_out", "Stati IN-OUT", "warn"]];
+    const states = x.states ? `<div class="pstates">${STATES.map(([k, label, cls]) =>
+      `<span class="pstate ${x.states[k] ? cls : ""}"><i></i>${t(label)}</span>`).join("")}</div>` : "";
+    const rows = [
+      x.firmware ? `<span>Firmware</span><b>${esc(x.firmware)}</b>` : "",
+      x.voltage != null ? `<span>${t("Tensione")}</span><b>${num(x.voltage, 2)} V</b>` : "",
+      x.current != null ? `<span>${t("Corrente")}</span><b>${x.current} mA</b>` : "",
+      x.operator ? `<span>${t("Operatore")}</span><b>${esc(x.operator)}</b>` : "",
+      x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
+    ].join("");
+    return `<div class="pcard ${x.fault ? "bad" : ""}">${mv}
+      <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
+        <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span>${star}</div>
+      ${states}${rows ? `<div class="pkv">${rows}</div>` : ""}</div>`;
   }
 
   _climateTab(p) {
@@ -6351,6 +6365,15 @@ const STYLE = `
   .pst { font-size: 12px; padding: 2px 8px; border-radius: 999px; flex: none; }
   .pst.ok { background: color-mix(in srgb, var(--inim-ok) 16%, transparent); color: var(--inim-ok); }
   .pst.bad { background: color-mix(in srgb, var(--inim-alarm) 16%, transparent); color: var(--inim-alarm); }
+  .phd .star { margin-left: 2px; }
+  .pstates { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .pstate { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    color: var(--secondary-text-color); border: 1px solid var(--divider-color); }
+  .pstate i { width: 7px; height: 7px; border-radius: 50%; background: var(--inim-ok); }
+  .pstate.bad { color: var(--inim-alarm); border-color: var(--inim-alarm); }
+  .pstate.bad i { background: var(--inim-alarm); }
+  .pstate.warn { color: var(--inim-partial); border-color: var(--inim-partial); }
+  .pstate.warn i { background: var(--inim-partial); }
   .pkv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 8px; font-size: 13px; }
   .pkv span { color: var(--secondary-text-color); }
   .pkv b { font-weight: 500; text-align: right; }
