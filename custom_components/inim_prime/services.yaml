@@ -61,6 +61,11 @@ debug_find_bytes:
       default: 20
       selector:
         number: {min: 1, max: 200, mode: box}
+    max_seconds:
+      default: 300
+      selector:
+        number: {min: 10, max: 3600, unit_of_measurement: s, mode: box}
+debug_stop:
 debug_memory_diff:
   fields:
     address:

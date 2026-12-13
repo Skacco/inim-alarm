@@ -33,6 +33,9 @@ SERVICE_MEMORY_DIFF = "debug_memory_diff"
 SERVICE_FIND_BYTES = "debug_find_bytes"
 SERVICE_READ_STATUS = "debug_read_status"
 SERVICE_PRIMELAN_OUTPUTS = "debug_primelan_outputs"
+SERVICE_STOP = "debug_stop"
+# set by debug_stop: a running memory search ends at its next chunk
+_STOP = {"requested": False}
 _SNAPSHOTS: dict[tuple[int, int, int], bytes] = {}
 
 _BANK = vol.All(vol.Coerce(int), vol.Range(min = 0, max = 4))  # SmartLiving only
@@ -71,6 +74,7 @@ FIND_BYTES_SCHEMA = vol.Schema({
     vol.Required("length"): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 0x800000)),
     vol.Required("pattern"): cv.string,
     vol.Optional("max_matches", default = 20): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 200)),
+    vol.Optional("max_seconds", default = 300): vol.All(vol.Coerce(int), vol.Range(min = 10, max = 3600)),
 })
 # Read-only status requests (the same ones Prime/STUDIO polls while monitoring),
 # with the length of their answer: the system status and the power supply values.
@@ -246,7 +250,20 @@ async def _find_bytes(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse
     unreadable = 0
     tail = b""          # end of the previous chunk, for matches across chunks
     tail_address = start
+    _STOP["requested"] = False
+    stopped = None
     for offset in range(0, length, _FIND_CHUNK):
+        # debug_stop or the time limit end the search, with what was found so far
+        if _STOP["requested"]:
+            stopped = "debug_stop"
+        elif time.monotonic() - started > call.data["max_seconds"]:
+            stopped = "max_seconds"
+        if stopped:
+            return {
+                "matches": matches, "truncated": True, "stopped": stopped,
+                "stopped_at": hex(start + offset), "unreadable_chunks": unreadable,
+                "seconds": round(time.monotonic() - started, 1),
+            }
         size = min(_FIND_CHUNK, length - offset)
         try:
             chunk = await read(start + offset, size)
@@ -308,6 +325,12 @@ async def _primelan_outputs(hass: HomeAssistant, call: ServiceCall) -> ServiceRe
     return {"count": len(outputs), "outputs": outputs}
 
 
+async def _stop(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Stop a running memory search (debug_find_bytes) at its next chunk."""
+    _STOP["requested"] = True
+    return {"stop_requested": True}
+
+
 def async_register(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_READ_TERMINALS):
         return
@@ -319,6 +342,7 @@ def async_register(hass: HomeAssistant) -> None:
         (SERVICE_FIND_BYTES, _find_bytes, FIND_BYTES_SCHEMA),
         (SERVICE_READ_STATUS, _read_status, READ_STATUS_SCHEMA),
         (SERVICE_PRIMELAN_OUTPUTS, _primelan_outputs, vol.Schema({})),
+        (SERVICE_STOP, _stop, vol.Schema({})),
     ):
         async def _handler(call: ServiceCall, _h = handler) -> ServiceResponse:
             return await _h(hass, call)

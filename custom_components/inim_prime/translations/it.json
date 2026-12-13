@@ -612,6 +612,10 @@
         "max_matches": {
           "name": "Risultati massimi",
           "description": "Si ferma dopo questo numero di risultati."
+        },
+        "max_seconds": {
+          "name": "Tempo massimo",
+          "description": "Dopo questi secondi la ricerca si ferma e restituisce quello trovato fino a lì."
         }
       }
     },
@@ -662,6 +666,10 @@
           "description": "Timer astronomico: minuti dopo l'alba (negativo = prima)."
         }
       }
+    },
+    "debug_stop": {
+      "name": "Debug: ferma ricerca",
+      "description": "Ferma una ricerca in memoria (Debug: cerca byte in memoria) in corso; restituisce quello trovato fino a lì."
     }
   },
   "selector": {

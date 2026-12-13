@@ -612,6 +612,10 @@
         "max_matches": {
           "name": "Maximum matches",
           "description": "Stops after this many matches."
+        },
+        "max_seconds": {
+          "name": "Time limit",
+          "description": "After these seconds the search stops and returns what it found so far."
         }
       }
     },
@@ -662,6 +666,10 @@
           "description": "Astronomical timer: minutes after sunrise (negative = before)."
         }
       }
+    },
+    "debug_stop": {
+      "name": "Debug: stop search",
+      "description": "Stop a running memory search (Debug: find bytes); it returns what it found so far."
     }
   },
   "selector": {
