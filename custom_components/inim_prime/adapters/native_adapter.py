@@ -973,6 +973,13 @@ class NativeAdapter:
                                 extra = per.parse_nexus(raw)
                         except Exception as err:  # noqa: BLE001 - one device
                             _LOGGER.debug("Peripheral %s %d not read: %r", kind, index, err)
+                    elif kind == "siren":
+                        try:
+                            fw = await self._read_memory(per.siren_address(index, per.SIREN_FIRMWARE_OFFSET), 1)
+                            volts = await self._read_memory(per.siren_address(index, per.SIREN_VOLTAGE_OFFSET), 1)
+                            firmware, voltage = per.parse_siren(fw[0], volts[0])
+                        except Exception as err:  # noqa: BLE001 - one device
+                            _LOGGER.debug("Siren %d not read: %r", index, err)
                     found.append(per.Peripheral(
                         kind, index, name or ("Nexus" if kind == "nexus" else None),
                         firmware, voltage, index in faulty, None, extra,

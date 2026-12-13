@@ -17,7 +17,7 @@ PERIPHERAL_KINDS: dict[str, tuple[int | None, int, int, tuple[int, int], str | N
     "keypad": (0x01, 0x24A, 4, (0x10089DBE, 0x10089D76), "keypad", True),
     "expansion": (0x02, 0x23C, 14, (0x10089DB0, 0x10089D68), "expansion", True),
     "reader": (None, 0x234, 8, (0x10089DA8, 0x10089D60), "reader", False),
-    "siren": (0x04, 0x24E, 2, (0x10089DC2, 0x10089D7A), "siren", True),
+    "siren": (0x04, 0x24E, 2, (0x10089DC2, 0x10089D7A), "siren", False),
     "nexus": (0x06, 0x250, 2, (0x10089DC4, 0x10089D7C), None, True),
     "domotic": (0x0D, 0x26D, 4, (0x10089DE1, 0x10089D99), "domotic", True),
 }
@@ -94,6 +94,23 @@ def parse_info(raw: bytes, kind: str = "") -> tuple[str | None, float | None]:
     )
     voltage = round(value * scale, 2) if value not in (0, 0xFFFF) else None
     return firmware, voltage
+
+
+# Sirens have no info record: Prime/STUDIO reads two single bytes instead,
+# the firmware as two digits (0x52 = 5.02) and the supply (0xCA = 13.14 V).
+SIREN_FIRMWARE_OFFSET = 0x8081
+SIREN_VOLTAGE_OFFSET = 0x0107
+SIREN_VOLTAGE_SCALE = 0.065
+
+
+def siren_address(index: int, offset: int) -> int:
+    return (0x04 << 40) | (index << 32) | offset
+
+
+def parse_siren(firmware: int, voltage: int) -> tuple[str | None, float | None]:
+    fw = f"{firmware >> 4}.{firmware & 0x0F:02d}" if firmware not in (0, 0xFF) and (firmware & 0x0F) < 10 else None
+    volts = round(voltage * SIREN_VOLTAGE_SCALE, 2) if voltage not in (0, 0xFF) else None
+    return fw, volts
 
 
 def parse_nexus(raw: bytes) -> dict:
