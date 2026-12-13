@@ -70,4 +70,30 @@
 - **Firmware 5**: ora funzionano anche la lettura dei terminali (kΩ) e le uscite dedicate della scheda (relè, Uscita 1, Uscita 2…).
 - **Card `inim-radio-card`**: segnale (7 barre) e batteria di un rilevatore radio, colorati in verde, arancione o rosso, con icona per modello; da usare anche nelle proprie plance. [Esempio nel README](https://github.com/Skacco/inim-prime#radio-solo-prime-native).
 
+## Novità 1.4.0
 
+- **Plancia automatica**: con la strategia `custom:inim-prime` Home Assistant crea da solo la plancia dell'allarme (pannello, zone, guasti, registro eventi) e la tiene aggiornata. [Istruzioni nel README](https://github.com/Skacco/inim-prime#plancia-automatica).
+- **Terminali** (Native): resistenza di ogni terminale cablato in tempo reale, come il "Tempo reale" di Prime/STUDIO, con lo stato della linea ricavato da soglie e bilanciamento. Si attiva dalle opzioni (consigliato 30000 ms).
+- **Card `inim-zone-gauge`**: la barra colorata di Prime/STUDIO per un terminale, da usare anche nelle proprie plance.
+
+## Novità 1.3.0 – 1.3.2
+
+- Supporto alle centrali **Inim SmartLiving** (SmartLAN); nuovo nome "Inim Prime & SmartLiving".
+- Prime Native: scenari, registro eventi, guasti e tensione; pannello allarme a scenari anche senza PrimeLAN.
+- Correzioni sullo scenario attivo e sulla diagnostica.
+
+## Novità 1.2.0 – 1.2.2
+
+- Connessione Native stabile anche durante il riavvio periodico della rete della centrale (ogni ~72 minuti).
+- Avviso in Riparazioni se la password Native viene rifiutata; azione «Cadute di connessione»; controllo della porta esposta su Internet.
+- Diagnostica scaricabile senza dati sensibili; azioni di debug solo in lettura e solo per amministratori.
+
+## Novità 1.1.0 – 1.1.7
+
+- Pannello allarme ad aree, a scenari o misto, con attivazione di uscite e pannello aggiuntivo con PIN per tablet.
+- Opzioni ridisegnate in sezioni con un unico «Salva ed esci»; avvio molto più rapido.
+- Connessione più stabile: stato mantenuto per brevi cadute, riconnessione rapida, comandi in coda.
+- Push in tempo reale via webhook (zone, uscite, aree); zone doppie corrette con firmware 4 e 5.
+
+---
+⭐ Se l'integrazione ti è utile, lascia una stella al [repository](https://github.com/Skacco/inim-prime): aiuta altri a trovarla.
