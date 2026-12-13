@@ -231,8 +231,7 @@ POWER_VALUES_INTERVAL = 300
 USER_TABLE = {"4": (0x14088164, 224, 200), "5": (0x140A2190, 288, 150)}
 USER_OUTPUTS_OFFSET = 0x60
 USER_OUTPUTS_SIZE = 127
-# Bus peripherals: addresses matched on firmware 4.07 only
-PERIPHERALS_FIRMWARES = ("4",)
+# Bus peripherals: addresses per firmware in native_peripherals
 PERIPHERALS_REFRESH = 60
 GSM_REFRESH = 300
 
@@ -989,7 +988,8 @@ class NativeAdapter:
             return self._peripherals
 
         firmware, _ = self.panel_firmware_and_model
-        if (firmware or "").strip().split(".", 1)[0] not in PERIPHERALS_FIRMWARES:
+        layout = per.PERIPHERAL_ADDRESSES.get((firmware or "").strip().split(".", 1)[0])
+        if layout is None:
             self._peripherals = []
             return []
 
@@ -1000,7 +1000,8 @@ class NativeAdapter:
             if "domotic" not in pointers:
                 raw = await self._read_memory(per.DOMOTIC_LABEL_POINTER, 4)
                 pointers["domotic"] = int.from_bytes(raw, "little")
-            for kind, (bus_type, mask_at, size, status_at, labels, has_info) in per.PERIPHERAL_KINDS.items():
+            for kind, (bus_type, size, labels, has_info) in per.PERIPHERAL_KINDS.items():
+                mask_at, status_at = layout[kind]
                 present = per.mask_indexes(await self._read_memory(mask_at, size))
                 if not present:
                     continue

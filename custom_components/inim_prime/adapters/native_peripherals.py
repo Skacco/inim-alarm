@@ -9,17 +9,37 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-# {kind: (bus type, presence mask address, mask size, status mask addresses,
-#         label table, has an info record)}
+# {kind: (bus type, mask size, label table, has an info record)}
+PERIPHERAL_KINDS: dict[str, tuple[int | None, int, str | None, bool]] = {
+    "keypad": (0x01, 4, "keypad", True),
+    "expansion": (0x02, 14, "expansion", True),
+    "reader": (0x00, 8, "reader", True),
+    "siren": (0x04, 2, "siren", False),
+    "nexus": (0x06, 2, None, True),
+    "domotic": (0x0D, 4, "domotic", True),
+}
+# {firmware major: {kind: (presence mask, (status mask, status mask))}}.
 # The two status masks were all zero with everything working: a set bit is
 # reported as a generic fault until we know which is which (missing/tamper).
-PERIPHERAL_KINDS: dict[str, tuple[int | None, int, int, tuple[int, int], str | None, bool]] = {
-    "keypad": (0x01, 0x24A, 4, (0x10089DBE, 0x10089D76), "keypad", True),
-    "expansion": (0x02, 0x23C, 14, (0x10089DB0, 0x10089D68), "expansion", True),
-    "reader": (None, 0x234, 8, (0x10089DA8, 0x10089D60), "reader", False),
-    "siren": (0x04, 0x24E, 2, (0x10089DC2, 0x10089D7A), "siren", False),
-    "nexus": (0x06, 0x250, 2, (0x10089DC4, 0x10089D7C), None, True),
-    "domotic": (0x0D, 0x26D, 4, (0x10089DE1, 0x10089D99), "domotic", True),
+# 4.07 from Prime/STUDIO's Periferiche page; 5.00 (PR060) from a full read:
+# the presence masks moved, the status masks are 0x80 further on.
+PERIPHERAL_ADDRESSES: dict[str, dict[str, tuple[int, tuple[int, int]]]] = {
+    "4": {
+        "reader": (0x234, (0x10089DA8, 0x10089D60)),
+        "expansion": (0x23C, (0x10089DB0, 0x10089D68)),
+        "keypad": (0x24A, (0x10089DBE, 0x10089D76)),
+        "siren": (0x24E, (0x10089DC2, 0x10089D7A)),
+        "nexus": (0x250, (0x10089DC4, 0x10089D7C)),
+        "domotic": (0x26D, (0x10089DE1, 0x10089D99)),
+    },
+    "5": {
+        "reader": (0x0C, (0x10089E28, 0x10089DE0)),
+        "expansion": (0x14, (0x10089E30, 0x10089DE8)),
+        "keypad": (0x22, (0x10089E3E, 0x10089DF6)),
+        "siren": (0x26, (0x10089E42, 0x10089DFA)),
+        "nexus": (0x28, (0x10089E44, 0x10089DFC)),
+        "domotic": (0x45, (0x10089E61, 0x10089E19)),
+    },
 }
 # Label pointer of the home-automation modules (the shared table only covers
 # the first 72 bytes): 0x1A002400 + 0x328.
