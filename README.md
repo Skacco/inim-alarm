@@ -47,7 +47,7 @@ Centrali **Inim SmartLiving** con scheda **SmartLAN/SI** o **SmartLAN/G**, in lo
 
 - **Zone doppie** (SmartLiving 10100, es. MC200 contatto + inerziale): la seconda zona di un terminale doppio è una zona a sé, con nome, stato, esclusione e memoria.
 - **SmartLiving 10100**: anche timer (attivo e abilitato), termostati delle tastiere (temperatura), dispositivi radio (campo e batteria) e Nexus (operatore, segnale, credito, tensione), in sola lettura.
-- **Firmware 5.x**: i nomi si trovano dai puntatori della centrale, quindi funzionano anche le 1050 con firmware 5.11, che hanno la memoria disposta diversamente.
+- **Firmware 5.11**: supportate anche le SmartLiving 1050 con firmware 5.11.
 
 ## Compatibilità firmware (Prime)
 Testata sia con centrali a **firmware 4.x** sia a **firmware 5.x**.
