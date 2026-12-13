@@ -91,3 +91,19 @@ class TimerEnabledSwitch(_TimerEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._set(False)
+
+
+class TimerEnabledBinarySensor(_TimerEntity, BinarySensorEntity):
+    """Whether the timer is enabled, where it can only be read (SmartLiving)."""
+
+    _attr_icon = "mdi:timer-cog-outline"
+    _unique_suffix = "_enabled"
+
+    def __init__(self, coordinator: InimPrimeTimersUpdateCoordinator, timer: UnifiedTimer):
+        super().__init__(coordinator, timer)
+        self._attr_name = f"{timer.label} abilitato"
+
+    @property
+    def is_on(self) -> bool | None:
+        timer = self._timer()
+        return timer.enabled if timer else None

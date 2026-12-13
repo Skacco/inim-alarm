@@ -37,7 +37,7 @@ _MODULE_ZONE_LABEL = re.compile(r"(?i)^mod\.?dom(?:ot)?\s*\d+\s*t\d")
 _DEFAULT_PARTITION_LABEL = re.compile(r"^AREA\s*\d+$", re.IGNORECASE)
 
 
-_DEFAULT_TIMER_LABEL = re.compile(r"^TIMER\s*\d+$")
+_DEFAULT_TIMER_LABEL = re.compile(r"(?i)^TIMER\s*\d+$")
 
 
 def _is_default_timer_label(label: str | None) -> bool:
@@ -118,7 +118,7 @@ class InimPrimeGateway:
     @property
     def supports_gsm(self) -> bool:
         # native: from the Nexus record, when the panel has one
-        return self._primelan is not None or self._native is not None
+        return self._primelan is not None or self._native is not None or self._smartliving_extras
 
     @property
     def supports_system_faults(self) -> bool:
@@ -140,7 +140,20 @@ class InimPrimeGateway:
 
     @property
     def supports_timers(self) -> bool:
+        return self._native is not None or self._smartliving_extras
+
+    @property
+    def supports_timer_control(self) -> bool:
+        """Enable/disable and times: Prime (native) only."""
         return self._native is not None
+
+    @property
+    def _smartliving_extras(self) -> bool:
+        return self._smartliving is not None and self._smartliving.supports_extras
+
+    @property
+    def supports_radio(self) -> bool:
+        return self.supports_line_resistances or self._smartliving_extras
 
     @property
     def native_adapter(self) -> NativeAdapter | None:
@@ -157,10 +170,11 @@ class InimPrimeGateway:
     @property
     def timers(self) -> MappingProxyType[int, UnifiedTimer] | None:
         """Timers with a custom name (the default "TIMER 0xx" ones are unused)."""
-        if self._native is None:
+        source = self._native or (self._smartliving if self._smartliving_extras else None)
+        if source is None:
             return None
         return MappingProxyType({
-            tid: t for tid, t in self._native.timers.items() if not _is_default_timer_label(t.label)
+            tid: t for tid, t in source.timers.items() if not _is_default_timer_label(t.label)
         })
 
     def hold_polling(self, seconds: float) -> None:
@@ -190,6 +204,9 @@ class InimPrimeGateway:
         await self._poll_released.wait()
 
     async def update_timers(self) -> MappingProxyType[int, UnifiedTimer]:
+        if self._native is None and self._smartliving_extras:
+            await self._smartliving.update_timers()
+            return self.timers
         if self._native is None:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         if self._polling_held() and self.timers:
@@ -285,13 +302,17 @@ class InimPrimeGateway:
 
     @property
     def supports_thermostats(self) -> bool:
-        return self._native is not None
+        return self._native is not None or self._smartliving_extras
 
     @property
     def thermostats(self) -> dict:
+        if self._native is None and self._smartliving_extras:
+            return self._smartliving.thermostats
         return self._native.thermostats if self._native is not None else {}
 
     async def update_thermostats(self) -> dict:
+        if self._native is None and self._smartliving_extras:
+            return await self._smartliving.update_thermostats()
         if self._native is None:
             return {}
         if self._polling_held() and self.thermostats:
@@ -315,6 +336,8 @@ class InimPrimeGateway:
 
     @property
     def radio(self) -> dict:
+        if self._native is None and self._smartliving_extras:
+            return self._smartliving.radio
         return self._native.radio if self._native is not None else {}
 
     @property
@@ -332,6 +355,8 @@ class InimPrimeGateway:
         return await self._native.update_peripherals()
 
     async def update_radio(self) -> dict:
+        if self._native is None and self._smartliving_extras:
+            return await self._smartliving.update_radio()
         if self._native is None:
             return {}
         if self._polling_held() and self.radio:
@@ -457,6 +482,8 @@ class InimPrimeGateway:
 
     @property
     def gsm(self) -> UnifiedGSM | None:
+        if self._native is None and self._smartliving_extras:
+            return self._smartliving.gsm
         if self._native is not None and self._native.has_nexus is not False:
             if self._native.gsm is not None or self._primelan is None:
                 return self._native.gsm
@@ -580,6 +607,8 @@ class InimPrimeGateway:
         return await self._primelan.update_scenarios()
 
     async def update_gsm(self) -> UnifiedGSM | None:
+        if self._native is None and self._smartliving_extras:
+            return await self._smartliving.update_gsm()
         if self._native is not None:
             if not (self._polling_held() and self._native.gsm is not None):
                 await self._wait_polling_released()

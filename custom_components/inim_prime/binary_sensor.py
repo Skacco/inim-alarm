@@ -4,7 +4,7 @@ from .models.system_faults import UNIFIED_EXPOSED_SYSTEM_FAULTS
 from .entities.panel import SystemFaultBinarySensor, BackendConnectivityBinarySensor, PanelFlagBinarySensor, \
     PANEL_FLAG_INFO
 from .entities.partition import PartitionAlarmMemoryBinarySensor
-from .entities.timer import TimerActiveBinarySensor
+from .entities.timer import TimerActiveBinarySensor, TimerEnabledBinarySensor
 from .entities.zone import ZoneStateBinarySensor, ZoneAlarmMemoryBinarySensor
 
 
@@ -44,6 +44,8 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
     if timers_coordinator is not None and timers_coordinator.gateway.timers:
         for timer in timers_coordinator.gateway.timers.values():
             entities.append(TimerActiveBinarySensor(timers_coordinator, timer))
+            if not timers_coordinator.gateway.supports_timer_control:
+                entities.append(TimerEnabledBinarySensor(timers_coordinator, timer))
 
     # One connectivity sensor per configured backend: two when both are set up,
     # otherwise just the one in use. Each tracks a representative coordinator of

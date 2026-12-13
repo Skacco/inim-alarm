@@ -29,7 +29,7 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
                 entities.append(OutputSwitch(outputs_coordinator, output))
 
     timers_coordinator = entry.runtime_data.coordinators.timers
-    if timers_coordinator is not None:
+    if timers_coordinator is not None and timers_coordinator.gateway.supports_timer_control:
         for timer in (timers_coordinator.gateway.timers or {}).values():
             entities.append(TimerEnabledSwitch(timers_coordinator, timer))
 

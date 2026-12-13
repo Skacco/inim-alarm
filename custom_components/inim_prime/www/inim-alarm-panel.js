@@ -3233,7 +3233,7 @@ class InimAlarmPanel extends HTMLElement {
               ${isAct && isEn ? `<span class="tmbadge"><i></i>${t("Attivo ora")}</span>`
                 : `<div class="zsub">${t(!act || act.state === "unavailable" ? "Non disponibile" : !isEn ? "Disabilitato" : "Non attivo")}</div>`}
             </div>
-            ${x.enabled ? `<button class="tmsw ${isEn ? "on" : ""}" ${na || busy ? "disabled" : ""} data-toggle="${esc(x.enabled)}"
+            ${x.enabled ? `<button class="tmsw ${isEn ? "on" : ""}" ${na || busy || !x.enabled.startsWith("switch.") ? "disabled" : ""} data-toggle="${esc(x.enabled)}"
               data-what="${t(isEn ? "disabilita" : "abilita")} ${esc(x.name || "")}" title="${t(isEn ? "Abilitato" : "Disabilitato")}">
               ${busy ? `<span class="spin"></span>` : `<span class="knob"></span>`}</button>` : ""}
           </div>

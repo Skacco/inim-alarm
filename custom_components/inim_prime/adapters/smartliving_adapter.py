@@ -10,7 +10,12 @@ from types import MappingProxyType
 
 from homeassistant.util import dt as dt_util
 
+from types import SimpleNamespace
+
+from ..models.gsm import UnifiedGSM
 from ..models.log_events import UnifiedLogEvent
+from ..models.thermostats import UnifiedThermostat
+from ..models.timers import UnifiedTimer
 from ..models.outputs import UnifiedOutput
 from ..models.partitions import UnifiedArmingStatus, UnifiedPartition, UnifiedPartitionState
 from ..models.scenarios import UnifiedScenario
@@ -85,6 +90,11 @@ class SmartLivingAdapter:
         self._outputs: dict[int, UnifiedOutput] = {}
         self._event_log = False
         self._refreshed_at: float | None = None
+        # timers, thermostats, radio devices, Nexus (models with `extras`)
+        self._timers: dict[int, UnifiedTimer] = {}
+        self._thermostats: dict[int, UnifiedThermostat] = {}
+        self._radio: dict = {}
+        self._gsm: UnifiedGSM | None = None
 
     # ------------------------------------------------------------------
     # Connection
@@ -125,6 +135,60 @@ class SmartLivingAdapter:
         ok = plausible_events(events, dt_util.now().replace(tzinfo = None))
         _LOGGER.debug("SmartLiving %s: event log %s", model.name, "found" if ok else "not recognised")
         return ok
+
+    # ------------------------------------------------------------------
+    # Timers, thermostats, radio devices, Nexus (read only)
+    # ------------------------------------------------------------------
+    @property
+    def supports_extras(self) -> bool:
+        model = self._client.model
+        return bool(model is not None and getattr(model, "extras", False))
+
+    @property
+    def timers(self) -> dict[int, UnifiedTimer]:
+        return self._timers
+
+    async def update_timers(self) -> dict[int, UnifiedTimer]:
+        timers = await self._client.read_timers()
+        self._timers = {
+            t.timer_id: UnifiedTimer(timer_id = t.timer_id, label = t.name, active = t.active, enabled = t.enabled)
+            for t in timers.values()
+        }
+        return self._timers
+
+    @property
+    def thermostats(self) -> dict[int, UnifiedThermostat]:
+        return self._thermostats
+
+    async def update_thermostats(self) -> dict[int, UnifiedThermostat]:
+        thermostats = await self._client.read_thermostats()
+        self._thermostats = {
+            k: UnifiedThermostat(index = k, name = t.name, temperature = t.temperature)
+            for k, t in thermostats.items() if t.temperature is not None
+        }
+        return self._thermostats
+
+    @property
+    def radio(self) -> dict:
+        return self._radio
+
+    async def update_radio(self) -> dict:
+        """{zone: (device, status)}, as the Prime's radio table (no serial or model here)."""
+        device = SimpleNamespace(serial = None, model = None)
+        self._radio = {zone: (device, status) for zone, status in (await self._client.read_radio()).items()}
+        return self._radio
+
+    @property
+    def gsm(self) -> UnifiedGSM | None:
+        return self._gsm
+
+    async def update_gsm(self) -> UnifiedGSM | None:
+        nexus = await self._client.read_nexus()
+        self._gsm = UnifiedGSM(
+            supply_voltage = nexus.voltage, firmware_version = nexus.firmware, operator = nexus.operator,
+            signal_strength = nexus.signal, credit = None if nexus.credit is None else str(nexus.credit),
+        ) if nexus is not None else None
+        return self._gsm
 
     @property
     def serial_number(self) -> str | None:

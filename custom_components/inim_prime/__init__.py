@@ -463,7 +463,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
 
         # Wireless devices (field and battery): kept only if the receiver's
         # device table is known for this firmware and lists zone devices.
-        if inim_gateway.supports_line_resistances:
+        if inim_gateway.supports_radio:
             probe = InimPrimeRadioUpdateCoordinator(
                 hass = hass,
                 update_interval = timedelta(milliseconds = RADIO_SCAN_INTERVAL),
