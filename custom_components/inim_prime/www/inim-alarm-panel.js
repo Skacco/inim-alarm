@@ -3210,7 +3210,8 @@ class InimAlarmPanel extends HTMLElement {
     const fav = new Set(p.favorites || []);
     const idx = (id) => (p.favorites || []).indexOf(id);
     const shown = (p.timers || []).filter((x) => edit || fav.has(x.active))
-      .sort((a, b) => (edit ? (a.name || "").localeCompare(b.name || "", "it") : idx(a.active) - idx(b.active)));
+      // Timer tab: the panel's order (TIMER 1, 2, …); Dashboard: the order the user set
+      .sort((a, b) => (edit ? a.timer_id - b.timer_id : idx(a.active) - idx(b.active)));
     const admin = !!this._hass.user?.is_admin;
     return shown.map((x) => {
       const act = this._s(x.active), en = this._s(x.enabled);
