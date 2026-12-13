@@ -732,6 +732,9 @@
   "exceptions": {
     "native_password_rejected": {
       "message": "La centrale non accetta la password della connessione Native. Inseriscila di nuovo con Riconfigura."
+    },
+    "memory_unreadable": {
+      "message": "Memoria non leggibile: la centrale non risponde da {start} a {end} (banco {bank}). Prova un altro indirizzo."
     }
   }
 }

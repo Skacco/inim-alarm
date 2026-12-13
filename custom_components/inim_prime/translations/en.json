@@ -732,6 +732,9 @@
   "exceptions": {
     "native_password_rejected": {
       "message": "The panel does not accept the Native connection password. Enter it again with Reconfigure."
+    },
+    "memory_unreadable": {
+      "message": "Memory not readable: the panel does not answer from {start} to {end} (bank {bank}). Try another address."
     }
   }
 }

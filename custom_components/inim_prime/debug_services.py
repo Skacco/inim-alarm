@@ -15,7 +15,7 @@ import time
 import voluptuous as vol
 
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 
@@ -171,9 +171,37 @@ async def _watch_terminals(hass: HomeAssistant, call: ServiceCall) -> ServiceRes
 
 
 async def _read_memory(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Read 1 KiB at a time: a block the panel does not answer is shown as
+    "--" and listed in "unreadable" instead of failing the whole read."""
     read = _memory_reader(hass, call.data["bank"])
-    data = await read(call.data["address"], call.data["length"])
-    return {"hex": data.hex(" "), "ascii": data.decode("latin-1").replace("\x00", ".")}
+    start, length = call.data["address"], call.data["length"]
+    hex_parts: list[str] = []
+    ascii_parts: list[str] = []
+    unreadable: list[str] = []
+    for offset in range(0, length, _FIND_CHUNK):
+        size = min(_FIND_CHUNK, length - offset)
+        try:
+            data = await read(start + offset, size)
+        except Exception:  # noqa: BLE001 - an unreadable area is reported, not raised
+            unreadable.append(f"{hex(start + offset)}-{hex(start + offset + size - 1)}")
+            hex_parts.append(" ".join(["--"] * size))
+            ascii_parts.append("?" * size)
+            # a SmartLiving panel hangs up on an unreadable address
+            await asyncio.sleep(1)
+            continue
+        hex_parts.append(data.hex(" "))
+        ascii_parts.append(data.decode("latin-1").replace("\x00", "."))
+    if len(unreadable) * _FIND_CHUNK >= length:
+        raise HomeAssistantError(
+            translation_domain = DOMAIN, translation_key = "memory_unreadable",
+            translation_placeholders = {
+                "start": hex(start), "end": hex(start + length - 1), "bank": str(call.data["bank"]),
+            },
+        )
+    result: dict = {"hex": " ".join(hex_parts), "ascii": "".join(ascii_parts)}
+    if unreadable:
+        result["unreadable"] = unreadable
+    return result
 
 
 async def _read_status(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
