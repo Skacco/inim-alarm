@@ -304,7 +304,7 @@ const EN = {
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sirene": "Sirens", "Sirena": "Siren",
   "Isolatori": "Isolators", "Isolatore": "Isolator", "Lettori": "Readers", "Lettore": "Reader",
-  "Linea isolata": "Line isolated", "Guasto": "Fault", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
+  "Linea isolata": "Line isolated", "Guasto": "Fault", "Rete": "Network", "Credito": "Credit", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
   "periferiche": "peripherals", "Aggiorna": "Refresh", "Lettura delle periferiche…": "Reading the peripherals…",
   "Periferiche non lette": "Peripherals not read", "Nessuna periferica sul bus": "No peripherals on the bus",
   "problema": "problem",
@@ -5064,6 +5064,8 @@ class InimAlarmPanel extends HTMLElement {
       x.current != null ? `<span>${t("Corrente")}</span><b>${x.current} mA</b>` : "",
       x.operator ? `<span>${t("Operatore")}</span><b>${esc(x.operator)}</b>` : "",
       x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
+      x.technology ? `<span>${t("Rete")}</span><b>${esc(x.technology)}</b>` : "",
+      kind === "nexus" ? `<span>${t("Credito")}</span><b>${x.credit ? esc(x.credit) : "—"}</b>` : "",
     ].join("");
     return `<div class="pcard ${x.fault ? "bad" : ""} ${x.states?.led ? "lit" : ""}">${mv}
       <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>

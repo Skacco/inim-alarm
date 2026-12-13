@@ -30,9 +30,9 @@ NEXUS_INFO_LENGTH = 22
 # Raw supply reading -> volts, per device family: matched on Prime/STUDIO's
 # page (keypads and expansions with firmware 5.x: 726 = 13.13 V; home
 # automation modules: 902 = 14.17 V; expansions 1.05: 855 = 13.22 V) and on
-# PrimeLAN for the Nexus (870 = 13.5 V).
+# Prime/STUDIO for the Nexus too (870 = 13.70 V).
 VOLTAGE_SCALE_5X = 0.01811
-VOLTAGE_SCALES = {"domotic": 0.01573, "expansion": 0.01546, "nexus": 0.0155}
+VOLTAGE_SCALES = {"domotic": 0.01573, "expansion": 0.01546, "nexus": 0.01575}
 VOLTAGE_SCALE_DEFAULT = 0.0155
 
 ISOLATOR_OPERATION = 0x20
@@ -126,6 +126,26 @@ def parse_siren(firmware: int, voltage: int) -> tuple[str | None, float | None]:
     return fw, volts
 
 
+# Nexus: the modem's credit (FF = not known, "--" in Prime/STUDIO) and the
+# radio technology in the last byte of the record (3GPP AcT: 7 = LTE).
+NEXUS_CREDIT_OFFSET = 0x80000400
+NEXUS_CREDIT_LENGTH = 6
+_ACCESS_TECH = {0: "2G", 1: "2G", 3: "2G", 2: "3G", 4: "3G", 5: "3G", 6: "3G", 7: "4G"}
+
+
+def nexus_address(offset: int, index: int = 1) -> int:
+    """Like the info record: 0x60180000400 = Nexus 1, offset 0x80000400."""
+    return (0x06 << 40) | (index << 32) | offset
+
+
+def parse_credit(raw: bytes) -> str | None:
+    """The credit as the modem reports it; None when not known (all FF)."""
+    if not raw or all(b == 0xFF for b in raw):
+        return None
+    text = _ascii(raw)
+    return text if text and text.isprintable() else None
+
+
 def parse_nexus(raw: bytes) -> dict:
     """Operator and signal from the Nexus record (after firmware and voltage)."""
     extra: dict = {}
@@ -137,6 +157,8 @@ def parse_nexus(raw: bytes) -> dict:
             extra["signal_dbm"] = dbm
             # as PrimeLAN: CSQ ((dBm + 113) / 2, whole) out of 32 (-64 dBm = 75%)
             extra["signal"] = max(0, min(100, round((dbm + 113) // 2 * 100 / 32)))
+    if len(raw) >= 22 and raw[21] in _ACCESS_TECH:
+        extra["technology"] = _ACCESS_TECH[raw[21]]
     return extra
 
 
