@@ -51,6 +51,13 @@ def _is_default_partition_label(label: str | None) -> bool:
     return bool(cleaned) and bool(_DEFAULT_PARTITION_LABEL.match(cleaned))
 
 
+# Terminal names the panel gives by default (board, then number, then terminal)
+_DEFAULT_TERMINAL_NAME = re.compile(
+    r"(?i)^\s*(centrale|espans\.?|expander|tastiera|mod\.?\s*dom\.?|moddomot|lettore|sens\.\s*bus|stazalim|nebbiog\.?)"
+    r"\s*\d*\s+T\d{2}D?\s*$"
+)
+
+
 class InimPrimeGateway:
 
     def __init__(
@@ -401,6 +408,13 @@ class InimPrimeGateway:
             outputs = MappingProxyType({oid: o for oid, o in outputs.items() if oid in self._user_outputs})
         elif self._native is not None and labels and not self.show_hidden_outputs:
             outputs = MappingProxyType({oid: o for oid, o in outputs.items() if oid in labels})
+        elif self._native is not None and not labels:
+            # every output (no user, no PrimeLAN): the terminals still named as
+            # the panel names them ("Centrale    T01D", "Espans. 02 T05D") are
+            # left out, like PrimeLAN leaves them out
+            outputs = MappingProxyType({
+                oid: o for oid, o in outputs.items() if not _DEFAULT_TERMINAL_NAME.match(o.label or "")
+            })
         return outputs
 
     @property
