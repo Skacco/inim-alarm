@@ -113,6 +113,8 @@ def _build_gateway(data: InimPrimeConfigData) -> InimPrimeGateway:
             password = smartliving_conf.get("password") or None,
             # a username is a SmartLAN/G board (AES-encrypted transport)
             username = smartliving_conf.get("username") or None,
+            # SmartLAN/SI with "Criptazione dati": AES, key from the password alone
+            encrypted = bool(smartliving_conf.get("encrypted")),
             # debug logging of the integration also shows the library's
             logger = logging.getLogger(f"{__name__}.smartliving"),
         )

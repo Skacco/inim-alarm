@@ -253,11 +253,13 @@
           "password": "TCP password (if enabled)",
           "pin": "User PIN",
           "check_port_exposed": "Check whether the SmartLAN port can be reached from the Internet",
-          "port_check_server": "Check service"
+          "port_check_server": "Check service",
+          "encrypted": "Data encryption"
         },
         "data_description": {
           "check_port_exposed": "When you submit this form it asks an external service to try the SmartLAN port on your public address. The SmartLAN protocol is not encrypted: if the port is reachable, or if the service does not answer, the form stops with a notice.",
-          "port_check_server": "Address of the service that runs the test (an \"echoip\" server). Used only if the check is on."
+          "port_check_server": "Address of the service that runs the test (an \"echoip\" server). Used only if the check is on.",
+          "encrypted": "Tick if «Criptazione dati» (data encryption) is enabled for the SmartLAN/SI in SmartLeague: the connection is encrypted with the password, which becomes required."
         }
       },
       "smartliving_g": {
@@ -279,7 +281,11 @@
           "port": "Port",
           "username": "Username",
           "password": "TCP password (if enabled)",
-          "pin": "User PIN"
+          "pin": "User PIN",
+          "encrypted": "Data encryption"
+        },
+        "data_description": {
+          "encrypted": "Tick if «Criptazione dati» (data encryption) is enabled for the SmartLAN/SI in SmartLeague: the connection is encrypted with the password, which becomes required."
         }
       },
       "smartliving_experimental": {
@@ -300,7 +306,8 @@
       "smartliving_port_exposed": "SmartLAN port {port} of the panel can be reached from the Internet: the protocol is not encrypted, so PIN and commands travel in clear text. Remove its forwarding on the router and try again. To go on anyway turn the port check off.",
       "smartliving_port_check_failed": "SmartLAN port check failed: the check service did not answer, so it is not known whether port {port} can be reached from the Internet. Try again, change the check service or turn the port check off.",
       "smartliving_g_username_required": "The SmartLAN/G board needs a username.",
-      "smartliving_g_password_required": "The SmartLAN/G board needs a password."
+      "smartliving_g_password_required": "The SmartLAN/G board needs a password.",
+      "smartliving_si_encrypted_password_required": "Data encryption needs the password set in SmartLeague."
     },
     "abort": {
       "already_configured": "This INIM Prime panel is already configured.",

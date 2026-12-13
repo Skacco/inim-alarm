@@ -253,11 +253,13 @@
           "password": "Password TCP (se attiva)",
           "pin": "PIN utente",
           "check_port_exposed": "Controlla se la porta SmartLAN è raggiungibile da Internet",
-          "port_check_server": "Servizio di verifica"
+          "port_check_server": "Servizio di verifica",
+          "encrypted": "Criptazione dati"
         },
         "data_description": {
           "check_port_exposed": "Quando invii questo modulo chiede a un servizio esterno di provare la porta SmartLAN sul tuo indirizzo pubblico. Il protocollo SmartLAN non è cifrato: se la porta risulta raggiungibile, o se il servizio non risponde, il modulo si ferma con un avviso.",
-          "port_check_server": "Indirizzo del servizio che esegue la prova (un server «echoip»). Usato solo se il controllo è attivo."
+          "port_check_server": "Indirizzo del servizio che esegue la prova (un server «echoip»). Usato solo se il controllo è attivo.",
+          "encrypted": "Spunta se in SmartLeague è attiva «Criptazione dati» per la SmartLAN/SI: il collegamento viene cifrato con la password, che diventa obbligatoria."
         }
       },
       "smartliving_g": {
@@ -279,7 +281,11 @@
           "port": "Porta",
           "username": "Nome utente",
           "password": "Password TCP (se attiva)",
-          "pin": "PIN utente"
+          "pin": "PIN utente",
+          "encrypted": "Criptazione dati"
+        },
+        "data_description": {
+          "encrypted": "Spunta se in SmartLeague è attiva «Criptazione dati» per la SmartLAN/SI: il collegamento viene cifrato con la password, che diventa obbligatoria."
         }
       },
       "smartliving_experimental": {
@@ -300,7 +306,8 @@
       "smartliving_port_exposed": "La porta SmartLAN {port} della centrale è raggiungibile da Internet: il protocollo non è cifrato, quindi PIN e comandi passano in chiaro. Rimuovi l'inoltro di quella porta sul router e riprova. Per proseguire comunque spegni il controllo della porta.",
       "smartliving_port_check_failed": "Controllo porta SmartLAN non riuscito: il servizio di verifica non ha risposto, quindi non si sa se la porta {port} è raggiungibile da Internet. Riprova, cambia il servizio di verifica oppure spegni il controllo della porta.",
       "smartliving_g_username_required": "La scheda SmartLAN/G richiede un nome utente.",
-      "smartliving_g_password_required": "La scheda SmartLAN/G richiede una password."
+      "smartliving_g_password_required": "La scheda SmartLAN/G richiede una password.",
+      "smartliving_si_encrypted_password_required": "Con la criptazione dati serve la password impostata in SmartLeague."
     },
     "abort": {
       "already_configured": "Questa centrale INIM Prime è già configurata.",

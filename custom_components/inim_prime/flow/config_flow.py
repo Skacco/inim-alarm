@@ -152,6 +152,10 @@ async def _run_connection_tests(flow_data: ConfigData, *, get_serial: bool, hass
     return errors, placeholders
 
 
+# SmartLAN/SI "Criptazione dati" checkbox (form field and stored flag)
+SMARTLIVING_ENCRYPTED = "encrypted"
+
+
 @config_entries.HANDLERS.register(DOMAIN)
 class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
     """Handle a config flow for INIM Prime integration.
@@ -235,10 +239,14 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
             pin = (user_input.get(DataKey.Native.PIN) or "").strip()
             check_port = bool(user_input.get(DataKey.Native.CHECK_PORT_EXPOSED))
             port_check_server = (user_input.get(DataKey.Native.PORT_CHECK_SERVER) or "").strip() or None
+            # SmartLAN/SI with "Criptazione dati": AES like the /G, key from the password alone
+            encrypted = not is_g and bool(user_input.get(SMARTLIVING_ENCRYPTED))
             if is_g and not username:
                 errors[DataKey.Native.USERNAME] = "smartliving_g_username_required"
             elif is_g and not password:
                 errors[DataKey.Native.PASSWORD] = "smartliving_g_password_required"
+            elif encrypted and not password:
+                errors[DataKey.Native.PASSWORD] = "smartliving_si_encrypted_password_required"
             elif pin and not (pin.isdigit() and 4 <= len(pin) <= 6):
                 errors[DataKey.Native.PIN] = "invalid_pin"
             elif check_port and not is_g and (reachable := await async_port_reachable(self.hass, port_check_server, port)) is not False:
@@ -247,7 +255,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
                 errors["base"] = "smartliving_port_exposed" if reachable else "smartliving_port_check_failed"
                 placeholders["port"] = str(port)
             else:
-                client = SmartLivingClient(host = host, port = port, password = password or None, logger = _SMARTLIVING_LOG, username = username or None)
+                client = SmartLivingClient(host = host, port = port, password = password or None, logger = _SMARTLIVING_LOG, username = username or None, encrypted = encrypted)
                 try:
                     config = await client.read_configuration()
                 except UnsupportedModelError as err:
@@ -280,6 +288,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
                             "smartliving": {
                                 "port": port,
                                 "board": "G" if is_g else "SI",
+                                "encrypted": encrypted,
                                 "username": username or None,
                                 "password": password,
                                 "pin": pin or None,
@@ -310,6 +319,8 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
             DataKey.Native.PASSWORD,
             description = {"suggested_value": defaults.get(DataKey.Native.PASSWORD)},
         )] = TextSelector(TextSelectorConfig(type = TextSelectorType.PASSWORD)) if is_g else str
+        if not is_g:
+            schema[vol.Required(SMARTLIVING_ENCRYPTED, default = bool(defaults.get(SMARTLIVING_ENCRYPTED)))] = bool
         schema[vol.Optional(
             DataKey.Native.PIN,
             description = {"suggested_value": defaults.get(DataKey.Native.PIN)},
@@ -574,14 +585,17 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
             username = (user_input.get(DataKey.Native.USERNAME) or "").strip()
             password = (user_input.get(DataKey.Native.PASSWORD) or "").strip()
             pin = (user_input.get(DataKey.Native.PIN) or "").strip()
+            encrypted = not is_g and bool(user_input.get(SMARTLIVING_ENCRYPTED))
             if is_g and not username:
                 errors[DataKey.Native.USERNAME] = "smartliving_g_username_required"
             elif is_g and not password:
                 errors[DataKey.Native.PASSWORD] = "smartliving_g_password_required"
+            elif encrypted and not password:
+                errors[DataKey.Native.PASSWORD] = "smartliving_si_encrypted_password_required"
             elif pin and not (pin.isdigit() and 4 <= len(pin) <= 6):
                 errors[DataKey.Native.PIN] = "invalid_pin"
             else:
-                client = SmartLivingClient(host = host, port = port, password = password or None, logger = _SMARTLIVING_LOG, username = username or None)
+                client = SmartLivingClient(host = host, port = port, password = password or None, logger = _SMARTLIVING_LOG, username = username or None, encrypted = encrypted)
                 try:
                     config = await client.read_configuration()
                 except (SmartLivingError, OSError) as err:
@@ -602,6 +616,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
                             "smartliving": {
                                 **current,
                                 "port": port,
+                                "encrypted": encrypted,
                                 "username": username or None,
                                 "password": password,
                                 "pin": pin or None,
@@ -614,6 +629,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
             DataKey.Native.USERNAME: current.get("username") or "",
             DataKey.Native.PASSWORD: current.get("password") or "",
             DataKey.Native.PIN: current.get("pin") or "",
+            SMARTLIVING_ENCRYPTED: bool(current.get("encrypted")),
         }
         schema: dict = {
             vol.Required(DataKey.HOST, default = values.get(DataKey.HOST, "")): str,
@@ -625,6 +641,8 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
         schema[vol.Optional(DataKey.Native.PASSWORD, description = {"suggested_value": values.get(DataKey.Native.PASSWORD)})] = (
             TextSelector(TextSelectorConfig(type = TextSelectorType.PASSWORD)) if is_g else str
         )
+        if not is_g:
+            schema[vol.Required(SMARTLIVING_ENCRYPTED, default = bool(values.get(SMARTLIVING_ENCRYPTED)))] = bool
         schema[vol.Optional(DataKey.Native.PIN, description = {"suggested_value": values.get(DataKey.Native.PIN)})] = str
         return self.async_show_form(
             step_id = "reconfigure_smartliving", data_schema = vol.Schema(schema),
