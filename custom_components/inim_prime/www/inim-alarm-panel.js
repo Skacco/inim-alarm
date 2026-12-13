@@ -304,7 +304,7 @@ const EN = {
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sirene": "Sirens", "Sirena": "Siren",
   "Isolatori": "Isolators", "Isolatore": "Isolator", "Lettori": "Readers", "Lettore": "Reader",
-  "Linea isolata": "Line isolated", "Stati IN-OUT": "IN-OUT states", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
+  "Linea isolata": "Line isolated", "Guasto": "Fault", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
   "periferiche": "peripherals", "Aggiorna": "Refresh", "Lettura delle periferiche…": "Reading the peripherals…",
   "Periferiche non lette": "Peripherals not read", "Nessuna periferica sul bus": "No peripherals on the bus",
   "problema": "problem",
@@ -5054,7 +5054,8 @@ class InimAlarmPanel extends HTMLElement {
     const num = (v, d) => (v === null || v === undefined ? null : Number(v).toFixed(d).replace(".", ","));
     const name = x.name || `${t(one)} ${x.index}`;
     const state = kind === "isolator" ? (x.isolated ? t("Linea isolata") : "OK") : (x.fault ? t("Anomalia") : "OK");
-    const STATES = [["alarm", "Allarmi", "bad"], ["fault", "Guasti", "bad"], ["in_out", "Stati IN-OUT", "warn"]];
+    // sirens: alarm and fault (red when on), IN and the LED (green when on, as in Prime/STUDIO)
+    const STATES = [["alarm", "Allarme", "bad"], ["fault", "Guasto", "bad"], ["input", "IN", "on"], ["led", "LED", "on"]];
     const states = x.states ? `<div class="pstates">${STATES.map(([k, label, cls]) =>
       `<span class="pstate ${x.states[k] ? cls : ""}"><i></i>${t(label)}</span>`).join("")}</div>` : "";
     const rows = [
@@ -5064,7 +5065,7 @@ class InimAlarmPanel extends HTMLElement {
       x.operator ? `<span>${t("Operatore")}</span><b>${esc(x.operator)}</b>` : "",
       x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
     ].join("");
-    return `<div class="pcard ${x.fault ? "bad" : ""}">${mv}
+    return `<div class="pcard ${x.fault ? "bad" : ""} ${x.states?.led ? "lit" : ""}">${mv}
       <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
         <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span>${star}</div>
       ${states}${rows ? `<div class="pkv">${rows}</div>` : ""}</div>`;
@@ -6369,7 +6370,11 @@ const STYLE = `
   .pstates { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
   .pstate { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 8px; border-radius: 999px;
     color: var(--secondary-text-color); border: 1px solid var(--divider-color); }
-  .pstate i { width: 7px; height: 7px; border-radius: 50%; background: var(--inim-ok); }
+  .pstate i { width: 7px; height: 7px; border-radius: 50%; background: var(--divider-color); }
+  .pstate.on { color: var(--inim-ok); border-color: var(--inim-ok); }
+  .pstate.on i { background: var(--inim-ok); box-shadow: 0 0 6px var(--inim-ok); }
+  .pcard.lit .pico .f { fill: var(--inim-ok); stroke: var(--inim-ok); filter: drop-shadow(0 0 4px var(--inim-ok)); }
+  .pcard.lit .pico .t { stroke: var(--inim-ok); }
   .pstate.bad { color: var(--inim-alarm); border-color: var(--inim-alarm); }
   .pstate.bad i { background: var(--inim-alarm); }
   .pstate.warn { color: var(--inim-partial); border-color: var(--inim-partial); }

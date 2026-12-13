@@ -103,16 +103,17 @@ SIREN_VOLTAGE_OFFSET = 0x0107
 SIREN_VOLTAGE_SCALE = 0.065
 
 
-# Siren states (Prime/STUDIO: "Allarmi", "Guasti", "Stati IN-OUT"): two
-# bytes, all zero with the siren at rest. Taken in that order, bits 0..2 of
-# the first byte: to be confirmed with a siren in alarm or in fault.
+# Siren states (Prime/STUDIO's "Allarmi", "Guasti", "Stati IN-OUT"): two
+# bytes, zero at rest. With the alarm armed the siren's green LED went on and
+# Prime/STUDIO lit "IN" and "LED": 08 08 -> bit 3 = IN, bit 11 = LED.
+# Alarm and fault: bits 0 and 1, still to be confirmed.
 SIREN_STATUS_OFFSET = 0x0111
-SIREN_STATUS_BITS = ("alarm", "fault", "in_out")
+SIREN_STATUS_BITS = {"alarm": 0, "fault": 1, "input": 3, "led": 11}
 
 
 def parse_siren_status(raw: bytes) -> dict:
     value = int.from_bytes(raw[:2], "little") if len(raw) >= 2 else 0
-    return {name: bool(value >> bit & 1) for bit, name in enumerate(SIREN_STATUS_BITS)}
+    return {name: bool(value >> bit & 1) for name, bit in SIREN_STATUS_BITS.items()}
 
 
 def siren_address(index: int, offset: int) -> int:
