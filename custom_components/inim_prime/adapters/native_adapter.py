@@ -1018,13 +1018,6 @@ class NativeAdapter:
                             firmware, voltage = per.parse_info(raw, kind)
                             if kind == "nexus":
                                 extra = per.parse_nexus(raw)
-                                try:
-                                    credit = await self._read_memory(
-                                        per.nexus_address(per.NEXUS_CREDIT_OFFSET, index), per.NEXUS_CREDIT_LENGTH,
-                                    )
-                                    extra["credit"] = per.parse_credit(credit)
-                                except Exception as err:  # noqa: BLE001 - optional
-                                    _LOGGER.debug("Nexus credit not read: %r", err)
                         except Exception as err:  # noqa: BLE001 - one device
                             _LOGGER.debug("Peripheral %s %d not read: %r", kind, index, err)
                     elif kind == "siren":

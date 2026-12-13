@@ -329,7 +329,11 @@ class SmartLivingAdapter:
 
     async def set_all_zone_bypasses(self, bypass: bool) -> None:
         pin = self._require_pin()
+        config = getattr(self._client, "configuration", None) or getattr(self._client, "_configuration", None)
         for zone_id in list(self._zones):
+            zone = config.zones.get(zone_id) if config is not None else None
+            if zone is not None and getattr(zone, "double_of", None) is not None:
+                continue  # second zone of a double terminal: no command known yet
             await self._command(self._client.set_zone_excluded(pin, zone_id, bypass))
 
     async def set_partition_arming_statuses(

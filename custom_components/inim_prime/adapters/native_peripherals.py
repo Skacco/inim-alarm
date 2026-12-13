@@ -146,24 +146,8 @@ def parse_siren(firmware: int, voltage: int) -> tuple[str | None, float | None]:
     return fw, volts
 
 
-# Nexus: the modem's credit (FF = not known, "--" in Prime/STUDIO) and the
-# radio technology in the last byte of the record (3GPP AcT: 7 = LTE).
-NEXUS_CREDIT_OFFSET = 0x80000400
-NEXUS_CREDIT_LENGTH = 6
+# Nexus: the radio technology in the last byte of the record (3GPP AcT: 7 = LTE).
 _ACCESS_TECH = {0: "2G", 1: "2G", 3: "2G", 2: "3G", 4: "3G", 5: "3G", 6: "3G", 7: "4G"}
-
-
-def nexus_address(offset: int, index: int = 1) -> int:
-    """Like the info record: 0x60180000400 = Nexus 1, offset 0x80000400."""
-    return (0x06 << 40) | (index << 32) | offset
-
-
-def parse_credit(raw: bytes) -> str | None:
-    """The credit as the modem reports it; None when not known (all FF)."""
-    if not raw or all(b == 0xFF for b in raw):
-        return None
-    text = _ascii(raw)
-    return text if text and text.isprintable() else None
 
 
 def parse_nexus(raw: bytes) -> dict:
@@ -172,11 +156,13 @@ def parse_nexus(raw: bytes) -> dict:
     if len(raw) >= 16:
         extra["operator"] = _ascii(raw[6:16])
     if len(raw) >= 18:
-        dbm = int.from_bytes(raw[16:18], "little", signed = True)
-        if -120 <= dbm < 0:
-            extra["signal_dbm"] = dbm
-            # as PrimeLAN: CSQ ((dBm + 113) / 2, whole) out of 32 (-64 dBm = 75%)
-            extra["signal"] = max(0, min(100, round((dbm + 113) // 2 * 100 / 32)))
+        # signal: CSQ (0..31) times 8, shown out of 32 like Prime/STUDIO and
+        # PrimeLAN (0xC0 = 24 -> 75%, 0x88 = 17 -> 53% on a SmartLiving);
+        # then the credit, 0xFF when not known
+        if raw[16] not in (0, 0xFF):
+            extra["signal"] = min(100, round((raw[16] >> 3) * 100 / 32))
+        if raw[17] != 0xFF:
+            extra["credit"] = str(raw[17])
     if len(raw) >= 22 and raw[21] in _ACCESS_TECH:
         extra["technology"] = _ACCESS_TECH[raw[21]]
     return extra
