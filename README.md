@@ -43,7 +43,7 @@ Richiede la **scheda di rete PrimeLAN** installata nella centrale.
 Attivi le due modalità di integrazione insieme: **Native** fa tutto il lavoro locale e veloce (zone, aree, uscite, tapparelle, termostati, timer, scenari, guasti e registro), **PrimeLAN** aggiunge GSM e push in tempo reale. Il **pannello di allarme** di Home Assistant unisce scenari e aree: per ogni comando scegli uno scenario o un insieme di aree.
 
 ## Inim SmartLiving
-Centrali **Inim SmartLiving** con scheda **SmartLAN/SI** o **SmartLAN/G**, in locale (porta TCP **5004**): zone, aree con inserimento e disinserimento, esclusione zone, uscite, scenari con scenario attivo e registro eventi. Si sceglie **SmartLiving** all'inizio della configurazione. Il protocollo SmartLAN **non è cifrato**: non esporre la porta su Internet (in configurazione e nelle opzioni c'è «🌐 Controlla porta SmartLAN»).
+Centrali **Inim SmartLiving** con scheda **SmartLAN/SI** o **SmartLAN/G**, in locale (porta TCP **5004**): zone, aree con inserimento e disinserimento, esclusione zone, uscite, scenari con scenario attivo e registro eventi. Si sceglie **SmartLiving** all'inizio della configurazione. Il protocollo della SmartLAN/SI **non è cifrato**: non esporre la porta su Internet (in configurazione e nelle opzioni c'è «🌐 Controlla porta SmartLAN»).
 
 - **Zone doppie** (SmartLiving 10100, es. MC200 contatto + inerziale): la seconda zona di un terminale doppio è una zona a sé, con nome, stato, esclusione e memoria.
 - **SmartLiving 10100**: anche timer (attivo e abilitato), termostati delle tastiere (temperatura), dispositivi radio (campo e batteria) e Nexus (operatore, segnale, credito, tensione), in sola lettura.
