@@ -5055,9 +5055,10 @@ class InimAlarmPanel extends HTMLElement {
     const name = x.name || `${t(one)} ${x.index}`;
     const state = kind === "isolator" ? (x.isolated ? t("Linea isolata") : "OK") : (x.fault ? t("Anomalia") : "OK");
     // sirens: alarm and fault (red when on), IN and the LED (green when on, as in Prime/STUDIO)
-    const STATES = [["alarm", "Allarme", "bad"], ["fault", "Guasto", "bad"], ["input", "IN", "on"], ["led", "LED", "on"]];
-    const states = x.states ? `<div class="pstates">${STATES.map(([k, label, cls]) =>
-      `<span class="pstate ${x.states[k] ? cls : ""}"><i></i>${t(label)}</span>`).join("")}</div>` : "";
+    const pill = ([k, label, cls]) => `<span class="pstate ${x.states[k] ? cls : ""}"><i></i>${t(label)}</span>`;
+    // two rows: alarm and fault, then the IN-OUT states (as in Prime/STUDIO)
+    const states = x.states ? `<div class="pstates">${[["alarm", "Allarme", "bad"], ["fault", "Guasto", "bad"]].map(pill).join("")}</div>
+      <div class="pstates"><span class="psl">IN-OUT</span>${[["input", "IN", "on"], ["led", "LED", "on"]].map(pill).join("")}</div>` : "";
     const rows = [
       x.firmware ? `<span>Firmware</span><b>${esc(x.firmware)}</b>` : "",
       x.voltage != null ? `<span>${t("Tensione")}</span><b>${num(x.voltage, 2)} V</b>` : "",
@@ -6370,6 +6371,8 @@ const STYLE = `
   .pst.bad { background: color-mix(in srgb, var(--inim-alarm) 16%, transparent); color: var(--inim-alarm); }
   .phd .star { margin-left: 2px; }
   .pstates { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .pstates + .pstates { margin-top: 5px; }
+  .psl { font-size: 11px; color: var(--secondary-text-color); align-self: center; margin-right: 2px; min-width: 42px; }
   .pstate { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 8px; border-radius: 999px;
     color: var(--secondary-text-color); border: 1px solid var(--divider-color); }
   .pstate i { width: 7px; height: 7px; border-radius: 50%; background: var(--divider-color); }
