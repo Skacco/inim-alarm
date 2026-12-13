@@ -3,7 +3,7 @@
 Zones (status + bypass), partitions (status + arming + alarm-memory reset)
 and outputs (on/off only, no dimming) come from the native library. Timers,
 thermostats, scenarios, system faults and the event log are read here with
-the panel's own commands and memory tables (see native_extras). GSM is
+the panel's own commands and memory tables (see inim.prime.native.extras). GSM is
 PrimeLAN only.
 """
 from __future__ import annotations
@@ -57,8 +57,16 @@ from inim.prime.native.operations.thermostats.get_thermostats import (
 from ..models.scenarios import UnifiedScenario
 from ..models.system_faults import UnifiedSystemFaults
 from ..models.log_events import UnifiedLogEvent
-from . import native_extras as extras
-from . import native_peripherals as per
+from inim.prime.native import extras
+from inim.prime.native import peripherals as per
+from inim.prime.native.timers import (  # noqa: F401 - re-exported for the tests
+    TIMER_ASTRO_ADDRESS, TIMER_ASTRO_UNSET, TIMER_EXCEPTIONS, TIMER_EXCEPTIONS_OFFSET, TIMER_LABEL_SIZE,
+    TIMER_LABELS_ADDRESS, TIMER_PROGRAM_ADDRESS, TIMER_PROGRAM_SIZE, TIMERS_ACTIVE_ADDRESS, TIMERS_COUNT,
+    TIMERS_ENABLED_ADDRESS, TIMERS_MASK_SIZE,
+    build_exceptions as _build_exceptions, day_offset as _day_offset, parse_ddmm as _parse_ddmm,
+    parse_exceptions as _parse_exceptions, parse_hhmm as _parse_hhmm, parse_timer_program as _parse_timer_program,
+)
+from inim.prime.native.users import USER_OUTPUTS_OFFSET, USER_OUTPUTS_SIZE, USER_TABLE
 from ..models.gsm import UnifiedGSM
 from ..models.outputs import (
     UnifiedOutput,
@@ -185,29 +193,6 @@ def _output_to_unified(output: NativeOutput) -> UnifiedOutput:
     return unified_output
 
 
-# Timers (read like Prime/STUDIO's monitoring page does): 40 timers, one bit
-# each in two 6-byte masks, labels in a 16-byte label table.
-TIMERS_COUNT = 40
-# 0x1403DEC0 = 335797248. The previous value pointed 512 bytes earlier, into
-# the arming-scenario label table, so timers were read as "SCENARIO 019..050".
-TIMER_LABELS_ADDRESS = 335797248
-TIMER_LABEL_SIZE = 16
-TIMERS_ACTIVE_ADDRESS = 0x10089C40
-TIMERS_ENABLED_ADDRESS = 0x000057DC
-TIMERS_MASK_SIZE = 6
-# Timer programming, as Prime/STUDIO reads it (firmware 4.07): 180 bytes per
-# timer. 7 days of 8 bytes, Sunday first: hours on1, on2, off1, off2, then the
-# minutes in the same order; 0xFF = no slot. Then 15 exceptions of 8 bytes:
-# month from (0 = January), day from, month to, day to, hour on, minute on,
-# hour off, minute off. The last 4 bytes are left alone.
-TIMER_PROGRAM_ADDRESS = {"4": 0x14086544}
-TIMER_PROGRAM_SIZE = 180
-TIMER_EXCEPTIONS_OFFSET = 56
-TIMER_EXCEPTIONS = 15
-# Astronomical offsets: 8 bytes per timer, seconds after sunset and after
-# sunrise (int32 LE); 100000 or -1 = not an astronomical timer.
-TIMER_ASTRO_ADDRESS = {"4": 0x14100894}
-TIMER_ASTRO_UNSET = (100000, -1)
 # How often the programmed times are read again (they change only from
 # Prime/STUDIO or a keypad).
 TIMER_PROGRAM_REFRESH = 1800
@@ -223,15 +208,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # power supply values: read every 5 minutes (they change slowly)
 POWER_VALUES_INTERVAL = 300
-# User table: one record per user, with a bitmask of the terminals the user
-# may command at +0x60 (127 bytes, bit = terminal id), what PrimeLAN shows
-# to its linked user. {firmware major: (first record, record size, users)}:
-# 4.07 found from a full Prime/STUDIO read (Cristiano: the same 45 outputs as
-# PrimeLAN), 5.00 from a PR060's.
-USER_TABLE = {"4": (0x14088164, 224, 200), "5": (0x140A2190, 288, 150)}
-USER_OUTPUTS_OFFSET = 0x60
-USER_OUTPUTS_SIZE = 127
-# Bus peripherals: addresses per firmware in native_peripherals
+# Bus peripherals: addresses per firmware in inim.prime.native.peripherals
 PERIPHERALS_REFRESH = 60
 GSM_REFRESH = 300
 
@@ -306,87 +283,6 @@ def matches_periodic_drop_cadence(wall_time: float) -> bool:
 # codes or scenario labels.
 _DEFAULT_TIMER_SLOT = re.compile(r"(?i)^TIMER\s+\d+$")
 _DEFAULT_SCENARIO = re.compile(r"(?i)^SCENARIO\s+\d+$")
-
-
-def _parse_hhmm(value: str) -> tuple[int, int]:
-    """"HH:MM" -> (hours, minutes), checked."""
-    match = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", value or "")
-    if not match or int(match[1]) > 23 or int(match[2]) > 59:
-        raise ValueError(f"Invalid time {value!r} (HH:MM)")
-    return int(match[1]), int(match[2])
-
-
-def _day_offset(day: int) -> int:
-    """Offset of a day (0 = Monday) in a timer record, where Sunday comes first."""
-    return 8 * ((day + 1) % 7)
-
-
-def _parse_exceptions(record: bytes) -> tuple | None:
-    """((from "dd/mm", to "dd/mm", on "HH:MM", off "HH:MM"), ...) or None if not plausible."""
-    result = []
-    for n in range(TIMER_EXCEPTIONS):
-        e = record[TIMER_EXCEPTIONS_OFFSET + 8 * n:TIMER_EXCEPTIONS_OFFSET + 8 * n + 8]
-        if len(e) < 8 or e[0] == 0xFF:
-            continue
-        mf, df, mt, dt, hon, mon, hoff, moff = e
-        if mf > 11 or mt > 11 or not 1 <= df <= 31 or not 1 <= dt <= 31:
-            return None
-        on = f"{hon:02d}:{mon:02d}" if hon <= 23 and mon <= 59 else ""
-        off = f"{hoff:02d}:{moff:02d}" if hoff <= 23 and moff <= 59 else ""
-        result.append((f"{df:02d}/{mf + 1:02d}", f"{dt:02d}/{mt + 1:02d}", on, off))
-    return tuple(result)
-
-
-def _build_exceptions(items: list[tuple[str, str, str, str]]) -> bytes:
-    """15 exception records from (from "dd/mm", to "dd/mm", on, off); empty slots 0xFF."""
-    if len(items) > TIMER_EXCEPTIONS:
-        raise ValueError(f"At most {TIMER_EXCEPTIONS} exceptions")
-    out = bytearray(b"\xff" * (8 * TIMER_EXCEPTIONS))
-    for n, (start, end, on, off) in enumerate(items):
-        (df, mf), (dt, mt) = _parse_ddmm(start), _parse_ddmm(end)
-        hon, mon = _parse_hhmm(on) if on else (0xFF, 0xFF)
-        hoff, moff = _parse_hhmm(off) if off else (0xFF, 0xFF)
-        out[8 * n:8 * n + 8] = bytes([mf - 1, df, mt - 1, dt, hon, mon, hoff, moff])
-    return bytes(out)
-
-
-def _parse_ddmm(value: str) -> tuple[int, int]:
-    """"dd/mm" -> (day, month), checked."""
-    match = re.fullmatch(r"\s*(\d{1,2})/(\d{1,2})\s*", value or "")
-    if not match or not 1 <= int(match[1]) <= 31 or not 1 <= int(match[2]) <= 12:
-        raise ValueError(f"Invalid date {value!r} (dd/mm)")
-    return int(match[1]), int(match[2])
-
-
-def _parse_timer_program(raw: bytes, astro_raw: bytes) -> dict[int, tuple]:
-    """{timer: (days, astro, exceptions)} from the timer table; {} if it does not look like one."""
-    result: dict[int, tuple] = {}
-    for i in range(min(len(raw) // TIMER_PROGRAM_SIZE, len(astro_raw) // 8)):
-        record = raw[i * TIMER_PROGRAM_SIZE:(i + 1) * TIMER_PROGRAM_SIZE]
-        days = []
-        for day in range(7):
-            entry = record[_day_offset(day):_day_offset(day) + 8]
-            hours, minutes = entry[:4], entry[4:]
-            slots = []
-            for on, off in ((0, 2), (1, 3)):
-                if hours[on] == 0xFF or hours[off] == 0xFF:
-                    continue
-                if hours[on] > 23 or hours[off] > 23 or minutes[on] > 59 or minutes[off] > 59:
-                    return {}   # not a timer table on this panel
-                slots.append((f"{hours[on]:02d}:{minutes[on]:02d}", f"{hours[off]:02d}:{minutes[off]:02d}"))
-            days.append(tuple(slots))
-        sunset = int.from_bytes(astro_raw[i * 8:i * 8 + 4], "little", signed = True)
-        sunrise = int.from_bytes(astro_raw[i * 8 + 4:i * 8 + 8], "little", signed = True)
-        astro = None
-        if sunset not in TIMER_ASTRO_UNSET and sunrise not in TIMER_ASTRO_UNSET:
-            if abs(sunset) > 86400 or abs(sunrise) > 86400:
-                return {}
-            astro = (sunset // 60, sunrise // 60)
-        exceptions = _parse_exceptions(record)
-        if exceptions is None:
-            return {}
-        result[i] = (tuple(days), astro, exceptions)
-    return result
 
 
 def _bit(mask: bytes, index: int) -> bool:
@@ -977,7 +873,7 @@ class NativeAdapter:
         )
 
     # ------------------------------------------------------------------
-    # Bus peripherals and Nexus (see native_peripherals): read only
+    # Bus peripherals and Nexus (see inim.prime.native.peripherals): read only
     # ------------------------------------------------------------------
     @property
     def peripherals(self) -> list | None:
@@ -1097,7 +993,7 @@ class NativeAdapter:
         return self._gsm
 
     # ------------------------------------------------------------------
-    # Scenarios, system faults and event log (see native_extras)
+    # Scenarios, system faults and event log (see inim.prime.native.extras)
     # ------------------------------------------------------------------
     async def _command(self, payload: bytes, length: int) -> bytes:
         async with self._client._lock:

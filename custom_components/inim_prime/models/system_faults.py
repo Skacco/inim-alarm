@@ -56,7 +56,7 @@ class UnifiedSystemFaults:
     flags: dict | None = None
     battery_temperature: int | None = None     # °C
     battery_resistance: int | None = None      # mΩ
-    # all the power supply values (see native_extras.POWER_VALUES), when reported
+    # all the power supply values (see inim.prime.native.extras.POWER_VALUES), when reported
     power: dict | None = None
 
     def has_fault(self, fault) -> bool:

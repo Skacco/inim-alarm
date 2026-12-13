@@ -156,49 +156,33 @@ MODULE_LABELS_COUNT: Final[int] = 30
 # inim-prime-native library (inim.prime.native.models.thermostats).
 THERMOSTATS_SCAN_INTERVAL_DEFAULT: Final[int] = 30000
 
-# Native scenarios, system status and event log: the commands the Inim app
-# sends in local (P2P) mode, read from a decrypted capture. Like the
-# thermostat status, they carry the master PIN (74 00 00 00 00 00) instead of
-# a user code. Each payload starts with the operation (4 bytes LE).
-NATIVE_MASTER_PIN: Final[bytes] = b"\x74\x00\x00\x00\x00\x00"
-# op 5: scenarios, + partition mask (4) + PIN + 0 = active / 1 = programmed;
-# the answer holds the scenario bitmask from byte 20 on.
-NATIVE_SCENARIOS_OPERATION: Final[int] = 5
-NATIVE_SCENARIOS_PARTITION_MASK: Final[bytes] = b"\xff\xff\x0f\x00"
-NATIVE_SCENARIOS_LENGTH: Final[int] = 27
-NATIVE_SCENARIOS_MASK_OFFSET: Final[int] = 20
-NATIVE_SCENARIOS_MASK_SIZE: Final[int] = 7
-# op 60 then op 59 activate a scenario (0-based), as the app does.
-NATIVE_SCENARIO_PREPARE_OPERATION: Final[int] = 60
-NATIVE_SCENARIO_PREPARE_LENGTH: Final[int] = 270
-NATIVE_SCENARIO_ACTIVATE_OPERATION: Final[int] = 59
-NATIVE_SCENARIO_ACTIVATE_LENGTH: Final[int] = 271
-# op 13: system status, fault bits (same bits as PrimeLAN) at byte 4 and the
-# supply voltage in tenths of a volt at byte 20.
-NATIVE_SYSTEM_STATUS_OPERATION: Final[int] = 13
-NATIVE_SYSTEM_STATUS_LENGTH: Final[int] = 58
-NATIVE_FAULTS_OFFSET: Final[int] = 4
-NATIVE_SUPPLY_VOLTAGE_OFFSET: Final[int] = 20
-# op 18: event log (next index, record size, address, capacity); op 31: the
-# address and size of the event type table (5 bytes per type).
-NATIVE_LOG_INFO_OPERATION: Final[int] = 18
-NATIVE_LOG_INFO_LENGTH: Final[int] = 18
-NATIVE_LOG_TABLES_OPERATION: Final[int] = 31
-NATIVE_LOG_TABLES_LENGTH: Final[int] = 28
-NATIVE_EVENT_TYPE_SIZE: Final[int] = 5
-# Label pointer table (one 4-byte LE address per table).
-NATIVE_LABEL_POINTERS_ADDRESS: Final[int] = 0x1A002400
-NATIVE_LABEL_POINTERS: Final[dict[str, int]] = {
-    "area": 20, "zone": 24, "user": 28, "reader": 32, "keypad": 36,
-    "expansion": 40, "key": 44, "phone": 48, "scenario": 52, "timer": 56,
-    "event_text": 64, "siren": 68,
-}
-# Object kind (4th byte of an event type) -> label table.
-NATIVE_EVENT_OBJECT_KINDS: Final[dict[int, str]] = {
-    0x01: "zone", 0x0C: "zone", 0x02: "area", 0x03: "user", 0x04: "key",
-    0x05: "phone", 0x06: "timer", 0x08: "expansion", 0x09: "keypad",
-    0x0A: "reader", 0x0B: "siren", 0x0D: "scenario",
-}
+# Native scenarios, system status and event log: protocol constants in the
+# inim-prime-native library (inim.prime.native.extras).
+from inim.prime.native import extras as _native_extras  # noqa: E402
+
+NATIVE_MASTER_PIN = _native_extras.MASTER_PIN
+NATIVE_SCENARIOS_OPERATION = _native_extras.SCENARIOS_OPERATION
+NATIVE_SCENARIOS_PARTITION_MASK = _native_extras.SCENARIOS_PARTITION_MASK
+NATIVE_SCENARIOS_LENGTH = _native_extras.SCENARIOS_LENGTH
+NATIVE_SCENARIOS_MASK_OFFSET = _native_extras.SCENARIOS_MASK_OFFSET
+NATIVE_SCENARIOS_MASK_SIZE = _native_extras.SCENARIOS_MASK_SIZE
+NATIVE_SCENARIO_PREPARE_OPERATION = _native_extras.SCENARIO_PREPARE_OPERATION
+NATIVE_SCENARIO_PREPARE_LENGTH = _native_extras.SCENARIO_PREPARE_LENGTH
+NATIVE_SCENARIO_ACTIVATE_OPERATION = _native_extras.SCENARIO_ACTIVATE_OPERATION
+NATIVE_SCENARIO_ACTIVATE_LENGTH = _native_extras.SCENARIO_ACTIVATE_LENGTH
+NATIVE_SYSTEM_STATUS_OPERATION = _native_extras.SYSTEM_STATUS_OPERATION
+NATIVE_SYSTEM_STATUS_LENGTH = _native_extras.SYSTEM_STATUS_LENGTH
+NATIVE_FAULTS_OFFSET = _native_extras.FAULTS_OFFSET
+NATIVE_SUPPLY_VOLTAGE_OFFSET = _native_extras.SUPPLY_VOLTAGE_OFFSET
+NATIVE_LOG_INFO_OPERATION = _native_extras.LOG_INFO_OPERATION
+NATIVE_LOG_INFO_LENGTH = _native_extras.LOG_INFO_LENGTH
+NATIVE_LOG_TABLES_OPERATION = _native_extras.LOG_TABLES_OPERATION
+NATIVE_LOG_TABLES_LENGTH = _native_extras.LOG_TABLES_LENGTH
+NATIVE_EVENT_TYPE_SIZE = _native_extras.EVENT_TYPE_SIZE
+NATIVE_LABEL_POINTERS_ADDRESS = _native_extras.LABEL_POINTERS_ADDRESS
+NATIVE_LABEL_POINTERS = _native_extras.LABEL_POINTERS
+NATIVE_EVENT_OBJECT_KINDS = _native_extras.EVENT_OBJECT_KINDS
+
 # Users not in the code table (e.g. 255) are commands without a user code:
 # Home Assistant itself.
 NATIVE_NO_USER_LABEL: Final[str] = "Home Assistant"

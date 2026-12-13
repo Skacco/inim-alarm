@@ -3,7 +3,7 @@ import asyncio
 from types import SimpleNamespace
 
 from custom_components.inim_prime.adapters import native_adapter as na
-from custom_components.inim_prime.adapters import native_extras as extras
+from inim.prime.native import extras
 from custom_components.inim_prime.gateway import InimPrimeGateway
 from custom_components.inim_prime.models.system_faults import UnifiedSystemFault
 

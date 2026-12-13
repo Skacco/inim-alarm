@@ -285,7 +285,7 @@ async def ws_dashboard_entities(hass: HomeAssistant, connection, msg: dict) -> N
 @websocket_api.async_response
 async def ws_peripherals(hass: HomeAssistant, connection, msg: dict) -> None:
     """Bus peripherals as Prime/STUDIO's page shows them (read only, cached a minute)."""
-    from .adapters.native_peripherals import as_dict
+    from inim.prime.native.peripherals import as_dict
     entry = hass.config_entries.async_get_entry(msg["entry_id"])
     if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
         connection.send_error(msg["id"], "not_found", "Panel not loaded")
