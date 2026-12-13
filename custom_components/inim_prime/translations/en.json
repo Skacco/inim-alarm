@@ -641,6 +641,22 @@
         "enabled": {
           "name": "Enabled",
           "description": "Also enable or disable the timer."
+        },
+        "exceptions": {
+          "name": "Exceptions",
+          "description": "All the timer's exceptions (max 15) as \"dd/mm-dd/mm HH:MM-HH:MM\"; an empty list clears them."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Ordinary (time slots per day) or astronomical (sunrise and sunset)."
+        },
+        "sunset_offset": {
+          "name": "Sunset offset",
+          "description": "Astronomical timer: minutes after sunset (negative = before)."
+        },
+        "sunrise_offset": {
+          "name": "Sunrise offset",
+          "description": "Astronomical timer: minutes after sunrise (negative = before)."
         }
       }
     }

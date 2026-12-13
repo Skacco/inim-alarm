@@ -641,6 +641,22 @@
         "enabled": {
           "name": "Abilitato",
           "description": "Abilita o disabilita anche il timer."
+        },
+        "exceptions": {
+          "name": "Eccezioni",
+          "description": "Tutte le eccezioni del timer (max 15) nel formato \"gg/mm-gg/mm HH:MM-HH:MM\"; una lista vuota le cancella."
+        },
+        "type": {
+          "name": "Tipo",
+          "description": "Ordinario (fasce orarie per giorno) o astronomico (alba e tramonto)."
+        },
+        "sunset_offset": {
+          "name": "Scostamento tramonto",
+          "description": "Timer astronomico: minuti dopo il tramonto (negativo = prima)."
+        },
+        "sunrise_offset": {
+          "name": "Scostamento alba",
+          "description": "Timer astronomico: minuti dopo l'alba (negativo = prima)."
         }
       }
     }
