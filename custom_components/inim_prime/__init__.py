@@ -196,6 +196,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
 
     inim_gateway = _build_gateway(data)
     inim_gateway.show_hidden_outputs = bool(entry.options.get("show_hidden_outputs", False))
+    inim_gateway.output_user = int(entry.options.get("output_user") or 0)
     inim_gateway.hide_unused_partitions = bool(entry.options.get("hide_unused_partitions", False))
     # The panel can reset the native TCP link (one client at a time) or drop
     # the PrimeLAN HTTP connection. Treat a connect failure as "not ready" so
@@ -378,6 +379,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     # list empty. Deferring the refresh would build the switch/light/cover
     # entities from an empty list (none created), and the empty-group cleanup
     # below would then delete the Uscite / Tapparelle devices entirely.
+    # the outputs of the chosen panel user only (one memory read)
+    await inim_gateway.load_output_user()
     defer_outputs = False
     state_coordinators = [
         c for c in (zones_coordinator, partitions_coordinator)

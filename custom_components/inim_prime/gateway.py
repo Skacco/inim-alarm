@@ -83,6 +83,10 @@ class InimPrimeGateway:
         # linked user (matched on terminal id), like the panel apps. True = also
         # show the panel's internal/mainboard outputs that aren't on PrimeLAN.
         self.show_hidden_outputs: bool = False
+        # Native: show only the outputs this panel user may command (0 = all),
+        # read from the panel's user table (see load_output_user)
+        self.output_user: int = 0
+        self._user_outputs: frozenset[int] | None = None
         # Hide areas still named like the panel default ("AREA 013").
         self.hide_unused_partitions: bool = False
 
@@ -392,9 +396,37 @@ class InimPrimeGateway:
         # terminal id, which the two backends share). This drops the panel's
         # internal/mainboard outputs (SIRENA, STATO IMPIANTO, mainboard
         # garage/aux, ...) that aren't on PrimeLAN.
-        if self._native is not None and labels and not self.show_hidden_outputs:
+        if self._native is not None and self._user_outputs is not None:
+            # the chosen user's outputs (the same list PrimeLAN would give)
+            outputs = MappingProxyType({oid: o for oid, o in outputs.items() if oid in self._user_outputs})
+        elif self._native is not None and labels and not self.show_hidden_outputs:
             outputs = MappingProxyType({oid: o for oid, o in outputs.items() if oid in labels})
         return outputs
+
+    @property
+    def supports_output_user(self) -> bool:
+        return self._native is not None and self._native.supports_output_user
+
+    async def load_output_user(self) -> None:
+        """Read the chosen user's outputs once (setup)."""
+        if not self.output_user or not self.supports_output_user:
+            return
+        try:
+            self._user_outputs = await self._native.user_output_terminals(self.output_user)
+        except Exception:  # noqa: BLE001 - without it every output is shown
+            self._user_outputs = None
+
+    async def output_user_choices(self) -> dict[int, str]:
+        """{user number: name}, for the options form."""
+        if not self.supports_output_user:
+            return {}
+        names = await self._native.user_names()
+        # users never named keep the panel's default ("CODICE 007"): left out,
+        # except the one already chosen
+        return {
+            n: name for n, name in names.items()
+            if n == self.output_user or not re.fullmatch(r"(?i)codice\s+\d+", name.strip())
+        }
 
     @property
     def scenarios(self) -> MappingProxyType[int, UnifiedScenario] | None:

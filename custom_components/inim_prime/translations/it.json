@@ -410,7 +410,8 @@
           "webhook_allow_remote": "Accetta richieste non locali (webhook)",
           "sidebar_panel": "Mostra il pannello Allarme nella barra laterale",
           "sidebar_title": "Nome nella barra laterale",
-          "sidebar_dashboard": "Mostra anche la plancia automatica nella barra laterale"
+          "sidebar_dashboard": "Mostra anche la plancia automatica nella barra laterale",
+          "output_user": "Utente per le uscite"
         },
         "data_description": {
           "panel_log_events_fetch_limit": "Numero di eventi del registro scaricati a ogni scansione quando vengono rilevati nuovi log. È consigliato il valore predefinito.\nL'integrazione ne scaricherà automaticamente di più se necessario.",
@@ -421,7 +422,8 @@
           "webhook_allow_remote": "Normalmente il webhook accetta solo richieste dalla LAN. Se Home Assistant è dietro un reverse proxy e vede anche le richieste locali come «remote» (il webhook viene rifiutato), attiva questa opzione. È sicuro: il webhook esegue solo un refresh ed è protetto dall'id segreto nell'URL.",
           "sidebar_panel": "Pagina unica con stato e comandi dell'allarme, aree, zone, uscite preferite, termostati, radio, terminali e registro eventi.",
           "sidebar_title": "Vuoto: «Allarme».",
-          "sidebar_dashboard": "La plancia fatta con le card di Home Assistant (strategia custom:inim-prime). Si può personalizzare con «Prendi il controllo»."
+          "sidebar_dashboard": "La plancia fatta con le card di Home Assistant (strategia custom:inim-prime). Si può personalizzare con «Prendi il controllo».",
+          "output_user": "Mostra solo le uscite che questo utente della centrale può comandare, come fa PrimeLAN con l'utente collegato. «—» = tutte le uscite."
         }
       },
       "scan": {
@@ -656,6 +658,11 @@
       "options": {
         "scenario": "Scenario (PrimeLAN)",
         "aree": "Aree (Native)"
+      }
+    },
+    "output_user": {
+      "options": {
+        "0": "Tutte le uscite"
       }
     }
   },

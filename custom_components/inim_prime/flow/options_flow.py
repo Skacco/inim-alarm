@@ -391,6 +391,8 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
                 self._pending[OptionsKey.HIDE_UNUSED_PARTITIONS] = user_input[OptionsKey.HIDE_UNUSED_PARTITIONS]
             if OptionsKey.SHOW_HIDDEN_OUTPUTS in user_input:
                 self._pending[OptionsKey.SHOW_HIDDEN_OUTPUTS] = user_input[OptionsKey.SHOW_HIDDEN_OUTPUTS]
+            if OptionsKey.OUTPUT_USER in user_input:
+                self._pending[OptionsKey.OUTPUT_USER] = int(user_input[OptionsKey.OUTPUT_USER] or 0)
             if OptionsKey.REALTIME_PUSH in user_input:
                 enabled = bool(user_input[OptionsKey.REALTIME_PUSH])
                 self._pending[OptionsKey.REALTIME_PUSH] = enabled
@@ -421,6 +423,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
                 has_native=self._has_native,
                 has_primelan=self._has_primelan,
                 current_options=self._config_options(),
+                output_users=await self._output_users(),
             )
         )
         # Not the last step: submitting returns to the menu (the single save is
@@ -435,6 +438,17 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             last_step=False,
             description_placeholders={"webhook_url": self._webhook_url_line()},
         )
+
+    async def _output_users(self) -> dict[int, str]:
+        """The panel's users (Native, known firmware), read once per form."""
+        if getattr(self, "_output_user_names", None) is None:
+            runtime = getattr(self.config_entry, "runtime_data", None)
+            gateway = getattr(runtime, "gateway", None) if runtime else None
+            try:
+                self._output_user_names = await gateway.output_user_choices() if gateway else {}
+            except Exception:  # noqa: BLE001 - the field is simply not shown
+                self._output_user_names = {}
+        return self._output_user_names
 
     def _webhook_url_line(self) -> str:
         """Markdown line with the realtime-push webhook URL, or empty.
@@ -623,6 +637,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             alarm_panel_type=o.get("alarm_panel_type"),
             alarm_panel_native=o.get("alarm_panel_native"),
             show_hidden_outputs=o.get("show_hidden_outputs"),
+            output_user=o.get("output_user"),
             hide_unused_partitions=o.get("hide_unused_partitions"),
             shutter_commands=o.get("shutter_commands"),
             realtime_push=o.get("realtime_push"),

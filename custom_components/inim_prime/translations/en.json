@@ -410,7 +410,8 @@
           "webhook_allow_remote": "Accept non-local requests (webhook)",
           "sidebar_panel": "Show the Alarm panel in the sidebar",
           "sidebar_title": "Name in the sidebar",
-          "sidebar_dashboard": "Also show the automatic dashboard in the sidebar"
+          "sidebar_dashboard": "Also show the automatic dashboard in the sidebar",
+          "output_user": "User for the outputs"
         },
         "data_description": {
           "panel_log_events_fetch_limit": "Number of log events fetched per scan when new logs are detected. Default is recommended.\nThe integration will automatically fetch more if needed.",
@@ -421,7 +422,8 @@
           "webhook_allow_remote": "The webhook normally accepts LAN requests only. If Home Assistant is behind a reverse proxy and sees even local requests as «remote» (the webhook gets rejected), enable this. It is safe: the webhook only triggers a refresh and is guarded by the secret id in the URL.",
           "sidebar_panel": "A single page with alarm status and commands, areas, zones, favourite outputs, thermostats, radio, terminals and event log.",
           "sidebar_title": "Empty: «Alarm».",
-          "sidebar_dashboard": "The dashboard made of Home Assistant cards (custom:inim-prime strategy). Can be customised with “Take control”."
+          "sidebar_dashboard": "The dashboard made of Home Assistant cards (custom:inim-prime strategy). Can be customised with “Take control”.",
+          "output_user": "Show only the outputs this panel user may command, as PrimeLAN does for its linked user. \"—\" = every output."
         }
       },
       "scan": {
@@ -656,6 +658,11 @@
       "options": {
         "scenario": "Scenario (PrimeLAN)",
         "aree": "Partitions (Native)"
+      }
+    },
+    "output_user": {
+      "options": {
+        "0": "All outputs"
       }
     }
   },

@@ -223,6 +223,14 @@ _LOGGER = logging.getLogger(__name__)
 
 # power supply values: read every 5 minutes (they change slowly)
 POWER_VALUES_INTERVAL = 300
+# User table: one record per user, with a bitmask of the terminals the user
+# may command at +0x60 (127 bytes, bit = terminal id), what PrimeLAN shows
+# to its linked user. {firmware major: (first record, record size, users)}:
+# 4.07 found from a full Prime/STUDIO read (Cristiano: the same 45 outputs as
+# PrimeLAN), 5.00 from a PR060's.
+USER_TABLE = {"4": (0x14088164, 224, 200), "5": (0x140A2190, 288, 150)}
+USER_OUTPUTS_OFFSET = 0x60
+USER_OUTPUTS_SIZE = 127
 # Bus peripherals: addresses matched on firmware 4.07 only
 PERIPHERALS_FIRMWARES = ("4",)
 PERIPHERALS_REFRESH = 60
@@ -930,6 +938,44 @@ class NativeAdapter:
     @property
     def radio(self) -> dict:
         return self._radio
+
+    # ------------------------------------------------------------------
+    # Users: their names and the outputs each one may command
+    # ------------------------------------------------------------------
+    def _user_table(self) -> tuple[int, int, int] | None:
+        firmware, _ = self.panel_firmware_and_model
+        return USER_TABLE.get((firmware or "").strip().split(".", 1)[0])
+
+    @property
+    def supports_output_user(self) -> bool:
+        return self._user_table() is not None
+
+    async def user_names(self) -> dict[int, str]:
+        """{user number (1-based): name} for the users of the panel."""
+        table = self._user_table()
+        if table is None:
+            return {}
+        count = table[2]
+
+        async def _do() -> dict[int, str]:
+            await self._load_labels("user", count)
+            return {i + 1: self._labels.get(("user", i)) or f"Utente {i + 1}" for i in range(count)}
+        return await self._on_link(_do, "memory")
+
+    async def user_output_terminals(self, user: int) -> frozenset[int] | None:
+        """Terminal ids user `user` (1-based) may command, as PrimeLAN shows them."""
+        table = self._user_table()
+        if table is None or not 1 <= user <= table[2]:
+            return None
+        start, size, _ = table
+        address = start + (user - 1) * size + USER_OUTPUTS_OFFSET
+
+        async def _do() -> bytes:
+            return await self._read_memory(address, USER_OUTPUTS_SIZE)
+        mask = await self._on_link(_do, "memory")
+        return frozenset(
+            byte * 8 + bit for byte, value in enumerate(mask) for bit in range(8) if value >> bit & 1
+        )
 
     # ------------------------------------------------------------------
     # Bus peripherals and Nexus (see native_peripherals): read only

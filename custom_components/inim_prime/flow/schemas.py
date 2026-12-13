@@ -389,6 +389,7 @@ def build_general_params_schema(
         has_native: bool,
         has_primelan: bool,
         current_options: ConfigOptions | None = None,
+        output_users: dict[int, str] | None = None,
 ) -> dict:
     """The non-interval general parameters: hide unused areas, show hidden
     outputs (both backends) and the log fetch limit (PrimeLAN)."""
@@ -403,6 +404,16 @@ def build_general_params_schema(
             OptionsKey.SHOW_HIDDEN_OUTPUTS,
             default = bool(current_options.show_hidden_outputs) if current_options else False,
         )] = bool
+    # Native: only the outputs one panel user may command (as PrimeLAN does)
+    if output_users:
+        current = str((current_options.output_user if current_options else None) or 0)
+        schema[vol.Required(OptionsKey.OUTPUT_USER, default = current)] = SelectSelector(SelectSelectorConfig(
+            options = [SelectOptionDict(value = "0", label = "—")] + [
+                SelectOptionDict(value = str(n), label = f"{n} · {name}") for n, name in output_users.items()
+            ],
+            mode = SelectSelectorMode.DROPDOWN,
+            translation_key = "output_user",
+        ))
     # Sidebar entries: the "Allarme" panel (on by default) and the generated
     # Lovelace dashboard (off by default, for those who prefer HA cards).
     schema[vol.Required(

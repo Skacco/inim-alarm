@@ -82,6 +82,7 @@ class ConfigOptions:
     alarm_panel_type: str | None = None
     alarm_panel_native: dict | None = None
     show_hidden_outputs: bool | None = None
+    output_user: int | None = None
     hide_unused_partitions: bool | None = None
     shutter_commands: dict | None = None
     realtime_push: bool | None = None

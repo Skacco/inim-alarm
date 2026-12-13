@@ -754,7 +754,11 @@ const InimTimerDialog = {
       .inim-tdlg .clr { color: var(--secondary-text-color, #aaa); --mdc-icon-size: 18px; display: grid; place-items: center; }
       .inim-tdlg .cp { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
       .inim-tdlg .cpl { font-size: 13px; color: var(--secondary-text-color, #aaa); align-self: center; }
-      .inim-tdlg .chip { padding: 6px 12px; border-radius: 999px; font-size: 13px; border: 1px solid var(--divider-color, #444); }
+      .inim-tdlg .chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 500;
+        cursor: pointer; color: var(--primary-color, #03a9f4); border: 1px solid var(--primary-color, #03a9f4);
+        background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, transparent); transition: background .15s; }
+      .inim-tdlg .chip:hover { background: color-mix(in srgb, var(--primary-color, #03a9f4) 24%, transparent); }
+      .inim-tdlg .chip:active { transform: scale(.97); }
       .inim-tdlg .ft { display: flex; align-items: center; gap: 10px; }
       .inim-tdlg .msg { flex: 1; font-size: 13px; color: var(--secondary-text-color, #aaa); }
       .inim-tdlg .save { padding: 10px 22px; border-radius: 999px; font-weight: 600; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
@@ -802,7 +806,7 @@ const InimTimerDialog = {
     </div>` : `
     <div class="hl"><span></span><span>${t("Fascia")} 1 · ON → OFF</span><span>${t("Fascia")} 2 · ON → OFF</span></div>
     ${DAYS.map((n, d) => `<div class="dy"><div class="dn">${t(n)}</div>${slot(d, 0)}${slot(d, 1)}</div>`).join("")}
-    <div class="cp"><span class="cpl">${t("Copia gli orari del lunedì")}:</span><button class="chip" data-t="wk">${t("da martedì a venerdì")}</button><button class="chip" data-t="all">${t("su tutta la settimana")}</button></div>
+    <div class="cp"><span class="cpl">${t("Copia gli orari del lunedì")}:</span><button class="chip" data-t="wk"><ha-icon icon="mdi:content-copy" style="--mdc-icon-size:16px"></ha-icon>${t("da martedì a venerdì")}</button><button class="chip" data-t="all"><ha-icon icon="mdi:content-copy" style="--mdc-icon-size:16px"></ha-icon>${t("su tutta la settimana")}</button></div>
     <div class="exh">${t("Eccezioni")} <span>${t("periodo dal / al, con i suoi orari (vuoti = spento)")}</span></div>
     ${this.ex.map((e, r) => `<div class="exr">
       <input type="text" inputmode="numeric" placeholder="${t("gg/mm")}" data-x="${r}:0" value="${esc(e[0])}">
