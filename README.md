@@ -379,6 +379,8 @@ Scegli quali telecamere usare e, con la ⭐, quali mostrare nella Dashboard e ne
 ### Timer
 I timer della centrale, nel suo ordine, con il badge **Attivo** e l'interruttore per abilitarli. Sul Prime con firmware 4 si modificano anche gli orari: fino a due fasce per giorno, con i pulsanti per copiare un giorno da martedì a venerdì o su tutta la settimana, timer **astronomici** (scostamento in minuti da alba e tramonto) ed **eccezioni** (periodi con orari diversi). *Annulla* ripristina gli orari letti dalla centrale.
 
+<img width="300" alt="Scheda Timer" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-timer.png" />
+
 ### Periferiche
 Solo Prime Native, firmware 4 e 5. Le periferiche del bus come nella pagina Periferiche di Prime/STUDIO: **tastiere**, **espansioni**, **lettori**, **moduli domotici**, **sonde di temperatura**, **sirene** (stati di allarme, guasto, IN e LED, verde quando il LED è acceso), **isolatori** (stato, tensione e corrente) e **Nexus** (segnale, credito, rete). Per ognuna firmware e tensione; in rosso quelle con un problema. Si leggono aprendo la scheda e poi ogni minuto (*Aggiorna* per rileggerle subito); con la ⭐ una periferica compare anche nella Dashboard.
 
