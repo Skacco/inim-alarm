@@ -258,8 +258,7 @@
         },
         "data_description": {
           "check_port_exposed": "Quando invii questo modulo chiede a un servizio esterno di provare la porta SmartLAN sul tuo indirizzo pubblico. Il protocollo SmartLAN non è cifrato: se la porta risulta raggiungibile, o se il servizio non risponde, il modulo si ferma con un avviso.",
-          "port_check_server": "Indirizzo del servizio che esegue la prova (un server «echoip»). Usato solo se il controllo è attivo.",
-          "encrypted": "Spunta se in SmartLeague è attiva «Criptazione dati» per la SmartLAN/SI: il collegamento viene cifrato con la password, che diventa obbligatoria."
+          "port_check_server": "Indirizzo del servizio che esegue la prova (un server «echoip»). Usato solo se il controllo è attivo."
         }
       },
       "smartliving_g": {
@@ -283,9 +282,6 @@
           "password": "Password TCP (se attiva)",
           "pin": "PIN utente",
           "encrypted": "Criptazione dati"
-        },
-        "data_description": {
-          "encrypted": "Spunta se in SmartLeague è attiva «Criptazione dati» per la SmartLAN/SI: il collegamento viene cifrato con la password, che diventa obbligatoria."
         }
       },
       "smartliving_experimental": {

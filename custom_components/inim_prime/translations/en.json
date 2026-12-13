@@ -258,8 +258,7 @@
         },
         "data_description": {
           "check_port_exposed": "When you submit this form it asks an external service to try the SmartLAN port on your public address. The SmartLAN protocol is not encrypted: if the port is reachable, or if the service does not answer, the form stops with a notice.",
-          "port_check_server": "Address of the service that runs the test (an \"echoip\" server). Used only if the check is on.",
-          "encrypted": "Tick if «Criptazione dati» (data encryption) is enabled for the SmartLAN/SI in SmartLeague: the connection is encrypted with the password, which becomes required."
+          "port_check_server": "Address of the service that runs the test (an \"echoip\" server). Used only if the check is on."
         }
       },
       "smartliving_g": {
@@ -283,9 +282,6 @@
           "password": "TCP password (if enabled)",
           "pin": "User PIN",
           "encrypted": "Data encryption"
-        },
-        "data_description": {
-          "encrypted": "Tick if «Criptazione dati» (data encryption) is enabled for the SmartLAN/SI in SmartLeague: the connection is encrypted with the password, which becomes required."
         }
       },
       "smartliving_experimental": {
