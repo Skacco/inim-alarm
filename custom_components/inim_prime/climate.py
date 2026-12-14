@@ -40,6 +40,11 @@ from .runtime_data import InimPrimeConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
+# Home Assistant 2026.11 renamed the temperatures of climate entities with a
+# native_ prefix (the old names log a warning and go in 2027.11): the entity
+# implements the new names and, on an older Home Assistant, the old ones too.
+_NATIVE = hasattr(ClimateEntity, "native_target_temperature")
+
 PRESETS = ["manual", "daily", "weekly", "antifreeze"]
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
@@ -90,7 +95,6 @@ class InimPrimeThermostat(CoordinatorEntity, ClimateEntity):
     """One panel thermostat: mode, season and set points."""
 
     _attr_has_entity_name = True
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_min_temp = inim_climate.MIN_TEMPERATURE
     _attr_max_temp = inim_climate.MAX_TEMPERATURE
     _attr_target_temperature_step = 0.5
@@ -108,6 +112,10 @@ class InimPrimeThermostat(CoordinatorEntity, ClimateEntity):
 
     def __init__(self, coordinator, index: int, name: str) -> None:
         super().__init__(coordinator)
+        if _NATIVE:
+            self._attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+        else:
+            self._attr_temperature_unit = UnitOfTemperature.CELSIUS
         self._index = index
         serial_number = coordinator.serial_number
         self._attr_name = name or f"Termostato {index}"
@@ -130,7 +138,7 @@ class InimPrimeThermostat(CoordinatorEntity, ClimateEntity):
         return super().available and self._program is not None
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         thermostat = self.coordinator.gateway.thermostats.get(self._index)
         return thermostat.temperature if thermostat is not None else None
 
@@ -151,7 +159,7 @@ class InimPrimeThermostat(CoordinatorEntity, ClimateEntity):
         return program.mode
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         program = self._program
         if program is None or program.mode == "off":
             return None
@@ -252,3 +260,9 @@ class InimPrimeThermostat(CoordinatorEntity, ClimateEntity):
             await self._set("daily", values)
         else:
             await self._set("weekly", values, day)
+
+
+if not _NATIVE:
+    # an older Home Assistant reads the temperatures by their old names
+    InimPrimeThermostat.current_temperature = InimPrimeThermostat.native_current_temperature
+    InimPrimeThermostat.target_temperature = InimPrimeThermostat.native_target_temperature

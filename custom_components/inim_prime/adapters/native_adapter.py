@@ -833,7 +833,7 @@ class NativeAdapter:
         return await self._call_with_reconnect(self._client.get_icons, resend_started_answer = False, kind = "icons")
 
     async def icon_users(self, scenario_ids, output_ids) -> dict:
-        """{icon number: [("scenario", 0-based id) | ("output_on", id) | ("output_off", id)]}."""
+        """{icon number: [("scenario", 0-based id) | ("output_on", id) | ("output_off", id) | ("shortcut", 1..38)]}."""
         users = await self._call_with_reconnect(
             lambda: self._client.get_icon_users([s + 1 for s in scenario_ids], output_ids),
             resend_started_answer = False, kind = "icons",

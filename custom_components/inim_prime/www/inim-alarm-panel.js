@@ -123,7 +123,46 @@ const eventKind = (type) => {
 // texts are written in Italian; other languages get English
 const EN = {
   "Usata da": "Used by",
-  "Non usata da scenari o uscite": "Not used by scenarios or outputs",
+  "Non usata da scenari, uscite o scorciatoie": "Not used by scenarios, outputs or shortcuts",
+  "Scorciatoia": "Shortcut",
+  "Esegui inserimenti": "Arm",
+  "Ferma allarmi": "Stop alarms",
+  "Cancella telefonate": "Clear calls",
+  "Cancella memoria": "Clear memory",
+  "Attivazione uscita": "Output on",
+  "Disattivazione uscita": "Output off",
+  "Straordinario": "Overtime",
+  "Vai a menu impostazioni": "Settings menu",
+  "Informazioni vocali": "Voice info",
+  "Ascolto ambiente": "Listen-in",
+  "Chiamata citofono": "Intercom call",
+  "Menu inserimenti": "Arming menu",
+  "Menu gestione allarmi": "Alarm management menu",
+  "Menu funzioni vocali": "Voice functions menu",
+  "Menu attivazioni": "Activations menu",
+  "Menu stato Nexus": "Nexus status menu",
+  "Stato aree": "Area status",
+  "Menu imposta tastiera": "Keypad settings menu",
+  "Menu attivazione zone": "Zone activation menu",
+  "Casella vocale": "Voice mailbox",
+  "Menu gestione uscite": "Output management menu",
+  "Abilitazione risponditore": "Answering machine",
+  "Attiva scenario uscite": "Output scenario",
+  "Abilitazione codici": "Enable codes",
+  "Abilitazione chiavi": "Enable keys",
+  "Abilitazione timer": "Enable timers",
+  "Attivazione auto-inserimenti": "Auto-arming",
+  "Registro eventi": "Event log",
+  "Registro allarmi": "Alarm log",
+  "Registro guasti": "Fault log",
+  "Registro inserimenti": "Arming log",
+  "Stato impianto": "System status",
+  "Stato zone": "Zone status",
+  "Cambio codice PIN": "Change PIN",
+  "Ora/Data": "Time/Date",
+  "Visualizzazione guasti": "View faults",
+  "Menu termostato": "Thermostat menu",
+  "Panico": "Panic",
   "accesa": "on",
   "spenta": "off",
   "Icone": "Icons",
@@ -907,7 +946,11 @@ const iconPath = (rows) => {
 const iconSvg = (rows, cls = "") => `<svg class="isvg ${cls}" viewBox="-1 -1 ${ICON_W + 2} ${ICON_H + 2}" shape-rendering="crispEdges">
   <rect x="-1" y="-1" width="${ICON_W + 2}" height="${ICON_H + 2}" rx="1.2" fill="#c8d4b0"/><path d="${iconPath(rows)}" fill="#1f2a1c"/></svg>`;
 // "Scenario Totale", "CARRAIO (accesa)"
+// the keypads' 38 shortcuts (macros), in panel order; fixed by the firmware
+const SHORTCUT_NAMES = ["Esegui inserimenti", "Ferma allarmi", "Cancella telefonate", "Cancella memoria", "Attivazione uscita", "Disattivazione uscita", "Straordinario", "Vai a menu impostazioni", "Informazioni vocali", "Ascolto ambiente", "Chiamata citofono", "Menu inserimenti", "Menu gestione allarmi", "Menu funzioni vocali", "Menu attivazioni", "Menu stato Nexus", "Stato aree", "Menu imposta tastiera", "Menu attivazione zone", "Casella vocale", "Menu gestione uscite", "Abilitazione risponditore", "Attiva scenario uscite", "Abilitazione codici", "Abilitazione chiavi", "Abilitazione timer", "Attivazione auto-inserimenti", "Registro eventi", "Registro allarmi", "Registro guasti", "Registro inserimenti", "Stato impianto", "Stato zone", "Cambio codice PIN", "Ora/Data", "Visualizzazione guasti", "Menu termostato", "Panico"];
+const shortcutName = (n) => SHORTCUT_NAMES[n - 1] ? t(SHORTCUT_NAMES[n - 1]) : `${t("Scorciatoia")} ${n}`;
 const iconUserText = (u) => u.kind === "scenario" ? `${t("Scenario")} ${u.name}`
+  : u.kind === "shortcut" ? `${t("Scorciatoia")}: ${shortcutName(Number(u.name))}`
   : `${u.name} (${t(u.kind === "output_on" ? "accesa" : "spenta")})`;
 const InimIconDialog = {
   el: null, hass: null, entry: null, no: 0, px: null, orig: null, undo: [], painting: false, paintTo: true,
@@ -1040,7 +1083,7 @@ const InimIconDialog = {
       <button class="x" data-a="x" title="${t("Chiudi")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
     <div class="who">${this.users.length
       ? `<b>${t("Usata da")}:</b> ${this.users.map((u) => `<span>${esc(iconUserText(u))}</span>`).join("")}`
-      : `<span class="none">${t("Non usata da scenari o uscite")}</span>`}</div>
+      : `<span class="none">${t("Non usata da scenari, uscite o scorciatoie")}</span>`}</div>
     <div class="grid">${cells}</div>
     <div class="row2"><div class="pv">${iconSvg(rows, "big")}${iconSvg(rows, "real")}</div>
       <div class="hint">${t("Tocca un pixel per accenderlo o spegnerlo; trascina per disegnare. A destra l'icona in grande e come la vedi sulla tastiera.")}</div></div>
@@ -5565,7 +5608,7 @@ class InimAlarmPanel extends HTMLElement {
       const rows = ic.items[n];
       const empty = !rows.some((r) => r.includes("#"));
       const users = (ic.users || {})[n] || [];
-      const who = users.length ? `<em title="${esc(users.map(iconUserText).join("\n"))}">${esc(users[0].name)}${users.length > 1 ? ` +${users.length - 1}` : ""}</em>` : "";
+      const who = users.length ? `<em title="${esc(users.map(iconUserText).join("\n"))}">${esc(users[0].kind === "shortcut" ? shortcutName(Number(users[0].name)) : users[0].name)}${users.length > 1 ? ` +${users.length - 1}` : ""}</em>` : "";
       return `<button class="itile ${empty ? "empty" : ""} ${users.length ? "used" : ""}" data-iconedit="${n}">${iconSvg(rows)}<span>${n}</span>${who}</button>`;
     }).join("");
     return `<div class="hint"><ha-icon icon="mdi:image-edit-outline"></ha-icon><span>${t("Le icone che la centrale mostra sulle tastiere. Toccane una per ridisegnarla: viene scritta nella centrale quando premi Salva.")}</span></div>

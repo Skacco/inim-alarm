@@ -46,11 +46,11 @@ def _entity(program):
 def test_state():
     entity, _ = _entity(_program())
     assert entity.hvac_mode == HVACMode.HEAT and entity.preset_mode == "manual"
-    assert entity.target_temperature == 15.0 and entity.current_temperature == 17.4
+    assert entity.native_target_temperature == 15.0 and entity.native_current_temperature == 17.4
     off, _ = _entity(_program(mode = "off", season = "summer"))
-    assert off.hvac_mode == HVACMode.OFF and off.target_temperature is None
+    assert off.hvac_mode == HVACMode.OFF and off.native_target_temperature is None
     cool, _ = _entity(_program(mode = "daily", season = "summer"))
-    assert cool.hvac_mode == HVACMode.COOL and cool.target_temperature == 18.0
+    assert cool.hvac_mode == HVACMode.COOL and cool.native_target_temperature == 18.0
     assert cool.extra_state_attributes["weekly_program"]["sunday"][0] == 16.0
 
 
