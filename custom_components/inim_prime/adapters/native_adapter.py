@@ -1054,8 +1054,8 @@ class NativeAdapter:
                 present = per.mask_indexes(await self._read_memory(mask_at, size))
                 if not present:
                     continue
-                # the two status masks, kept apart (which is tamper and which
-                # missing is not known yet: see PERIPHERAL_TAMPER_STATUS)
+                # the two status masks, kept apart: missing and tamper (see
+                # PERIPHERAL_MISSING_STATUS and PERIPHERAL_TAMPER_STATUS)
                 statuses = [set(per.mask_indexes(await self._read_memory(address, size))) for address in status_at]
                 faulty: set[int] = set().union(*statuses)
                 for index in present:

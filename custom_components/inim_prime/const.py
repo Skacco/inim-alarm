@@ -190,9 +190,10 @@ LINK_SUSPENDED_MESSAGE = "Collegamento con la centrale sospeso dall'utente"
 
 # Bus peripherals: each kind has two status masks, one bit per peripheral.
 # The index (0 or 1) of each, once tested on a panel; None = the entities
-# are not created. Tamper: the second mask (a keypad's cover opened on a
-# PR060 firmware 5 set its bit there, 0x10089DF6). Missing: not tested yet.
+# are not created. Tested on a PR060 firmware 5 with its keypad 1: its cover
+# opened set its bit in the second mask (0x10089DF6), the keypad taken off
+# the bus in the first one (0x10089E3E).
 PERIPHERAL_TAMPER_STATUS: int | None = 1
-PERIPHERAL_MISSING_STATUS: int | None = None
+PERIPHERAL_MISSING_STATUS: int | None = 0
 # every 5 minutes (seconds)
 PERIPHERALS_SCAN_INTERVAL = 300
