@@ -181,3 +181,9 @@ PANEL_LOG_EVENTS_SCAN_INTERVAL_NATIVE_DEFAULT: Final[int] = 10000
 
 # shown at the end of the setup and of the options (dashboard reminder)
 PLANCIA_README_URL: Final[str] = "https://github.com/Skacco/inim-prime#pannello-allarme"
+
+# Suspension of the connection on the user's request (e.g. while Prime/STUDIO
+# programs or updates the panel): it ends by itself after the time chosen
+# (minutes; see LINK_SUSPEND_DURATIONS for the choices).
+LINK_SUSPEND_DEFAULT_MINUTES = 60
+LINK_SUSPENDED_MESSAGE = "Collegamento con la centrale sospeso dall'utente"

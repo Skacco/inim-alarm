@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from dataclasses import replace
 from types import MappingProxyType
 
@@ -27,6 +28,7 @@ from .models.partitions import UnifiedPartition, UnifiedArmingStatus
 from .models.system_faults import UnifiedSystemFaults
 from .models.zones import UnifiedZoneState, UnifiedZone
 
+from .const import LINK_SUSPEND_DEFAULT_MINUTES
 from .exceptions import InimPrimeFeatureNotSupportedError
 
 # "Mod.dom 01 T01", "ModDomot 09 T02", ... -- a domotic module's internal
@@ -96,12 +98,70 @@ class InimPrimeGateway:
         self._user_outputs: frozenset[int] | None = None
         # Hide areas still named like the panel default ("AREA 013").
         self.hide_unused_partitions: bool = False
+        # Connection suspended by the user (see suspend_link): until when
+        # (Unix time), and who to tell when it changes.
+        self._suspended_until: float | None = None
+        self._suspend_timer: asyncio.TimerHandle | None = None
+        self._suspend_listeners: list = []
+        # how long a suspension lasts before it ends by itself (minutes)
+        self.link_suspend_minutes: float = LINK_SUSPEND_DEFAULT_MINUTES
 
         # Preferred backend for anything both sides support equally.
 
         self._preferred: NativeAdapter | PrimelanAdapter | SmartLivingAdapter = (
             native or primelan or smartliving
         )
+
+    # ------------------------------------------------------------------
+    # Suspension of the connection on the user's request (e.g. while
+    # Prime/STUDIO programs or updates the panel): Native and PrimeLAN are
+    # closed, the entities keep their last values, commands are refused. It
+    # ends by itself after the time given.
+    # ------------------------------------------------------------------
+    @property
+    def supports_link_suspend(self) -> bool:
+        return self._native is not None or self._primelan is not None
+
+    @property
+    def link_suspended(self) -> bool:
+        return self._suspended_until is not None
+
+    @property
+    def link_suspended_until(self) -> float | None:
+        return self._suspended_until
+
+    def add_suspend_listener(self, callback) -> "callable":
+        self._suspend_listeners.append(callback)
+        return lambda: self._suspend_listeners.remove(callback) if callback in self._suspend_listeners else None
+
+    def _notify_suspend(self) -> None:
+        for callback in list(self._suspend_listeners):
+            callback()
+
+    async def suspend_link(self, seconds: float) -> None:
+        if not self.supports_link_suspend:
+            raise InimPrimeFeatureNotSupportedError("Suspending the connection needs Native or PrimeLAN")
+        self._suspended_until = time.time() + seconds
+        if self._suspend_timer is not None:
+            self._suspend_timer.cancel()
+        loop = asyncio.get_running_loop()
+        self._suspend_timer = loop.call_later(seconds, lambda: loop.create_task(self.resume_link()))
+        self._notify_suspend()
+        for adapter in (self._native, self._primelan):
+            if adapter is not None:
+                await adapter.suspend()
+
+    async def resume_link(self) -> None:
+        if self._suspend_timer is not None:
+            self._suspend_timer.cancel()
+            self._suspend_timer = None
+        if self._suspended_until is None:
+            return
+        self._suspended_until = None
+        for adapter in (self._native, self._primelan):
+            if adapter is not None:
+                await adapter.unsuspend()
+        self._notify_suspend()
 
     # ------------------------------------------------------------------
     # Capabilities -- used by __init__.py / platform files to decide which

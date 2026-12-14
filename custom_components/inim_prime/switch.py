@@ -3,6 +3,7 @@ from .entities.output import OutputSwitch
 from .entities.timer import TimerEnabledSwitch
 from .cover import discover_shutters
 from .runtime_data import InimPrimeConfigEntry
+from .entities.link_suspend import LinkSuspendSwitch
 
 async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entities):
 
@@ -32,5 +33,13 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
     if timers_coordinator is not None and timers_coordinator.gateway.supports_timer_control:
         for timer in (timers_coordinator.gateway.timers or {}).values():
             entities.append(TimerEnabledSwitch(timers_coordinator, timer))
+
+    gateway = next(
+        (c.gateway for c in (zones_coordinator, outputs_coordinator,
+                             entry.runtime_data.coordinators.partitions) if c is not None),
+        None,
+    )
+    if gateway is not None and gateway.supports_link_suspend:
+        entities.append(LinkSuspendSwitch(gateway, entry.data["serial_number"]))
 
     async_add_entities(entities)  # coordinators already refreshed before setup

@@ -58,6 +58,10 @@ const nameIcon = (name, open, fallback = "mdi:door") => {
   return k ? (open ? k[2] : k[1]) : (open ? "mdi:door-open" : fallback);
 };
 
+// zone icon: from its name, or the same simple circle for every zone (a choice of the user)
+let SIMPLE_ZONE_ICONS = false;
+const zoneIcon = (name, open) => SIMPLE_ZONE_ICONS ? (open ? "mdi:circle" : "mdi:circle-outline") : nameIcon(name, open);
+
 // output icon from its name: [pattern, off, on]
 const OUTPUT_ICONS = [
   [/fari|faro|spot/i, "mdi:spotlight", "mdi:spotlight-beam"],
@@ -125,6 +129,25 @@ const EN = {
   "Usata da": "Used by",
   "Non usata da scenari, uscite o scorciatoie": "Not used by scenarios, outputs or shortcuts",
   "Scorciatoia": "Shortcut",
+  "fino alle": "until",
+  "Collegamento con la centrale sospeso": "Connection with the panel suspended",
+  "I valori mostrati sono gli ultimi letti e i comandi non vengono inviati.": "The values shown are the last ones read and commands are not sent.",
+  "Riprendi": "Resume",
+  "Collegamento con la centrale": "Connection with the panel",
+  "Prima di programmare o aggiornare la centrale con Prime/STUDIO, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.": "Before programming or updating the panel with Prime/STUDIO, suspend the connection: the integration stops reading and commanding the panel, and resumes by itself after the time chosen.",
+  "Riprende dopo": "Resumes after",
+  "15 minuti": "15 minutes",
+  "30 minuti": "30 minutes",
+  "1 ora": "1 hour",
+  "2 ore": "2 hours",
+  "4 ore": "4 hours",
+  "8 ore": "8 hours",
+  "Sospendi collegamento": "Suspend connection",
+  "Sospendere il collegamento con la centrale? Finché è sospeso l'allarme non viene controllato da Home Assistant.": "Suspend the connection with the panel? While it is suspended Home Assistant does not watch the alarm.",
+  "Salvaschermo": "Screensaver",
+  "Dopo 5 minuti senza tocchi lo schermo diventa nero con l'orologio e lo stato dell'allarme.": "After 5 minutes without a touch the screen goes black with the clock and the alarm state.",
+  "Icone semplici per le zone": "Simple zone icons",
+  "Un cerchio uguale per tutte le zone, invece dell'icona scelta dal nome (porta, finestra, volumetrico...). Vale per il tuo utente.": "The same circle for every zone, instead of the icon chosen from its name (door, window, motion...). For your user.",
   "Esegui inserimenti": "Arm",
   "Ferma allarmi": "Stop alarms",
   "Cancella telefonate": "Clear calls",
@@ -2730,6 +2753,7 @@ class InimAlarmPanel extends HTMLElement {
     this._prevOpen = null;     // open zones of the last render (new ones get an animation)
     this._prevState = null;
     try { this._sound = localStorage.getItem("inim-panel-sound") !== "0"; } catch (e) { this._sound = true; }
+    try { this._saverOn = localStorage.getItem("inim-panel-saver") !== "0"; } catch (e) { this._saverOn = true; }
     this._cards = new Map();   // Lovelace cards reused across renders (radio, terminali)
     this._busy = new Map();    // entity_id -> {at, lu, what}: command sent, waiting for the new state
     this._tab = "allarme";   // opening the page (sidebar, notification) always starts on the Dashboard
@@ -2767,6 +2791,7 @@ class InimAlarmPanel extends HTMLElement {
       this._uiPending = null;
       this._ui = ui;
       if (pending) this._hass.connection.sendMessagePromise({ type: "frontend/set_user_data", key: "inim_prime_ui", value: ui }).catch(() => {});
+      SIMPLE_ZONE_ICONS = ui.zoneIcons === "simple";
       if (typeof ui.areasHidden === "boolean") this._areasHidden = ui.areasHidden;
       if (typeof ui.weekHidden === "boolean") this._weekHidden = ui.weekHidden;
       if (typeof ui.eventsHidden === "boolean") this._eventsHidden = ui.eventsHidden;
@@ -2862,7 +2887,7 @@ class InimAlarmPanel extends HTMLElement {
         this.shadowRoot.querySelector(".content")?.scrollIntoView({ block: "start" });
       }
       const ap = this._p && this._s(this._alarmId(this._p));
-      if (!this._card && !this._saving && !this._narrow && !this._pending && ap?.state !== "triggered"
+      if (!this._card && this._saverOn && !this._saving && !this._narrow && !this._pending && ap?.state !== "triggered"
           && Date.now() - this._lastTouch > 300000) {
         this._saving = true; this._saverAt = Date.now();
         this._sig = ""; this._maybeRender();
@@ -3091,7 +3116,7 @@ class InimAlarmPanel extends HTMLElement {
     if (this._tab !== "allarme") {
       const body = { zone: () => this._zonesTab(p), uscite: () => this._outputsTab(p, true), clima: () => this._climateTab(p), timer: () => this._timersTab(p), camere: () => this._camerasTab(p), piantina: () => this._planTab(p), notifiche: () => this._notifyTab(p),
         radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p) }[this._tab]();
-      root.innerHTML = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}">${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
+      root.innerHTML = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}">${this._suspendBanner(p)}${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
       this._fitLog();
       this._placeCards();
       this._wire();
@@ -3208,7 +3233,7 @@ class InimAlarmPanel extends HTMLElement {
     const chips = (list, cls, icon) => list.map((z) => {
       const byp = cls === "red" && this._s(z.bypass)?.state === "on";
       const c = byp ? "grey" : cls;
-      return `<button class="chip ${c} ${c === "red" && prevOpen && !prevOpen.has(z.state) ? "new" : ""}" data-more="${esc(z.state)}"><ha-icon icon="${icon || nameIcon(this._zoneName(z), true)}"></ha-icon>${esc(this._zoneName(z))}${byp ? ` <span class="cx">· ${t("esclusa")}</span>` : ""}</button>`;
+      return `<button class="chip ${c} ${c === "red" && prevOpen && !prevOpen.has(z.state) ? "new" : ""}" data-more="${esc(z.state)}"><ha-icon icon="${icon || zoneIcon(this._zoneName(z), true)}"></ha-icon>${esc(this._zoneName(z))}${byp ? ` <span class="cx">· ${t("esclusa")}</span>` : ""}</button>`;
     }).join("");
     this._prevOpen = new Set(open.map((z) => z.state));
     const changed = this._prevState !== null && this._prevState !== ap?.state;
@@ -3381,7 +3406,7 @@ class InimAlarmPanel extends HTMLElement {
     const weekSide = allEvents.length > 0 && window.innerWidth >= 1100;
     root.innerHTML = `${css}${head}
       <div class="content ${this._narrow ? "narrow" : ""}">
-       ${this._pageTitle(p)}
+       ${this._suspendBanner(p)}${this._pageTitle(p)}
        <div class="layout">
         <div class="main">
         ${hero}
@@ -3558,6 +3583,35 @@ class InimAlarmPanel extends HTMLElement {
   }
 
   // the name of the open tab, on top of the page (on a phone the tab bar has only icons)
+  // connection suspended by the user (e.g. while Prime/STUDIO programs the panel): a red bar on every tab
+  _suspendBanner(p) {
+    const id = p.panel?.link_suspend;
+    const st = id && this._s(id);
+    if (st?.state !== "on") return "";
+    const until = st.attributes?.fino_alle ? new Date(st.attributes.fino_alle) : null;
+    const when = until ? ` ${t("fino alle")} ${until.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}` : "";
+    return `<div class="suspbar"><ha-icon icon="mdi:lan-disconnect"></ha-icon>
+      <span><b>${t("Collegamento con la centrale sospeso")}${esc(when)}</b><br><small>${t("I valori mostrati sono gli ultimi letti e i comandi non vengono inviati.")}</small></span>
+      ${this._hass.user?.is_admin ? `<button class="suspbtn" data-suspend="off">${t("Riprendi")}</button>` : ""}</div>`;
+  }
+
+  // settings: the red button that suspends the connection
+  _suspendCard(p) {
+    const id = p.panel?.link_suspend;
+    if (!id || !this._s(id)) return "";
+    const on = this._s(id).state === "on";
+    const durId = p.panel?.link_suspend_duration;
+    const durSt = this._s(durId);
+    const choices = durSt?.attributes?.options || [];
+    return `<div class="card ncard">
+      <h3><ha-icon icon="mdi:lan-disconnect"></ha-icon><span>${t("Collegamento con la centrale")}</span></h3>
+      <div class="nrow"><span><small>${t("Prima di programmare o aggiornare la centrale con Prime/STUDIO, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.")}</small></span></div>
+      <div class="nrow"><ha-icon icon="mdi:timer-lock-open-outline"></ha-icon><span><b>${t("Riprende dopo")}</b></span>
+        ${choices.length ? `<select class="startsel" data-suspend-duration>${choices.map((o) => `<option value="${esc(o)}" ${o === durSt.state ? "selected" : ""}>${esc(t(o))}</option>`).join("")}</select>` : esc(t("1 ora"))}
+        <button class="suspbtn ${on ? "" : "red"}" data-suspend="${on ? "off" : "on"}">${t(on ? "Riprendi" : "Sospendi collegamento")}</button></div>
+    </div>`;
+  }
+
   _pageTitle(p) {
     const tab = this._tabs(p, true).find((x) => x.id === this._tab);
     // floor plan: the view buttons and the pencil at the right of the title (phone only)
@@ -3620,7 +3674,7 @@ class InimAlarmPanel extends HTMLElement {
       const cls = byp ? "grey" : open ? "red" : "ok";
       return `
         <div class="zrow ${cls}" data-more="${esc(z.state)}">
-          <ha-icon icon="${byp ? "mdi:minus-circle-outline" : nameIcon(this._zoneName(z), open)}"></ha-icon>
+          <ha-icon icon="${byp ? "mdi:minus-circle-outline" : zoneIcon(this._zoneName(z), open)}"></ha-icon>
           <div class="zmain">
             <div class="zname">${esc(this._zoneName(z))}</div>
             <div class="zsub">${t(byp ? "Esclusa" : open ? "Aperta" : "Chiusa")}${this._changed(z.state)}${mem ? ` · <b class="memo">${t("memoria")}</b>` : ""}</div>
@@ -3978,7 +4032,7 @@ class InimAlarmPanel extends HTMLElement {
     const zs2 = (this._p?.zones || []).filter((z) => cur[z.state]);
     const floorSel = (id) => plans.length > 1 ? `<select data-wzfloor="${esc(id)}" title="${t("Piano")}">${plans.map((pl, i) => `<option value="${i}" ${i === we.idx ? "selected" : ""}>${esc(pl.name || "")}</option>`).join("")}</select>` : "";
     return `<div class="whelp">${t("Trascina un sensore per spostarlo. Trascina il cerchio blu per girare il fascio, allungarlo o accorciarlo. Per portarlo su un altro piano scegli il piano accanto al suo nome.")}</div>
-      ${zs2.length ? `<div class="whotl wkinds wzs">${zs2.map((z) => `<label class="nrow"><ha-icon icon="${nameIcon(this._zoneName(z), false)}"></ha-icon><span class="wkn" title="${esc(this._zoneName(z))}">${esc(this._zoneName(z))}</span>
+      ${zs2.length ? `<div class="whotl wkinds wzs">${zs2.map((z) => `<label class="nrow"><ha-icon icon="${zoneIcon(this._zoneName(z), false)}"></ha-icon><span class="wkn" title="${esc(this._zoneName(z))}">${esc(this._zoneName(z))}</span>
         <select data-wkind="${esc(z.state)}">${opts.map(([v, l]) => `<option value="${v}" ${this._fanKind(z, kinds) === v ? "selected" : ""}>${t(l)}</option>`).join("")}</select>${floorSel(z.state)}</label>`).join("")}</div>` : ""}
       ${free.length ? `<div class="whelp">${t("Zone non ancora su nessun piano: toccane una per metterla al centro di questo piano, poi trascinala.")}</div>
         <div class="chips">${free.map((z) => `<span class="chip pchip" data-wzadd="${esc(z.state)}"><ha-icon icon="mdi:plus"></ha-icon>${esc(this._zoneName(z))}</span>`).join("")}</div>` : ""}`;
@@ -4012,14 +4066,14 @@ class InimAlarmPanel extends HTMLElement {
     if (!zs.length) return "";
     return `<div class="whelp">${t("Le zone spuntate, quando sono aperte, fanno diventare rossa la loro stanza. Una zona in allarme la colora sempre.")}</div>
       <div class="whotl">${zs.map((z) => `<label class="nrow"><input type="checkbox" data-whot="${esc(z.state)}" ${we.hot.has(z.state) ? "checked" : ""}>
-        <ha-icon icon="${nameIcon(this._zoneName(z), false)}"></ha-icon><span>${esc(this._zoneName(z))}</span></label>`).join("")}</div>`;
+        <ha-icon icon="${zoneIcon(this._zoneName(z), false)}"></ha-icon><span>${esc(this._zoneName(z))}</span></label>`).join("")}</div>`;
   }
 
   _zoneDot(z, x, y, edit) {
     const on = (id) => this._s(id)?.state === "on";
     const cls = on(z.bypass) ? "byp" : on(z.state) ? "open" : on(z.alarm_memory) ? "mem" : "ok";
     return `<span class="pdot ${cls}" style="left:${x}%;top:${y}%" ${edit ? `data-pdrag="${esc(z.state)}"` : `data-more="${esc(z.state)}"`}>
-      <ha-icon icon="${nameIcon(this._zoneName(z), cls === "open")}"></ha-icon><span class="plab">${esc(this._zoneName(z))}</span></span>`;
+      <ha-icon icon="${zoneIcon(this._zoneName(z), cls === "open")}"></ha-icon><span class="plab">${esc(this._zoneName(z))}</span></span>`;
   }
 
   _camDot(id, x, y, edit) {
@@ -4247,7 +4301,7 @@ class InimAlarmPanel extends HTMLElement {
         </div>
         <div class="muted">${t("Trascina le zone sulla piantina. Per togliere una zona, trascinala fuori.")}</div>
         <div class="chips">${zones.filter((z) => !placed.has(z.state)).map((z) =>
-          `<span class="chip pchip" data-pdrag="${esc(z.state)}"><ha-icon icon="${nameIcon(this._zoneName(z), false)}"></ha-icon>${esc(this._zoneName(z))}</span>`).join("")
+          `<span class="chip pchip" data-pdrag="${esc(z.state)}"><ha-icon icon="${zoneIcon(this._zoneName(z), false)}"></ha-icon>${esc(this._zoneName(z))}</span>`).join("")
           || `<span class="muted">${t("Tutte le zone sono sulla piantina.")}</span>`}</div>
         ${this._cameras().length ? `<div class="muted">${t("Telecamere: in caso d'allarme compare quella più vicina alla zona.")}</div>
         <div class="chips">${this._cameras().filter((c) => !placed.has(c)).map((c) =>
@@ -5187,6 +5241,10 @@ class InimAlarmPanel extends HTMLElement {
       <h3><ha-icon icon="mdi:tablet-cellphone"></ha-icon><span>${t("Questo dispositivo")}</span></h3>
       <label class="nrow"><input type="checkbox" data-sound="1" ${this._sound ? "checked" : ""}>
         <ha-icon icon="mdi:volume-high"></ha-icon><span><b>${t("Suono in allarme")}</b><br><small>${t("Quando scatta l'allarme questo schermo suona (utile sui tablet a muro).")}</small></span></label>
+      <label class="nrow"><input type="checkbox" data-saver-on="1" ${this._saverOn ? "checked" : ""}>
+        <ha-icon icon="mdi:monitor-shimmer"></ha-icon><span><b>${t("Salvaschermo")}</b><br><small>${t("Dopo 5 minuti senza tocchi lo schermo diventa nero con l'orologio e lo stato dell'allarme.")}</small></span></label>
+      <label class="nrow"><input type="checkbox" data-simple-icons="1" ${SIMPLE_ZONE_ICONS ? "checked" : ""}>
+        <ha-icon icon="mdi:circle-outline"></ha-icon><span><b>${t("Icone semplici per le zone")}</b><br><small>${t("Un cerchio uguale per tutte le zone, invece dell'icona scelta dal nome (porta, finestra, volumetrico...). Vale per il tuo utente.")}</small></span></label>
       <div class="nrow"><ha-icon icon="mdi:home-import-outline"></ha-icon>
         <span><b>${t("Schermata iniziale")}</b><br><small>${t("La scheda che si apre aprendo il pannello su questo dispositivo.")}</small></span>
         <select class="startsel" data-start>${(() => {
@@ -5198,7 +5256,7 @@ class InimAlarmPanel extends HTMLElement {
         })()}</select></div>
     </div>`;
     if (!this._hass.user?.is_admin) return device;
-    return device + this._adminSettings(p);
+    return device + this._suspendCard(p) + this._adminSettings(p);
   }
 
   _adminSettings(p) {
@@ -5935,6 +5993,29 @@ class InimAlarmPanel extends HTMLElement {
     root.querySelector("[data-start]")?.addEventListener("change", (e) => {
       try { localStorage.setItem("inim-panel-start", e.target.value); } catch (err) { /* no storage */ }
     });
+    root.querySelector("[data-suspend-duration]")?.addEventListener("change", (e) => {
+      this._hass.callService("select", "select_option", { entity_id: this._p.panel.link_suspend_duration, option: e.target.value })
+        .catch((err) => this._toast(`${t("Errore")}: ${err?.message || err}`));
+    });
+    root.querySelectorAll("[data-suspend]").forEach((el) => el.addEventListener("click", async () => {
+      const on = el.dataset.suspend === "on";
+      if (on && !window.confirm(t("Sospendere il collegamento con la centrale? Finché è sospeso l'allarme non viene controllato da Home Assistant."))) return;
+      try {
+        await this._hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: this._p.panel.link_suspend });
+      } catch (err) {
+        this._toast(`${t("Errore")}: ${err?.message || err}`);
+      }
+    }));
+    root.querySelector("[data-saver-on]")?.addEventListener("change", () => {
+      this._saverOn = !this._saverOn;
+      try { localStorage.setItem("inim-panel-saver", this._saverOn ? "1" : "0"); } catch (e) { /* no storage */ }
+      this._sig = ""; this._maybeRender();
+    });
+    root.querySelector("[data-simple-icons]")?.addEventListener("change", () => {
+      SIMPLE_ZONE_ICONS = !SIMPLE_ZONE_ICONS;
+      this._saveUi("zoneIcons", SIMPLE_ZONE_ICONS ? "simple" : "name");
+      this._sig = ""; this._maybeRender();
+    });
     root.querySelector("[data-sound]")?.addEventListener("change", () => {
       this._sound = !this._sound;
       try { localStorage.setItem("inim-panel-sound", this._sound ? "1" : "0"); } catch (e) { /* no storage */ }
@@ -6306,6 +6387,11 @@ const STYLE = `
   .changed .state { animation: fadein .6s ease-out; }
   @keyframes ringin { 0% { transform: scale(.7); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
   @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .suspbar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--error-color, #db4437); color: #fff; }
+  .suspbar ha-icon { --mdc-icon-size: 28px; flex: none; }
+  .suspbar span { flex: 1; }
+  .suspbtn { flex: none; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; background: #fff; color: var(--error-color, #db4437); }
+  .suspbtn.red { background: var(--error-color, #db4437); color: #fff; }
   .saver { position: fixed; inset: 0; z-index: 9; background: #000; color: #ddd; display: grid; place-items: center; cursor: pointer; }
   /* fade in only when it starts: every redraw (a zone changing) must not show the panel through it again */
   .saver.fade { animation: fadein 1.2s ease-out; }

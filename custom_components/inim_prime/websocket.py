@@ -50,6 +50,8 @@ _PANEL_ROLES = {
     "gsm_operator": "gsm_operator",
     "gsm_signal_strength": "gsm_signal",
     "gsm_credit": "gsm_credit",
+    "link_suspend": "link_suspend",
+    "link_suspend_duration": "link_suspend_duration",
 }
 _ZONE = re.compile(r"^zone_(\d+)_(triggered|esclusione|alarm_memory)$")
 _LINE = re.compile(r"^line_(\d+)(_config)?$")

@@ -162,6 +162,7 @@ def _scenario_to_unified(scenario: PrimelanScenarioStatus) -> UnifiedScenario:
 
 
 from ..const import (
+    LINK_SUSPENDED_MESSAGE,
     NATIVE_CYCLE_PAUSE_LEAD_FACTOR,
     NATIVE_CYCLE_PAUSE_LEAD_MARGIN,
     NATIVE_CYCLE_PAUSE_LEAD_MIN,
@@ -199,6 +200,7 @@ class PrimelanAdapter:
         "_in_flight",
         "_idle",
         "_paused",
+        "_suspended",
         "_request_durations",
         "_close_at",
         "_reopened",
@@ -230,6 +232,8 @@ class PrimelanAdapter:
         self._idle = asyncio.Event()
         self._idle.set()
         self._paused = False
+        # Suspended by the user (see suspend): closed until unsuspend().
+        self._suspended = False
         # (command, seconds) of the last requests: how long each command takes
         self._request_durations: deque[tuple[str, float]] = deque(maxlen = PRIMELAN_REQUEST_DURATIONS_KEPT)
         # Before a pause's close: the close time; a request starts only if its
@@ -266,7 +270,11 @@ class PrimelanAdapter:
             if _REOPENING.get():
                 return await _run(kind, args, kwargs)
             while True:
+                if self._suspended:
+                    raise ConnectionError(LINK_SUSPENDED_MESSAGE)
                 await self._open.wait()
+                if self._suspended:
+                    raise ConnectionError(LINK_SUSPENDED_MESSAGE)
                 if self._close_at is None:
                     return await _run(kind, args, kwargs)
                 # before the close: one at a time, and only if it fits
@@ -296,6 +304,8 @@ class PrimelanAdapter:
         The same command issued again while the first is still waiting is
         dropped (a second tap must not become a second pulse).
         """
+        if self._suspended:
+            raise ConnectionError(LINK_SUSPENDED_MESSAGE)
         if key in self._held_commands:
             _LOGGER.debug(
                 "Command %s ignored: the same command is already waiting for the panel", key,
@@ -436,6 +446,29 @@ class PrimelanAdapter:
         self._open.set()
         self._reopened.set()
 
+    @property
+    def suspended(self) -> bool:
+        return self._suspended
+
+    async def suspend(self) -> None:
+        """Close the connections on the user's request until unsuspend():
+        the requests in flight end first (at most 10 s), the next ones are
+        refused instead of waiting."""
+        if self._suspended:
+            return
+        self._suspended = True
+        if not self._paused:
+            now = time.time()
+            await self.pause(close_at = now, latest = now + 10.0)
+        else:
+            await self._client.close()
+
+    async def unsuspend(self) -> bool:
+        if not self._suspended:
+            return True
+        self._suspended = False
+        return await self.resume()
+
     def release(self) -> None:
         """End the pause without reopening (the integration is unloading)."""
         self._end_pause()
@@ -444,6 +477,9 @@ class PrimelanAdapter:
         """Reopen the client and let the requests go on. False when the panel
         did not answer the check request (the requests then retry as usual)."""
         if not self._paused:
+            return True
+        if self._suspended:
+            # the cycle pause ending during a suspension: stay closed
             return True
         token = _REOPENING.set(True)
         try:

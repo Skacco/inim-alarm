@@ -81,6 +81,7 @@ from ..models.zones import (
     UnifiedZone,
 )
 from ..const import (
+    LINK_SUSPENDED_MESSAGE,
     PERIODIC_DROP_PERIOD,
     PERIODIC_DROP_PHASE,
     PERIODIC_DROP_TOLERANCE,
@@ -304,6 +305,7 @@ class NativeAdapter:
         "_outage_started",
         "_held_commands",
         "_resumed",
+        "_suspended",
         "_link",
         "_request_durations",
         "_outages_seen",
@@ -362,6 +364,9 @@ class NativeAdapter:
         # deliberately closed, requests wait for it instead of reconnecting.
         self._resumed = asyncio.Event()
         self._resumed.set()
+        # Suspended by the user (see suspend): the connection stays closed and
+        # nothing is sent until unsuspend(), not even by the cycle pause.
+        self._suspended = False
         # Held by the one request that is using the connection: the others
         # queue here, and a pause takes it to close the connection between
         # two requests, never in the middle of one.
@@ -444,6 +449,38 @@ class NativeAdapter:
     @property
     def paused(self) -> bool:
         return not self._resumed.is_set()
+
+    @property
+    def suspended(self) -> bool:
+        return self._suspended
+
+    async def suspend(self, idle_timeout: float = 30.0) -> None:
+        """Close the connection on the user's request (e.g. while Prime/STUDIO
+        programs the panel) until unsuspend(). The request in flight ends
+        first (waited for at most idle_timeout); the requests that come next
+        are refused instead of waiting."""
+        if self._suspended:
+            return
+        self._suspended = True
+        self._resumed.clear()
+        try:
+            await asyncio.wait_for(self._link.acquire(), idle_timeout)
+        except TimeoutError:
+            # a request that does not end: close under it all the same
+            self._client.disconnect()
+            return
+        try:
+            self._client.disconnect()
+        finally:
+            self._link.release()
+
+    async def unsuspend(self) -> bool:
+        """Reopen the connection closed by suspend(). False when the panel
+        did not accept it (the usual reconnection then takes over)."""
+        if not self._suspended:
+            return True
+        self._suspended = False
+        return await self.resume()
 
     @property
     def can_pause(self) -> bool:
@@ -534,6 +571,9 @@ class NativeAdapter:
         reconnection then takes over at the first request)."""
         if not self.paused:
             return True
+        if self._suspended:
+            # the cycle pause ending during a suspension: stay closed
+            return True
         reopened = False
         try:
             # Not marked as a fresh connection: the password already worked
@@ -550,7 +590,11 @@ class NativeAdapter:
     async def _on_link(self, coro_factory, kind: str = "other"):
         """Run one request with the connection to itself, outside a pause."""
         while True:
+            if self._suspended:
+                raise ConnectionError(LINK_SUSPENDED_MESSAGE)
             await self._resumed.wait()
+            if self._suspended:
+                raise ConnectionError(LINK_SUSPENDED_MESSAGE)
             async with self._link:
                 if self.paused:
                     # the pause began while this request was queued: it is
@@ -608,6 +652,8 @@ class NativeAdapter:
         happened" must not become a second pulse once the panel is back).
         """
         self._raise_if_password_rejected()
+        if self._suspended:
+            raise ConnectionError(LINK_SUSPENDED_MESSAGE)
         if key is not None and key in self._held_commands:
             _LOGGER.debug(
                 "Command %s ignored: the same command is already waiting for the panel", key,

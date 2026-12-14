@@ -694,7 +694,7 @@
         },
         "hours": {
           "name": "Hours",
-          "description": "Only some hours: {hour: °C}, e.g. {\"7\": 21, \"8\": 21.5}."
+          "description": "Only some hours: a list of hour: °C, e.g. \"7\": 21 and \"8\": 21.5."
         }
       }
     },

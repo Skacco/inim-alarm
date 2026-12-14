@@ -89,6 +89,9 @@ class InimPrimeBaseCoordinator(DataUpdateCoordinator):
 
         @functools.wraps(fetch)
         async def _async_update_data(self):
+            if self.data is not None and getattr(getattr(self, "gateway", None), "link_suspended", False):
+                # connection suspended by the user: keep the last values
+                return self.data
             try:
                 data = await fetch(self)
             except UpdateFailed as err:

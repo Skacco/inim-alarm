@@ -78,6 +78,10 @@ async def run_cycle_pause(
     request open at the instant was seen restarting the panel's network as
     well."""
     while True:
+        if adapter.suspended:
+            # the user suspended the connection: nothing to pause
+            await asyncio.sleep(5.0)
+            continue
         instant = next_cycle_instant(time.time() + before + NATIVE_CYCLE_PAUSE_LEAD_MAX + 1.0)
         primelan_task = None
         primelan_lead = 0.0
