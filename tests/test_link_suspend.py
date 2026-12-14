@@ -82,3 +82,38 @@ async def test_switch_uses_the_duration_set():
     assert switch.is_on and switch.extra_state_attributes["durata_minuti"] == 15
     await switch.async_turn_off()
     assert not switch.is_on
+
+
+async def test_smartliving_suspend_closes_and_refuses_to_reconnect():
+    from custom_components.inim_prime.adapters.smartliving_adapter import SmartLivingAdapter
+
+    class _Protocol:
+        def __init__(self):
+            self._lock = asyncio.Lock()
+            self.connects = 0
+
+        async def connect(self):
+            self.connects += 1
+
+    class _Client:
+        def __init__(self):
+            self._protocol = _Protocol()
+            self.closes = 0
+
+        async def close(self):
+            self.closes += 1
+
+    client = _Client()
+    adapter = SmartLivingAdapter(client, "1234")
+    await adapter.suspend()
+    assert adapter.suspended and client.closes == 1
+    with pytest.raises(Exception, match = LINK_SUSPENDED_MESSAGE):
+        await client._protocol.connect()
+
+    async def _cmd():
+        raise AssertionError("not sent")
+    with pytest.raises(ConnectionError, match = LINK_SUSPENDED_MESSAGE):
+        await adapter._command(_cmd())
+    assert await adapter.unsuspend()
+    await client._protocol.connect()
+    assert client._protocol.connects == 1

@@ -1,6 +1,6 @@
 """Switch that suspends the connection with the panel on the user's request,
-e.g. while Prime/STUDIO programs or updates it, so the integration does not
-interfere. While on, Native and PrimeLAN are closed, the entities keep their
+e.g. while Prime/STUDIO or SmartLeague programs or updates it, so the
+integration does not interfere. While on, the connections are closed, the entities keep their
 last values and commands are refused; it turns itself off after
 the time chosen with LinkSuspendDurationSelect, so the alarm is never left
 unwatched by mistake."""

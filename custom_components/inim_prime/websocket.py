@@ -244,6 +244,7 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
     return {
         "entry_id": entry.entry_id,
         "title": entry.title,
+        "family": "smartliving" if entry.data.get("smartliving") else "prime",
         "model": model,
         "firmware": firmware,
         "panel": panel,

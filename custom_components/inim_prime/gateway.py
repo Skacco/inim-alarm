@@ -114,13 +114,14 @@ class InimPrimeGateway:
 
     # ------------------------------------------------------------------
     # Suspension of the connection on the user's request (e.g. while
-    # Prime/STUDIO programs or updates the panel): Native and PrimeLAN are
-    # closed, the entities keep their last values, commands are refused. It
+    # Prime/STUDIO or SmartLeague programs or updates the panel): Native,
+    # PrimeLAN or SmartLiving are closed, the entities keep their last
+    # values, commands are refused. It
     # ends by itself after the time given.
     # ------------------------------------------------------------------
     @property
     def supports_link_suspend(self) -> bool:
-        return self._native is not None or self._primelan is not None
+        return self._native is not None or self._primelan is not None or self._smartliving is not None
 
     @property
     def link_suspended(self) -> bool:
@@ -140,14 +141,14 @@ class InimPrimeGateway:
 
     async def suspend_link(self, seconds: float) -> None:
         if not self.supports_link_suspend:
-            raise InimPrimeFeatureNotSupportedError("Suspending the connection needs Native or PrimeLAN")
+            raise InimPrimeFeatureNotSupportedError("No connection to suspend")
         self._suspended_until = time.time() + seconds
         if self._suspend_timer is not None:
             self._suspend_timer.cancel()
         loop = asyncio.get_running_loop()
         self._suspend_timer = loop.call_later(seconds, lambda: loop.create_task(self.resume_link()))
         self._notify_suspend()
-        for adapter in (self._native, self._primelan):
+        for adapter in (self._native, self._primelan, self._smartliving):
             if adapter is not None:
                 await adapter.suspend()
 
@@ -158,7 +159,7 @@ class InimPrimeGateway:
         if self._suspended_until is None:
             return
         self._suspended_until = None
-        for adapter in (self._native, self._primelan):
+        for adapter in (self._native, self._primelan, self._smartliving):
             if adapter is not None:
                 await adapter.unsuspend()
         self._notify_suspend()

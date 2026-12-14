@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from types import SimpleNamespace
 
+from ..const import LINK_SUSPENDED_MESSAGE
 from ..models.gsm import UnifiedGSM
 from ..models.log_events import UnifiedLogEvent
 from ..models.thermostats import UnifiedThermostat
@@ -95,6 +96,18 @@ class SmartLivingAdapter:
         self._thermostats: dict[int, UnifiedThermostat] = {}
         self._radio: dict = {}
         self._gsm: UnifiedGSM | None = None
+        # Suspended by the user (see suspend): closed, and no reconnection
+        # until unsuspend() (the client reconnects by itself at each request)
+        self._suspended = False
+        protocol = getattr(client, "_protocol", None)
+        if protocol is not None and hasattr(protocol, "connect"):
+            reconnect = protocol.connect
+
+            async def _connect_unless_suspended() -> None:
+                if self._suspended:
+                    raise SmartLivingConnectionError(LINK_SUSPENDED_MESSAGE)
+                await reconnect()
+            protocol.connect = _connect_unless_suspended
 
     # ------------------------------------------------------------------
     # Connection
@@ -110,6 +123,29 @@ class SmartLivingAdapter:
 
     async def close(self) -> None:
         await self._client.close()
+
+    @property
+    def suspended(self) -> bool:
+        return self._suspended
+
+    async def suspend(self) -> None:
+        """Close the connection on the user's request (e.g. while SmartLeague
+        programs the panel) until unsuspend(): the request in flight ends
+        first, the next ones are refused instead of reconnecting."""
+        if self._suspended:
+            return
+        self._suspended = True
+        lock = getattr(getattr(self._client, "_protocol", None), "_lock", None)
+        if lock is not None:
+            async with lock:
+                await self._client.close()
+        else:
+            await self._client.close()
+
+    async def unsuspend(self) -> bool:
+        """The client reconnects by itself at the next request."""
+        self._suspended = False
+        return True
 
     @property
     def configuration(self) -> Configuration | None:
@@ -380,6 +416,9 @@ class SmartLivingAdapter:
         return self._pin
 
     async def _command(self, coro) -> None:
+        if self._suspended:
+            coro.close()
+            raise ConnectionError(LINK_SUSPENDED_MESSAGE)
         try:
             await coro
         except SmartLivingConnectionError as err:

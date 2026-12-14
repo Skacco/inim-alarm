@@ -134,7 +134,7 @@ const EN = {
   "I valori mostrati sono gli ultimi letti e i comandi non vengono inviati.": "The values shown are the last ones read and commands are not sent.",
   "Riprendi": "Resume",
   "Collegamento con la centrale": "Connection with the panel",
-  "Prima di programmare o aggiornare la centrale con Prime/STUDIO, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.": "Before programming or updating the panel with Prime/STUDIO, suspend the connection: the integration stops reading and commanding the panel, and resumes by itself after the time chosen.",
+  "Prima di programmare o aggiornare la centrale con {app}, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.": "Before programming or updating the panel with {app}, suspend the connection: the integration stops reading and commanding the panel, and resumes by itself after the time chosen.",
   "Riprende dopo": "Resumes after",
   "15 minuti": "15 minutes",
   "30 minuti": "30 minutes",
@@ -579,6 +579,8 @@ const EN = {
   "Il 3D non è supportato da questo browser.": "3D is not supported by this browser.",
   "Nessun telefono ha questa notifica attiva": "No phone has this notification on",
   "Silenzia 1 ora": "Silence 1 hour",
+  "Silenzia": "Silence",
+  "Tutte tranne l'allarme scattato. Utile durante lavori o prove.": "All but the alarm going off. Useful during works or tests.",
   "Riattiva": "Turn back on",
   "Tutte tranne l'allarme scattato, per 1 ora. Utile durante lavori o prove.": "All but the alarm going off, for 1 hour. Handy during works or tests.",
   "Silenzia notifiche": "Silence notifications",
@@ -3616,7 +3618,7 @@ class InimAlarmPanel extends HTMLElement {
     const choices = durSt?.attributes?.options || [];
     return `<div class="card ncard">
       <h3><ha-icon icon="mdi:lan-disconnect"></ha-icon><span>${t("Collegamento con la centrale")}</span></h3>
-      <div class="nrow"><span><small>${t("Prima di programmare o aggiornare la centrale con Prime/STUDIO, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.")}</small></span></div>
+      <div class="nrow"><span><small>${t("Prima di programmare o aggiornare la centrale con {app}, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.").replace("{app}", p.family === "smartliving" ? "SmartLeague" : "Prime/STUDIO")}</small></span></div>
       <div class="nrow"><ha-icon icon="mdi:timer-lock-open-outline"></ha-icon><span><b>${t("Riprende dopo")}</b></span>
         ${choices.length ? `<select class="startsel" data-suspend-duration>${choices.map((o) => `<option value="${esc(o)}" ${o === durSt.state ? "selected" : ""}>${esc(t(o))}</option>`).join("")}</select>` : esc(t("1 ora"))}
         <button class="suspbtn ${on ? "" : "red"}" data-suspend="${on ? "off" : "on"}">${t(on ? "Riprendi" : "Sospendi collegamento")}</button></div>
@@ -5267,7 +5269,8 @@ class InimAlarmPanel extends HTMLElement {
         })()}</select></div>
     </div>`;
     if (!this._hass.user?.is_admin) return device;
-    return device + this._suspendCard(p) + this._adminSettings(p);
+    this._loadNotify(p);
+    return `<div class="setgrid">${device}<div class="setcol">${this._suspendCard(p)}${this._muteCard()}</div></div>` + this._adminSettings(p);
   }
 
   _adminSettings(p) {
@@ -5305,9 +5308,6 @@ class InimAlarmPanel extends HTMLElement {
     const n = this._notify;
     const ev = this._ntEv || "triggered", to = this._ntTo || "";
     const asking = this._testAsk && Date.now() < this._testAsk;
-    const until = n.muteUntil ? new Date(n.muteUntil) : null;
-    const muted = until && until > new Date();
-    const hhmm = muted ? until.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" }) : "";
     return `<div class="card ncard">
       <h3><ha-icon icon="mdi:send"></ha-icon><span>${t("Prova notifiche")}</span></h3>
       <div class="ntest">
@@ -5318,12 +5318,25 @@ class InimAlarmPanel extends HTMLElement {
           <ha-icon icon="${asking ? "mdi:alert-circle-outline" : "mdi:send"}"></ha-icon>${t(asking ? "Tocca di nuovo per confermare" : "Invia una prova")}</button>
       </div>
       <div class="muted nsmall">${t("Arriva come «🧪 PROVA», anche con le notifiche silenziate. «Tutti» = chi l'ha spuntata; un telefono = solo lui.")}${ev === "triggered" ? ` <b>${t("Suona come un allarme vero, anche col telefono in silenzioso.")}</b>` : ""}</div>
-      <h3 class="nsub"><ha-icon icon="mdi:wrench-clock"></ha-icon><span>${t("Manutenzione")}</span></h3>
-      <div class="nmute ${muted ? "on" : ""}">
-        <ha-icon icon="${muted ? "mdi:bell-off" : "mdi:bell-outline"}"></ha-icon>
+    </div>`;
+  }
+
+  // maintenance: notifications silenced for a while (not the alarm going off)
+  _muteCard() {
+    const n = this._notify;
+    if (!n || n.error) return "";
+    const until = n.muteUntil ? new Date(n.muteUntil) : null;
+    const muted = until && until > new Date();
+    const hhmm = muted ? until.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" }) : "";
+    const mins = this._muteMinutes || 60;
+    const opts = [[15, "15 minuti"], [30, "30 minuti"], [60, "1 ora"], [120, "2 ore"], [240, "4 ore"], [480, "8 ore"]];
+    return `<div class="card ncard">
+      <h3><ha-icon icon="mdi:wrench-clock"></ha-icon><span>${t("Manutenzione")}</span></h3>
+      <div class="nrow"><ha-icon icon="${muted ? "mdi:bell-off" : "mdi:bell-outline"}"></ha-icon>
         <span><b>${muted ? `${t("Notifiche silenziate fino alle")} ${hhmm}` : t("Silenzia notifiche")}</b><br>
-          <small>${t("Tutte tranne l'allarme scattato, per 1 ora. Utile durante lavori o prove.")}</small></span>
-        <button class="small" data-nmute="${muted ? 0 : 60}"><ha-icon icon="${muted ? "mdi:bell-ring-outline" : "mdi:bell-sleep"}"></ha-icon>${t(muted ? "Riattiva" : "Silenzia 1 ora")}</button>
+          <small>${t("Tutte tranne l'allarme scattato. Utile durante lavori o prove.")}</small></span>
+        ${muted ? "" : `<select class="startsel" data-nmute-min>${opts.map(([m, l]) => `<option value="${m}" ${m === mins ? "selected" : ""}>${esc(t(l))}</option>`).join("")}</select>`}
+        <button class="small" data-nmute="${muted ? 0 : mins}"><ha-icon icon="${muted ? "mdi:bell-ring-outline" : "mdi:bell-sleep"}"></ha-icon>${t(muted ? "Riattiva" : "Silenzia")}</button>
       </div>
     </div>`;
   }
@@ -6142,6 +6155,10 @@ class InimAlarmPanel extends HTMLElement {
         this._toast(r.sent ? `${t("Notifica di prova inviata")}: ${r.sent}` : t("Nessun telefono ha questa notifica attiva"));
       } catch (err) { this._toast(`${t("Notifica non inviata")}: ${err?.message || ""}`); }
     });
+    root.querySelector("[data-nmute-min]")?.addEventListener("change", (e) => {
+      this._muteMinutes = Number(e.target.value);
+      this._sig = ""; this._maybeRender();
+    });
     root.querySelector("[data-nmute]")?.addEventListener("click", async (e) => {
       const minutes = Number(e.currentTarget.dataset.nmute);
       try {
@@ -6398,6 +6415,10 @@ const STYLE = `
   .changed .state { animation: fadein .6s ease-out; }
   @keyframes ringin { 0% { transform: scale(.7); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
   @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .setgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; margin-bottom: 16px; }
+  .setgrid > .card, .setcol > .card { margin: 0 !important; }
+  .setcol { display: flex; flex-direction: column; gap: 16px; }
+  @media (max-width: 900px) { .setgrid { grid-template-columns: 1fr; } }
   .suspbar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--error-color, #db4437); color: #fff; }
   .suspbar ha-icon { --mdc-icon-size: 28px; flex: none; }
   .suspbar span { flex: 1; }
