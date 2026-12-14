@@ -1,12 +1,14 @@
 """Bus peripherals (keypads, expansions, readers, sirens, Nexus, home
 automation modules, probes, isolators).
 
-- One device per peripheral ("Tastiera 2 Ingresso", model "Tastiera",
-  firmware as its version), with its supply voltage and, once verified on a
-  panel, tamper and missing: disabled by default, each user enables the ones
-  they want to follow.
-- One "Periferiche" device, enabled, with the summary: tampered, missing,
-  lowest voltage and the list.
+Everything lives in one "Periferiche" device, like the zones in the panel:
+- the summary, enabled: tampered, missing, lowest voltage and the list;
+- per peripheral ("Tastiera 2 Ingresso Tensione", "... Tamper",
+  "... Scomparsa"), disabled by default: each user enables the ones they
+  want to follow. Kind, index and firmware are attributes of the voltage.
+
+Earlier builds made one device per peripheral: setup moves their entities
+here (keeping what the user enabled) and removes those devices.
 
 A peripheral the panel no longer lists makes its entities unavailable.
 """
@@ -18,6 +20,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass, Bina
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import EntityCategory, UnitOfElectricPotential
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -56,27 +59,22 @@ def status_bit(peripheral, which: int | None) -> bool | None:
 
 
 # ----------------------------------------------------------------------
-# One device per peripheral
+# Per peripheral, inside the "Periferiche" device
 # ----------------------------------------------------------------------
 class _PeripheralEntity(CoordinatorEntity):
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_entity_registry_enabled_default = False
     _suffix = ""
+    _label = ""
 
     def __init__(self, coordinator, peripheral) -> None:
         super().__init__(coordinator)
         serial = coordinator.serial_number
         self._key = (peripheral.kind, peripheral.index)
         self._attr_unique_id = f"{serial}_peripheral_{peripheral.kind}_{peripheral.index}_{self._suffix}"
-        self._attr_device_info = DeviceInfo(
-            identifiers = {(DOMAIN, f"{serial}_peripheral_{peripheral.kind}_{peripheral.index}")},
-            name = peripheral_label(peripheral.kind, peripheral.index, peripheral.name),
-            model = KIND_NAMES.get(peripheral.kind, peripheral.kind),
-            manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
-            sw_version = peripheral.firmware,
-            **_via_panel(coordinator),
-        )
+        self._attr_name = f"{peripheral_label(peripheral.kind, peripheral.index, peripheral.name)} {self._label}"
+        self._attr_device_info = create_peripherals_device_info(coordinator)
 
     @property
     def _peripheral(self):
@@ -89,7 +87,7 @@ class _PeripheralEntity(CoordinatorEntity):
 
 class PeripheralVoltageSensor(_PeripheralEntity, SensorEntity):
     _suffix = "voltage"
-    _attr_name = "Tensione"
+    _label = "Tensione"
     _attr_device_class = SensorDeviceClass.VOLTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfElectricPotential.VOLT
@@ -100,10 +98,17 @@ class PeripheralVoltageSensor(_PeripheralEntity, SensorEntity):
         p = self._peripheral
         return p.voltage if p is not None else None
 
+    @property
+    def extra_state_attributes(self) -> dict:
+        p = self._peripheral
+        if p is None:
+            return {}
+        return {"tipo": KIND_NAMES.get(p.kind, p.kind), "indirizzo": p.index, "firmware": p.firmware}
+
 
 class PeripheralTamperBinarySensor(_PeripheralEntity, BinarySensorEntity):
     _suffix = "tamper"
-    _attr_name = "Tamper"
+    _label = "Tamper"
     _attr_device_class = BinarySensorDeviceClass.TAMPER
 
     @property
@@ -113,7 +118,7 @@ class PeripheralTamperBinarySensor(_PeripheralEntity, BinarySensorEntity):
 
 class PeripheralMissingBinarySensor(_PeripheralEntity, BinarySensorEntity):
     _suffix = "missing"
-    _attr_name = "Scomparsa"
+    _label = "Scomparsa"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
 
     @property
@@ -263,6 +268,29 @@ def summary_entities(coordinator, platform: str) -> list:
     return entities
 
 
+def _move_old_peripheral_devices(hass, entry, coordinator) -> None:
+    """Earlier builds: one device per peripheral. Move their entities to
+    "Periferiche" (the registry keeps enabled/disabled and names) and remove
+    those devices."""
+    prefix = f"{coordinator.serial_number}_peripheral_"
+    devices = dr.async_get(hass)
+    old = [d for d in dr.async_entries_for_config_entry(devices, entry.entry_id)
+           if any(dom == DOMAIN and ident.startswith(prefix) for dom, ident in d.identifiers)]
+    if not old:
+        return
+    info = create_peripherals_device_info(coordinator)
+    target = devices.async_get_or_create(
+        config_entry_id = entry.entry_id,
+        identifiers = info["identifiers"], name = info["name"], model = info["model"],
+        manufacturer = info["manufacturer"],
+    )
+    entities = er.async_get(hass)
+    for device in old:
+        for entity in er.async_entries_for_device(entities, device.id, include_disabled_entities = True):
+            entities.async_update_entity(entity.entity_id, device_id = target.id)
+        devices.async_remove_device(device.id)
+
+
 def setup_peripheral_entities(hass, entry, async_add_entities, platform: str) -> None:
     """Add the peripheral entities once the panel's list is read, in the
     background (it takes a few seconds and is not needed to start)."""
@@ -275,10 +303,11 @@ def setup_peripheral_entities(hass, entry, async_add_entities, platform: str) ->
         async with lock:   # sensor and binary_sensor: one read for both
             if coordinator.data is None:
                 await coordinator.async_refresh()
-        if not coordinator.data:
-            return
-        panel = dr.async_get(hass).async_get_device(identifiers = {(DOMAIN, coordinator.serial_number)})
-        coordinator.panel_device_id = panel.id if panel else None
+            if not coordinator.data:
+                return
+            panel = dr.async_get(hass).async_get_device(identifiers = {(DOMAIN, coordinator.serial_number)})
+            coordinator.panel_device_id = panel.id if panel else None
+            _move_old_peripheral_devices(hass, entry, coordinator)
         entities = summary_entities(coordinator, platform) + peripheral_entities(coordinator, platform)
         if entities:
             async_add_entities(entities)

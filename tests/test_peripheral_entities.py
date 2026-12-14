@@ -1,4 +1,4 @@
-"""Peripheral devices (one per peripheral) and the summary device."""
+"""Peripheral entities, all inside the "Periferiche" device."""
 from types import SimpleNamespace
 
 from inim.prime.native.peripherals import Peripheral
@@ -15,12 +15,15 @@ EXPANSION = Peripheral("expansion", 1, None, "1.05", 12.4, False, None, {"status
 ISOLATOR = Peripheral("isolator", 1, None, None, 13.5, False, False)
 
 
-def test_device_per_peripheral():
+def test_peripheral_entities_in_one_device():
     coordinator = _coordinator({("keypad", 2): KEYPAD, ("expansion", 1): EXPANSION})
     volts = pe.PeripheralVoltageSensor(coordinator, KEYPAD)
     info = volts.device_info
-    assert info["name"] == "Tastiera 2 Tast. Garage" and info["model"] == "Tastiera"
-    assert info["sw_version"] == "5.20" and "via_device" not in info
+    assert info["name"] == "Periferiche" and info["identifiers"] == {(pe.DOMAIN, "SN1_peripherals")}
+    assert "via_device" not in info
+    assert volts.name == "Tastiera 2 Tast. Garage Tensione"
+    assert volts.extra_state_attributes == {"tipo": "Tastiera", "indirizzo": 2, "firmware": "5.20"}
+    assert pe.PeripheralTamperBinarySensor(coordinator, KEYPAD).name == "Tastiera 2 Tast. Garage Tamper"
     assert volts.native_value == 13.065 and volts.entity_registry_enabled_default is False
     assert volts.unique_id == "SN1_peripheral_keypad_2_voltage"
     coordinator.data = {}
