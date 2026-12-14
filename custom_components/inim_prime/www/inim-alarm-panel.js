@@ -5681,6 +5681,13 @@ class InimAlarmPanel extends HTMLElement {
       .map(([k, title]) => `<h2 class="gh">${this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
   }
 
+  // opening the Centrale page: status and power supply read now
+  _refreshStatus() {
+    const p = this._p;
+    if (!p?.entry_id || this._card) return;
+    this._hass?.connection.sendMessagePromise({ type: "inim_prime/refresh_status", entry_id: p.entry_id }).catch(() => {});
+  }
+
   _loadPeripherals(p, refresh = false) {
     const cur = this._per;
     if (cur?.loading) return;
@@ -6085,6 +6092,7 @@ class InimAlarmPanel extends HTMLElement {
         this._tabsScroll = Math.max(0, Math.min(x, bar.scrollWidth - bar.clientWidth));
       }
       this._tab = el.dataset.tab;
+      if (this._tab === "centrale") this._refreshStatus();
       // the settings are not a place to come back to
       if (this._tab !== "notifiche") try { localStorage.setItem("inim-panel-last-tab", this._tab); } catch (e) { /* no storage */ }
       this._sig = ""; this._maybeRender();

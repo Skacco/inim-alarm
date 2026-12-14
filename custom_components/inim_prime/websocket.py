@@ -80,6 +80,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_floorplans_get)
     websocket_api.async_register_command(hass, ws_floorplans_set)
     websocket_api.async_register_command(hass, ws_peripherals)
+    websocket_api.async_register_command(hass, ws_refresh_status)
     websocket_api.async_register_command(hass, ws_icons)
     websocket_api.async_register_command(hass, ws_set_icon)
 
@@ -312,6 +313,23 @@ async def ws_peripherals(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return
     connection.send_result(msg["id"], {"supported": True, "peripherals": [as_dict(p) for p in items]})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/refresh_status",
+    vol.Required("entry_id"): str,
+})
+@websocket_api.async_response
+async def ws_refresh_status(hass: HomeAssistant, connection, msg: dict) -> None:
+    """The Centrale page was opened: read status and power supply now."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        connection.send_error(msg["id"], "not_found", "Panel not loaded")
+        return
+    coordinator = entry.runtime_data.coordinators.system_faults
+    if coordinator is not None:
+        await coordinator.async_request_refresh()
+    connection.send_result(msg["id"], {})
 
 
 def _loaded_gateway(hass: HomeAssistant, connection, msg: dict):
