@@ -132,7 +132,8 @@ const EN = {
   "Collegamento sospeso": "Connection suspended",
   "Centrale in programmazione": "Panel being programmed",
   "Centrale non raggiungibile": "Panel not reachable",
-  "La centrale non risponde in questo momento (per esempio Prime/STUDIO è collegato o la connessione è appena caduta). Riprovo da solo tra poco.": "The panel is not answering right now (for example Prime/STUDIO is connected or the connection just dropped). Trying again shortly.",
+  "La centrale non risponde in questo momento, per esempio perché Prime/STUDIO è collegato o la connessione è appena caduta.": "The panel is not answering right now, for example because Prime/STUDIO is connected or the connection just dropped.",
+  "Riprovo da solo tra poco…": "Trying again shortly…",
   "fino alle": "until",
   "Collegamento con la centrale sospeso": "Connection with the panel suspended",
   "I valori mostrati sono gli ultimi letti e i comandi non vengono inviati.": "The values shown are the last ones read and commands are not sent.",
@@ -3080,9 +3081,13 @@ class InimAlarmPanel extends HTMLElement {
 
   // a read that failed because the panel was not reachable (Prime/STUDIO
   // connected, a short drop...): a plain sentence, the technical text below
-  _readError(err) {
-    return `<div class="muted">${t("La centrale non risponde in questo momento (per esempio Prime/STUDIO è collegato o la connessione è appena caduta). Riprovo da solo tra poco.")}</div>
-      <div class="muted nsmall">${esc(err)}</div>`;
+  _readError(what, err, refresh) {
+    return `<div class="card rerr" title="${esc(err)}">
+      <ha-icon icon="mdi:lan-pending"></ha-icon>
+      <div><b>${t(what)}</b>
+        <div class="muted">${t("La centrale non risponde in questo momento, per esempio perché Prime/STUDIO è collegato o la connessione è appena caduta.")}</div>
+        <div class="rretry"><span class="spin"></span>${t("Riprovo da solo tra poco…")}</div></div>
+      ${refresh}</div>`;
   }
 
   // armed/disarmed: the panel's scenario name, as on the keypad ("Acceso notte");
@@ -5704,7 +5709,7 @@ class InimAlarmPanel extends HTMLElement {
     const refresh = `<button class="small" data-iconrefresh ${ic.loading ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>${t("Aggiorna")}</button>`;
     if (!ic.items) {
       return ic.error
-        ? `<div class="card"><b>${t("Icone non lette")}</b>${this._readError(ic.error)}${refresh}</div>`
+        ? this._readError("Icone non lette", ic.error, refresh)
         : `<div class="card muted">${t("Lettura delle icone…")}</div>`;
     }
     const tiles = Object.keys(ic.items).map(Number).sort((a, b) => a - b).map((n) => {
@@ -5726,7 +5731,7 @@ class InimAlarmPanel extends HTMLElement {
     const refresh = `<button class="small" data-perrefresh ${per.loading ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>${t("Aggiorna")}</button>`;
     if (!items) {
       return per.error
-        ? `<div class="card"><b>${t("Periferiche non lette")}</b>${this._readError(per.error)}${refresh}</div>`
+        ? this._readError("Periferiche non lette", per.error, refresh)
         : `<div class="card muted">${t("Lettura delle periferiche…")}</div>`;
     }
     if (!items.length) return `<div class="card muted">${t("Nessuna periferica sul bus")}</div>`;
@@ -6441,6 +6446,10 @@ const STYLE = `
   .setgrid > .card, .setcol > .card { margin: 0 !important; }
   .setcol { display: flex; flex-direction: column; gap: 16px; }
   @media (max-width: 900px) { .setgrid { grid-template-columns: 1fr; } }
+  .rerr { display: flex; align-items: center; gap: 16px; }
+  .rerr > ha-icon { --mdc-icon-size: 40px; color: var(--warning-color, #ff9800); flex: none; }
+  .rerr > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .rretry { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary-text-color); }
   .suspbar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--error-color, #db4437); color: #fff; }
   .suspbar ha-icon { --mdc-icon-size: 28px; flex: none; }
   .suspbar span { flex: 1; }
