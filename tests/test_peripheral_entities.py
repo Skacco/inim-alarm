@@ -20,7 +20,7 @@ def test_device_per_peripheral():
     volts = pe.PeripheralVoltageSensor(coordinator, KEYPAD)
     info = volts.device_info
     assert info["name"] == "Tastiera 2 Tast. Garage" and info["model"] == "Tastiera"
-    assert info["sw_version"] == "5.20" and info["via_device"] == ("inim_prime", "SN1")
+    assert info["sw_version"] == "5.20" and "via_device" not in info
     assert volts.native_value == 13.065 and volts.entity_registry_enabled_default is False
     assert volts.unique_id == "SN1_peripheral_keypad_2_voltage"
     coordinator.data = {}

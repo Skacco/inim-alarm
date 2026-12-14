@@ -129,6 +129,10 @@ const EN = {
   "Usata da": "Used by",
   "Non usata da scenari, uscite o scorciatoie": "Not used by scenarios, outputs or shortcuts",
   "Scorciatoia": "Shortcut",
+  "Collegamento sospeso": "Connection suspended",
+  "Centrale in programmazione": "Panel being programmed",
+  "Centrale non raggiungibile": "Panel not reachable",
+  "La centrale non risponde in questo momento (per esempio Prime/STUDIO è collegato o la connessione è appena caduta). Riprovo da solo tra poco.": "The panel is not answering right now (for example Prime/STUDIO is connected or the connection just dropped). Trying again shortly.",
   "fino alle": "until",
   "Collegamento con la centrale sospeso": "Connection with the panel suspended",
   "I valori mostrati sono gli ultimi letti e i comandi non vengono inviati.": "The values shown are the last ones read and commands are not sent.",
@@ -3066,6 +3070,21 @@ class InimAlarmPanel extends HTMLElement {
 
   _s(id) { return id ? this._hass.states[id] : undefined; }
 
+  // the alarm entity is not available: say why instead of "unavailable"
+  _downInfo(p) {
+    const on = (id) => Boolean(id) && this._s(id)?.state === "on";
+    if (on(p?.panel?.link_suspend)) return { label: "Collegamento sospeso", color: "var(--warning-color, #ff9800)", icon: "mdi:lan-disconnect" };
+    if (on(p?.system?.flags?.programming)) return { label: "Centrale in programmazione", color: "var(--warning-color, #ff9800)", icon: "mdi:cog-sync" };
+    return { label: "Centrale non raggiungibile", color: "var(--disabled-text-color)", icon: "mdi:lan-pending" };
+  }
+
+  // a read that failed because the panel was not reachable (Prime/STUDIO
+  // connected, a short drop...): a plain sentence, the technical text below
+  _readError(err) {
+    return `<div class="muted">${t("La centrale non risponde in questo momento (per esempio Prime/STUDIO è collegato o la connessione è appena caduta). Riprovo da solo tra poco.")}</div>
+      <div class="muted nsmall">${esc(err)}</div>`;
+  }
+
   // armed/disarmed: the panel's scenario name, as on the keypad ("Acceso notte");
   // otherwise Home Assistant's own words ("Attivo notte"); arming, alarm...: ours
   _stateTitle(ap, info) {
@@ -3138,7 +3157,7 @@ class InimAlarmPanel extends HTMLElement {
     }
     const panelId = this._alarmId(p);
     const ap = this._s(panelId);
-    const info = STATE[ap?.state] || { label: ap ? ap.state : t("Non disponibile"), color: "var(--disabled-text-color)", icon: "mdi:shield-off" };
+    const info = STATE[ap?.state] || this._downInfo(p);
     const zones = p.zones || [];
     const open = zones.filter((z) => this._s(z.state)?.state === "on");
     const bypassed = zones.filter((z) => this._s(z.bypass)?.state === "on");
@@ -3470,7 +3489,7 @@ class InimAlarmPanel extends HTMLElement {
   _saver(p) {
     const ap = this._s(this._alarmId(p));
     if (!this._saving || ap?.state === "triggered") return "";
-    const info = STATE[ap?.state] || { label: t("Non disponibile"), color: "var(--disabled-text-color)", icon: "mdi:shield-off" };
+    const info = STATE[ap?.state] || this._downInfo(p);
     const now = new Date();
     const open = (p.zones || []).filter((z) => this._s(z.state)?.state === "on").length;
     const shift = (now.getMinutes() % 6) * 8 - 20;   // move a little every minute (no burn-in)
@@ -5660,7 +5679,7 @@ class InimAlarmPanel extends HTMLElement {
   _loadPeripherals(p, refresh = false) {
     const cur = this._per;
     if (cur?.loading) return;
-    if (!refresh && cur?.entry === p.entry_id && Date.now() - cur.at < 60000) return;
+    if (!refresh && cur?.entry === p.entry_id && Date.now() - cur.at < (cur.error ? 15000 : 60000)) return;
     this._per = { ...(cur?.entry === p.entry_id ? cur : {}), entry: p.entry_id, loading: true, at: Date.now() };
     this._hass.connection.sendMessagePromise({ type: "inim_prime/peripherals", entry_id: p.entry_id, refresh })
       .then((res) => { this._per = { entry: p.entry_id, at: Date.now(), items: res.peripherals || [] }; })
@@ -5671,11 +5690,11 @@ class InimAlarmPanel extends HTMLElement {
   // the panel's 80 icons: read once (on opening the tab), redrawn one by one
   _loadIcons(p, refresh = false) {
     const cur = this._icons;
-    if (cur?.loading || (!refresh && cur?.entry === p.entry_id && (cur.items || cur.error))) return;
+    if (cur?.loading || (!refresh && cur?.entry === p.entry_id && (cur.items || (cur.error && Date.now() - cur.at < 15000)))) return;
     this._icons = { entry: p.entry_id, loading: true };
     this._hass.connection.sendMessagePromise({ type: "inim_prime/icons", entry_id: p.entry_id })
       .then((res) => { this._icons = { entry: p.entry_id, items: res.icons || {}, users: res.users || {} }; })
-      .catch((err) => { this._icons = { entry: p.entry_id, error: err?.message || String(err) }; })
+      .catch((err) => { this._icons = { entry: p.entry_id, error: err?.message || String(err), at: Date.now() }; })
       .finally(() => { this._sig = ""; this._maybeRender(); });
   }
 
@@ -5685,7 +5704,7 @@ class InimAlarmPanel extends HTMLElement {
     const refresh = `<button class="small" data-iconrefresh ${ic.loading ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>${t("Aggiorna")}</button>`;
     if (!ic.items) {
       return ic.error
-        ? `<div class="card"><b>${t("Icone non lette")}</b><div class="muted">${esc(ic.error)}</div>${refresh}</div>`
+        ? `<div class="card"><b>${t("Icone non lette")}</b>${this._readError(ic.error)}${refresh}</div>`
         : `<div class="card muted">${t("Lettura delle icone…")}</div>`;
     }
     const tiles = Object.keys(ic.items).map(Number).sort((a, b) => a - b).map((n) => {
@@ -5706,7 +5725,7 @@ class InimAlarmPanel extends HTMLElement {
     const refresh = `<button class="small" data-perrefresh ${per.loading ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>${t("Aggiorna")}</button>`;
     if (!items) {
       return per.error
-        ? `<div class="card"><b>${t("Periferiche non lette")}</b><div class="muted">${esc(per.error)}</div>${refresh}</div>`
+        ? `<div class="card"><b>${t("Periferiche non lette")}</b>${this._readError(per.error)}${refresh}</div>`
         : `<div class="card muted">${t("Lettura delle periferiche…")}</div>`;
     }
     if (!items.length) return `<div class="card muted">${t("Nessuna periferica sul bus")}</div>`;

@@ -17,6 +17,7 @@ import asyncio
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import EntityCategory, UnitOfElectricPotential
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -37,6 +38,12 @@ def peripheral_label(kind: str, index: int, name: str | None) -> str:
     base = f"{KIND_NAMES.get(kind, kind.capitalize())} {index}"
     name = (name or "").strip()
     return f"{base} {name}" if name and name.lower() != base.lower() else base
+
+
+def _via_panel(coordinator) -> dict:
+    """The panel device as parent (its registry id, set by setup_peripheral_entities)."""
+    device_id = getattr(coordinator, "panel_device_id", None)
+    return {"via_device_id": device_id} if device_id else {}
 
 
 def status_bit(peripheral, which: int | None) -> bool | None:
@@ -68,7 +75,7 @@ class _PeripheralEntity(CoordinatorEntity):
             model = KIND_NAMES.get(peripheral.kind, peripheral.kind),
             manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
             sw_version = peripheral.firmware,
-            via_device = (DOMAIN, serial),
+            **_via_panel(coordinator),
         )
 
     @property
@@ -131,13 +138,13 @@ def peripheral_entities(coordinator, platform: str) -> list:
 # ----------------------------------------------------------------------
 # The summary device "Periferiche"
 # ----------------------------------------------------------------------
-def create_peripherals_device_info(serial_number: str) -> DeviceInfo:
+def create_peripherals_device_info(coordinator) -> DeviceInfo:
     return DeviceInfo(
-        identifiers = {(DOMAIN, f"{serial_number}_peripherals")},
+        identifiers = {(DOMAIN, f"{coordinator.serial_number}_peripherals")},
         name = "Periferiche",
         model = "Inim Periferiche",
         manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
-        via_device = (DOMAIN, serial_number),
+        **_via_panel(coordinator),
     )
 
 
@@ -148,7 +155,7 @@ class _SummaryEntity(CoordinatorEntity):
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.serial_number}_peripherals_{self._suffix}"
-        self._attr_device_info = create_peripherals_device_info(coordinator.serial_number)
+        self._attr_device_info = create_peripherals_device_info(coordinator)
 
     @property
     def _all(self) -> list:
@@ -270,6 +277,8 @@ def setup_peripheral_entities(hass, entry, async_add_entities, platform: str) ->
                 await coordinator.async_refresh()
         if not coordinator.data:
             return
+        panel = dr.async_get(hass).async_get_device(identifiers = {(DOMAIN, coordinator.serial_number)})
+        coordinator.panel_device_id = panel.id if panel else None
         entities = summary_entities(coordinator, platform) + peripheral_entities(coordinator, platform)
         if entities:
             async_add_entities(entities)
