@@ -1531,8 +1531,28 @@ class Walls3D {
     this.view = { yaw: -0.45, pitch: 0.95, zoom: 1 };
     this.canvas = document.createElement("canvas");
     this.canvas.className = "w3c";
-    const gl = this.gl = this.canvas.getContext("webgl", { antialias: true, alpha: true });
-    if (!gl) return;
+    this.gl = this.canvas.getContext("webgl", { antialias: true, alpha: true });
+    if (!this.gl) return;
+    // the screen went off / the browser took the 3D away: hide the zones (they
+    // would stay at stale places on a black canvas), rebuild when it is back
+    this.canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.lost = true;
+      this.host?.classList.add("w3lost");
+    });
+    this.canvas.addEventListener("webglcontextrestored", () => {
+      this.lost = false;
+      this._initGL();
+      this.src = null;   // upload everything again
+      this.host?.classList.remove("w3lost");
+      if (this._last) this.mount(...this._last);
+    });
+    this._initGL();
+    this._bind();
+  }
+
+  _initGL() {
+    const gl = this.gl;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); return p; };
     this.pWall = prog(`attribute vec3 p; attribute vec3 n; attribute vec3 c; uniform mat4 m; varying vec3 vc;
@@ -1541,7 +1561,6 @@ class Walls3D {
     this.pFloor = prog(`attribute vec3 p; attribute vec2 uv; uniform mat4 m; varying vec2 vu; void main(){ gl_Position = m * vec4(p, 1.0); vu = uv; }`,
       `precision mediump float; uniform sampler2D t; varying vec2 vu; void main(){ vec4 c = texture2D(t, vu); gl_FragColor = vec4(mix(c.rgb, vec3(1.0), 0.12), 1.0); }`);
     this.bWall = gl.createBuffer(); this.bGlass = gl.createBuffer(); this.bFan = gl.createBuffer(); this.bSens = gl.createBuffer(); this.bFloor = gl.createBuffer(); this.tex = gl.createTexture();
-    this._bind();
   }
 
   get ok() { return Boolean(this.gl); }
@@ -1551,8 +1570,12 @@ class Walls3D {
   // fans: the movement detectors, [{ id, x %, y %, dir (deg), on }]: the area each one covers
   async mount(host, plan, hot = [], fans = []) {
     if (!this.gl) return;
+    this._last = [host, plan, hot, fans];
     host.prepend(this.canvas);
+    if (this.host && this.host !== host) this.host.classList.remove("w3lost");
     this.host = host;
+    host.classList.toggle("w3lost", Boolean(this.lost));
+    if (this.lost) return;
     let hs = 5381; for (const ch of plan.walls?.edits || "") hs = (hs * 33 + ch.charCodeAt(0)) | 0;
     const src = `${plan.walls?.sens ?? ""}|${plan.walls?.color ?? ""}|${plan.walls?.tol ?? ""}|${hs}|${JSON.stringify(plan.walls?.fit || "")}|${plan.walls?.model?.walls?.length || 0}|${plan.walls?.model?.hidden || ""}|${plan.walls?.model?.glass || ""}|${JSON.stringify(plan.walls?.model?.columns || "")}|${JSON.stringify(plan.walls?.model?.stairs || "")}|${JSON.stringify(plan.walls?.model?.terraces || "")}|${JSON.stringify(plan.walls?.model?.pergolas || "")}|${JSON.stringify(plan.walls?.model?.fences || "")}|${(plan.walls?.clean || "").length}|${plan.walls?.hot || ""}|${JSON.stringify((plan.walls?.model?.rooms || []).map((r) => r.color || 0))}|${JSON.stringify(plan.walls?.model?.holes || "")}|${JSON.stringify(plan.walls?.model?.walls || []).length}:${(plan.walls?.model?.walls || []).flat().reduce((a, v) => (a * 31 + Math.round(v)) | 0, 0)}|${(plan.walls?.clean || "").slice(-40)}|${plan.image}|${plan.walls?.facade || ""}|${JSON.stringify(plan.walls?.floors || "")}|${JSON.stringify(plan.walls?.colors || "")}|${this.tall ? 1 : 0}`;
     // the look: the colour outside (the facade) and the floor of each room
@@ -5820,7 +5843,7 @@ const STYLE = `
   .pl-grid .pdot { width: 22px; height: 22px; }
   .pl-grid .pdot ha-icon { --mdc-icon-size: 13px; }
   /* 3D: the floors in perspective, one above the other; the dots stand up to face you */
-  .pl-3d { height: var(--ph, 600px); min-height: 360px; perspective: 3200px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  .pl-3d { height: var(--ph, 600px); min-height: 360px; perspective: 3200px; display: flex; align-items: center; justify-content: center; overflow: hidden; isolation: isolate;
     user-select: none; touch-action: none; position: relative; }
   .pl-3d .stage { position: relative; width: min(36%, calc(var(--ph, 600px) * .62)); aspect-ratio: 1.45; transform-style: preserve-3d;
     transform: scale(var(--zoom, 1)) rotateX(60deg) rotateZ(var(--rz, -28deg)); transition: transform .08s linear; cursor: grab; }
@@ -5854,7 +5877,8 @@ const STYLE = `
     .pl-3d .lname { font-size: 11px; padding: 1px 6px; }
   }
   /* Casa 3D: the canvas fills the room, the zones are placed on it by Walls3D */
-  .pl-w3 { position: relative; height: var(--ph, 600px); min-height: 360px; overflow: hidden; touch-action: none; user-select: none; }
+  .pl-w3 { position: relative; height: var(--ph, 600px); min-height: 360px; overflow: hidden; touch-action: none; user-select: none; isolation: isolate; }
+  .pl-w3.w3lost .pdot, .pl-w3.w3lost [data-fanrot] { visibility: hidden; }
   .pl-we { position: relative; height: var(--ph, 600px); min-height: 320px; touch-action: none; user-select: none; }
   .pl-we .wec { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
   .wedit .ptools { flex-wrap: wrap; gap: 8px; }

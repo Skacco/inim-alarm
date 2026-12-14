@@ -8,9 +8,10 @@ in the integration options, to the panel's own command outputs: one "open"
 and one "close" virtual output (e.g. "Apri tenda sala" / "Chiudi ... sala").
 
 Opening/closing sends a short pulse to that command output; the module does
-the rest. There is no stop command and no position feedback, so the cover
-exposes only open and close. The movement is simulated (SHUTTER_OPEN_S/CLOSE_S)
-so HA shows the shutter opening/closing instead of jumping.
+the rest. There is no stop command. With the native connection the real
+position is read from the module (it moves during the travel); otherwise the
+movement is simulated (SHUTTER_OPEN_S/CLOSE_S) so HA shows the shutter
+opening/closing instead of jumping.
 
 Only `set_output` is used -- the same safe operation as the output switches.
 """
@@ -219,9 +220,9 @@ class InimPrimeShutterCover(
     @property
     def supported_features(self) -> CoverEntityFeature:
         features = CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE
-        # any position when the module answers (experimental direct command),
-        # otherwise only the configured partial presets
-        if self._real or any(p not in (0, 100) for p in self._positions):
+        # the position slider when partial presets exist (the module itself
+        # takes no position: writing it makes the panel drop the connection)
+        if any(p not in (0, 100) for p in self._positions):
             features |= CoverEntityFeature.SET_POSITION
         return features
 
@@ -371,29 +372,7 @@ class InimPrimeShutterCover(
         await self._go_to(0)
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
-        target = int(kwargs[ATTR_POSITION])
-        if self._real and await self._direct(target):
-            return
         # Snap the requested position to the nearest configured command.
+        target = int(kwargs[ATTR_POSITION])
         nearest = min(self._positions, key = lambda p: abs(p - target))
         await self._go_to(nearest)
-
-    async def _direct(self, target: int) -> bool:
-        """Experimental: write the requested position into the module, then
-        check that the module took it. False -> use the command outputs."""
-        try:
-            await self.coordinator.gateway.set_shutter_target(self._module, target)
-        except Exception as err:  # noqa: BLE001 - fall back to the outputs
-            _LOGGER.warning("Shutter %d: direct position not accepted (%r), using the outputs", self._module, err)
-            return False
-        await asyncio.sleep(1.5)
-        state = await self.coordinator.gateway.shutter_state(self._module)
-        if state is None or state["target"] != target:
-            _LOGGER.warning("Shutter %d: the module did not take position %d (%s), using the outputs", self._module, target, state)
-            return False
-        _LOGGER.info("Shutter %d: direct position %d accepted (%s)", self._module, target, state)
-        self._position = state["position"]
-        self._moving = (1 if target > state["position"] else -1) if state["moving"] else 0
-        self.async_write_ha_state()
-        self._start_follow()
-        return True

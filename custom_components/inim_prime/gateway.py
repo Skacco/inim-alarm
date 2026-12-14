@@ -369,11 +369,6 @@ class InimPrimeGateway:
             return None
         return await self._native.shutter_state(module)
 
-    async def set_shutter_target(self, module: int, position: int) -> None:
-        if self._native is None:
-            raise ConnectionError("Native connection not configured")
-        await self._native.set_shutter_target(module, position)
-
     async def module_labels(self, count: int) -> dict[int, str]:
         """Domotic-module names from native memory ({module_number: name}).
 

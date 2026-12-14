@@ -34,6 +34,7 @@ SERVICE_FIND_BYTES = "debug_find_bytes"
 SERVICE_READ_STATUS = "debug_read_status"
 SERVICE_PRIMELAN_OUTPUTS = "debug_primelan_outputs"
 SERVICE_STOP = "debug_stop"
+SERVICE_BUS_QUERY = "debug_bus_query"
 # set by debug_stop: a running memory search ends at its next chunk
 _STOP = {"requested": False}
 _SNAPSHOTS: dict[tuple[int, int, int], bytes] = {}
@@ -82,6 +83,13 @@ FIND_BYTES_SCHEMA = vol.Schema({
 _STATUS_REQUESTS = {"system": (0x0D, 58), "power": (0x31, 52)}
 READ_STATUS_SCHEMA = vol.Schema({
     vol.Optional("what", default = "system"): vol.In(list(_STATUS_REQUESTS)),
+})
+# The query Prime/STUDIO sends to the isolators (operation 0x20, a message to
+# one bus device), here to any device type: only that query, with its
+# command (0x0D, "status" for the isolators), to see how other devices answer.
+BUS_QUERY_SCHEMA = vol.Schema({
+    vol.Required("bus_type"): vol.All(vol.Coerce(int), vol.Range(min = 0, max = 0x7F)),
+    vol.Required("index"): vol.All(vol.Coerce(int), vol.Range(min = 0, max = 0xFF)),
 })
 _FIND_CHUNK = 1024
 _FIND_CONTEXT = 24
@@ -229,6 +237,26 @@ async def _read_status(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
         "hex": data.hex(" "),
         "words": [int.from_bytes(data[i:i + 2], "little") for i in range(0, len(data) - 1, 2)],
     }
+
+
+async def _bus_query(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """The isolator status query, sent to one device of any bus type."""
+    from inim.prime.native import peripherals as per
+    from inim.prime.native.const import FrameOperation
+    native = _native_adapter(hass)
+    client = native._client
+    query = bytearray(per.isolator_payload(0))
+    query[4], query[5] = call.data["bus_type"], call.data["index"]
+
+    async def _exchange() -> bytes:
+        async with client._lock:
+            return await client._protocol.exchange_payload(
+                payload = bytes(query), operation = FrameOperation.COMMAND,
+                response_payload_length = per.ISOLATOR_LENGTH,
+            )
+    data = await native._call_with_reconnect(_exchange, resend_started_answer = False, kind = "debug")
+    end = len(data.rstrip(b"\x00"))
+    return {"hex": data[:max(end, 24)].hex(" ")}
 
 
 async def _read_block(read, address: int, length: int) -> bytes:
@@ -381,6 +409,7 @@ def async_register(hass: HomeAssistant) -> None:
         (SERVICE_READ_STATUS, _read_status, READ_STATUS_SCHEMA),
         (SERVICE_PRIMELAN_OUTPUTS, _primelan_outputs, vol.Schema({})),
         (SERVICE_STOP, _stop, vol.Schema({})),
+        (SERVICE_BUS_QUERY, _bus_query, BUS_QUERY_SCHEMA),
     ):
         async def _handler(call: ServiceCall, _h = handler) -> ServiceResponse:
             return await _h(hass, call)

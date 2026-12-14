@@ -670,6 +670,20 @@
     "debug_stop": {
       "name": "Debug: ferma ricerca",
       "description": "Ferma una ricerca in memoria (Debug: cerca byte in memoria) in corso; restituisce quello trovato fino a lì."
+    },
+    "debug_bus_query": {
+      "name": "Debug: interroga una periferica",
+      "description": "Protocollo Native: manda a una periferica del bus l'interrogazione di stato che Prime/STUDIO manda agli isolatori, e restituisce la risposta grezza (sola lettura).",
+      "fields": {
+        "bus_type": {
+          "name": "Tipo",
+          "description": "Tipo di periferica sul bus (8 = isolatore, 13 = modulo domotico)."
+        },
+        "index": {
+          "name": "Indice",
+          "description": "Numero della periferica, da 0."
+        }
+      }
     }
   },
   "selector": {

@@ -670,6 +670,20 @@
     "debug_stop": {
       "name": "Debug: stop search",
       "description": "Stop a running memory search (Debug: find bytes); it returns what it found so far."
+    },
+    "debug_bus_query": {
+      "name": "Debug: query a device",
+      "description": "Native protocol: sends a bus device the status query Prime/STUDIO sends to the isolators and returns the raw answer (read only).",
+      "fields": {
+        "bus_type": {
+          "name": "Type",
+          "description": "Bus device type (8 = isolator, 13 = home automation module)."
+        },
+        "index": {
+          "name": "Index",
+          "description": "Device number, from 0."
+        }
+      }
     }
   },
   "selector": {

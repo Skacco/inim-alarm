@@ -91,6 +91,16 @@ debug_read_status:
       selector:
         select:
           options: ["system", "power"]
+debug_bus_query:
+  fields:
+    bus_type:
+      required: true
+      selector:
+        number: {min: 0, max: 127, mode: box}
+    index:
+      required: true
+      selector:
+        number: {min: 0, max: 255, mode: box}
 set_timer_schedule:
   fields:
     timer:
