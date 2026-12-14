@@ -886,7 +886,8 @@ class NativeAdapter:
             return self._peripherals
 
         firmware, _ = self.panel_firmware_and_model
-        layout = per.PERIPHERAL_ADDRESSES.get((firmware or "").strip().split(".", 1)[0])
+        major = (firmware or "").strip().split(".", 1)[0]
+        layout = per.PERIPHERAL_ADDRESSES.get(major)
         if layout is None:
             self._peripherals = []
             return []
@@ -920,6 +921,14 @@ class NativeAdapter:
                                 extra = per.parse_nexus(raw)
                         except Exception as err:  # noqa: BLE001 - one device
                             _LOGGER.debug("Peripheral %s %d not read: %r", kind, index, err)
+                        if kind == "nexus":
+                            commands = await self._sms_commands(index)
+                            if commands:
+                                extra = {**(extra or {}), "sms_commands": commands}
+                        elif kind == "domotic":
+                            config = await self._domotic_config(major, index)
+                            if config:
+                                extra = {**(extra or {}), **config}
                     elif kind == "siren":
                         try:
                             fw = await self._read_memory(per.siren_address(index, per.SIREN_FIRMWARE_OFFSET), 1)
@@ -943,6 +952,39 @@ class NativeAdapter:
                 self._set_gsm(nexus)
             return found
         return await self._on_link(_do, "peripherals")
+
+    async def _domotic_config(self, major: str, index: int) -> dict | None:
+        """Function, mode and shutter times of a home automation module."""
+        base = per.DOMOTIC_CONFIG_ADDRESS.get(major)
+        if base is None:
+            return None
+        try:
+            raw = await self._read_memory(base + (index - 1) * per.DOMOTIC_CONFIG_LENGTH, per.DOMOTIC_CONFIG_LENGTH)
+        except Exception as err:  # noqa: BLE001 - optional detail
+            _LOGGER.debug("Home automation module %d settings not read: %r", index, err)
+            return None
+        return per.parse_domotic_config(raw)
+
+    async def _sms_commands(self, nexus_index: int) -> list[dict]:
+        """The Nexus SMS commands, with the scenario or output name."""
+        address = per.sms_commands_address(nexus_index)
+        size = per.SMS_COMMAND_COUNT * per.SMS_COMMAND_LENGTH
+        raw = b""
+        try:
+            while len(raw) < size:  # 128-byte reads, as Prime/STUDIO does
+                raw += await self._read_memory(address + len(raw), min(128, size - len(raw)))
+        except Exception as err:  # noqa: BLE001 - optional detail
+            _LOGGER.debug("SMS commands not read: %r", err)
+            return []
+        commands = per.parse_sms_commands(raw)
+        for cmd in commands:
+            target = cmd.get("target")
+            if cmd["action"] == "scenario":
+                cmd["target_name"] = (self._scenario_labels or {}).get(target) or f"Scenario {target + 1}"
+            elif cmd["action"] == "output":
+                output = self._outputs.get(target)
+                cmd["target_name"] = output.label if output else f"Uscita {target + 1}"
+        return commands
 
     async def _read_isolators(self) -> list:
         """The isolators: all 16 queried once, then only those that answered."""
@@ -1007,7 +1049,10 @@ class NativeAdapter:
         async def _do() -> UnifiedGSM | None:
             raw = await self._read_memory(per.info_address(0x06, nexus.index), per.NEXUS_INFO_LENGTH)
             firmware, voltage = per.parse_info(raw, "nexus")
-            fresh = replace(nexus, firmware = firmware, voltage = voltage, extra = per.parse_nexus(raw))
+            extra = per.parse_nexus(raw)
+            if (nexus.extra or {}).get("sms_commands"):
+                extra["sms_commands"] = nexus.extra["sms_commands"]
+            fresh = replace(nexus, firmware = firmware, voltage = voltage, extra = extra)
             self._peripherals = [fresh if p is nexus else p for p in self._peripherals]
             self._set_gsm(fresh)
             return self._gsm

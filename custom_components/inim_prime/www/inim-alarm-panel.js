@@ -309,6 +309,10 @@ const EN = {
   "Linea isolata": "Line isolated", "Guasto": "Fault", "Rete": "Network", "Credito": "Credit", "Anomalia": "Fault", "Segnale": "Signal", "Operatore": "Operator",
   "periferiche": "peripherals", "Aggiorna": "Refresh", "Lettura delle periferiche…": "Reading the peripherals…",
   "Periferiche non lette": "Peripherals not read", "Nessuna periferica sul bus": "No peripherals on the bus",
+  "Funzione": "Function", "Avvolgibile": "Shutter", "Luce": "Light", "Generica": "Generic", "Funzionamento": "Operation",
+  "Tapparella Smart": "Smart shutter", "1 pulsante e 1 relè": "1 button and 1 relay", "2 pulsanti e 2 relè": "2 buttons and 2 relays",
+  "Salita": "Up", "Discesa": "Down", "Tempo aggiuntivo": "Extra time", "Comandi SMS": "SMS commands",
+  "Inserimento": "Arming", "Attiva uscita": "Turn on output", "Ferma allarmi": "Stop alarms", "Cancella telefonate": "Cancel calls",
   "problema": "problem",
   "problemi": "problems",
   "controlli": "checks",
@@ -5074,11 +5078,22 @@ class InimAlarmPanel extends HTMLElement {
       x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
       x.technology ? `<span>${t("Rete")}</span><b>${esc(x.technology)}</b>` : "",
       kind === "nexus" ? `<span>${t("Credito")}</span><b>${x.credit ? esc(x.credit) : "—"}</b>` : "",
+      x.function ? `<span>${t("Funzione")}</span><b>${t({ shutter: "Avvolgibile", light: "Luce", generic: "Generica" }[x.function] || x.function)}</b>` : "",
+      x.mode ? `<span>${t("Funzionamento")}</span><b>${t({ smart_shutter: "Tapparella Smart", light_1_button_1_relay: "1 pulsante e 1 relè",
+        light_2_buttons_2_relays: "2 pulsanti e 2 relè" }[x.mode] || x.mode)}</b>` : "",
+      x.up_time != null ? `<span>${t("Salita")}</span><b>${num(x.up_time / 1000, 1)} s</b>` : "",
+      x.down_time != null ? `<span>${t("Discesa")}</span><b>${num(x.down_time / 1000, 1)} s</b>` : "",
+      x.extra_time ? `<span>${t("Tempo aggiuntivo")}</span><b>${num(x.extra_time / 1000, 1)} s</b>` : "",
     ].join("");
+    // Nexus: the SMS commands programmed in the panel (read only)
+    const action = (c) => ({ scenario: `${t("Inserimento")}: ${esc(c.target_name || "")}`, output: `${t("Attiva uscita")}: ${esc(c.target_name || "")}`,
+      stop_alarms: t("Ferma allarmi"), clear_calls: t("Cancella telefonate") }[c.action] || "—");
+    const sms = x.sms_commands?.length ? `<details class="psms"><summary>${t("Comandi SMS")} <i>${x.sms_commands.length}</i></summary>
+      ${x.sms_commands.map((c) => `<div class="smsr"><b>${esc(c.text)}</b><span>${action(c)}</span></div>`).join("")}</details>` : "";
     return `<div class="pcard ${x.fault ? "bad" : ""} ${x.states?.led ? "lit" : ""}">${mv}
       <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
         <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span>${star}</div>
-      ${states}${rows ? `<div class="pkv">${rows}</div>` : ""}</div>`;
+      ${states}${rows ? `<div class="pkv">${rows}</div>` : ""}${sms}</div>`;
   }
 
   _climateTab(p) {
@@ -6395,6 +6410,13 @@ const STYLE = `
   .pkv span { color: var(--secondary-text-color); }
   .pkv b { font-weight: 500; text-align: right; }
   .pkv i { font-style: normal; color: var(--secondary-text-color); font-weight: 400; }
+  .psms { margin-top: 8px; font-size: 13px; }
+  .psms summary { cursor: pointer; color: var(--secondary-text-color); }
+  .psms summary i { font-style: normal; opacity: .7; }
+  .smsr { display: flex; flex-direction: column; padding: 4px 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+  .smsr:first-of-type { margin-top: 6px; }
+  .smsr b { font-weight: 500; font-family: var(--code-font-family, monospace); }
+  .smsr span { color: var(--secondary-text-color); font-size: 12px; }
   .ttile { position: relative; padding: 14px; border-radius: 12px; cursor: pointer; background: var(--inim-card); border: 1px solid var(--divider-color); }
   .tname { font-size: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tval { font-size: 32px; font-weight: 300; margin-top: 4px; }
