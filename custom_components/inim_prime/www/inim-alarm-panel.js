@@ -3027,8 +3027,18 @@ class InimAlarmPanel extends HTMLElement {
     return ids.filter(Boolean);
   }
 
+  // the alarm sound follows the alarm entity on every update, whatever happens
+  // to the drawing (a render that is skipped or fails must not leave it ringing)
+  _updateBeep() {
+    const p = this._p;
+    const ap = p && this._s(this._alarmId(p));
+    this._beep(Boolean(!this._card && this._sound && ap?.state === "triggered" && !this._overlayHidden));
+  }
+
   _maybeRender() {
-    if (!this._hass || this._dragging || this.shadowRoot?.activeElement?.tagName === "SELECT") return;
+    if (!this._hass) return;
+    this._updateBeep();
+    if (this._dragging || this.shadowRoot?.activeElement?.tagName === "SELECT") return;
     const st = this._hass.states;
     this._busy.forEach((b, id) => {
       if (st[id]?.last_updated !== b.lu) this._busy.delete(id);          // the panel answered
@@ -3044,10 +3054,11 @@ class InimAlarmPanel extends HTMLElement {
     ].join("|");
     if (sig === this._sig) return;
     this._sig = sig;
-    this._render();
-    const p = this._p;
-    const ap = p && this._s(this._alarmId(p));
-    this._beep(Boolean(!this._card && this._sound && ap?.state === "triggered" && !this._overlayHidden));
+    try {
+      this._render();
+    } finally {
+      this._updateBeep();
+    }
   }
 
   _s(id) { return id ? this._hass.states[id] : undefined; }
