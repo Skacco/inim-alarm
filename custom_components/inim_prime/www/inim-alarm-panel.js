@@ -134,7 +134,9 @@ const EN = {
   "I valori mostrati sono gli ultimi letti e i comandi non vengono inviati.": "The values shown are the last ones read and commands are not sent.",
   "Riprendi": "Resume",
   "Collegamento con la centrale": "Connection with the panel",
-  "Prima di programmare o aggiornare la centrale con {app}, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.": "Before programming or updating the panel with {app}, suspend the connection: the integration stops reading and commanding the panel, and resumes by itself after the time chosen.",
+  "Prima di programmare o aggiornare la centrale, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.": "Before programming or updating the panel, suspend the connection: the integration stops reading and commanding the panel, and resumes by itself after the time chosen.",
+  "Sospendi integrazione": "Suspend the integration",
+  "Sospendi": "Suspend",
   "Riprende dopo": "Resumes after",
   "15 minuti": "15 minutes",
   "30 minuti": "30 minutes",
@@ -3618,10 +3620,11 @@ class InimAlarmPanel extends HTMLElement {
     const choices = durSt?.attributes?.options || [];
     return `<div class="card ncard">
       <h3><ha-icon icon="mdi:lan-disconnect"></ha-icon><span>${t("Collegamento con la centrale")}</span></h3>
-      <div class="nrow"><span><small>${t("Prima di programmare o aggiornare la centrale con {app}, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.").replace("{app}", p.family === "smartliving" ? "SmartLeague" : "Prime/STUDIO")}</small></span></div>
-      <div class="nrow"><ha-icon icon="mdi:timer-lock-open-outline"></ha-icon><span><b>${t("Riprende dopo")}</b></span>
-        ${choices.length ? `<select class="startsel" data-suspend-duration>${choices.map((o) => `<option value="${esc(o)}" ${o === durSt.state ? "selected" : ""}>${esc(t(o))}</option>`).join("")}</select>` : esc(t("1 ora"))}
-        <button class="suspbtn ${on ? "" : "red"}" data-suspend="${on ? "off" : "on"}">${t(on ? "Riprendi" : "Sospendi collegamento")}</button></div>
+      <div class="nrow"><ha-icon icon="${on ? "mdi:lan-disconnect" : "mdi:pause-circle-outline"}"></ha-icon>
+        <span><b>${t("Sospendi integrazione")}</b><br>
+          <small>${t("Prima di programmare o aggiornare la centrale, sospendi il collegamento: l'integrazione smette di leggere e di comandare la centrale e riprende da sola dopo il tempo scelto.")}</small></span>
+        ${on || !choices.length ? "" : `<select class="startsel" data-suspend-duration>${choices.map((o) => `<option value="${esc(o)}" ${o === durSt.state ? "selected" : ""}>${esc(t(o))}</option>`).join("")}</select>`}
+        <button class="suspbtn ${on ? "" : "red"}" data-suspend="${on ? "off" : "on"}">${t(on ? "Riprendi" : "Sospendi")}</button></div>
     </div>`;
   }
 
