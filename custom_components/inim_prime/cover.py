@@ -17,7 +17,10 @@ Only `set_output` is used -- the same safe operation as the output switches.
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
+import time
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.cover import (
@@ -27,6 +30,7 @@ from homeassistant.components.cover import (
     CoverEntityFeature,
 )
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
@@ -42,6 +46,14 @@ from .const import (
 )
 from .coordinators import InimPrimeOutputsUpdateCoordinator
 from .runtime_data import InimPrimeConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
+
+# Real position read from the Smart module (native): every so often when still,
+# about once a second while it moves.
+_POSITION_REFRESH = timedelta(seconds = 30)
+_FOLLOW_INTERVAL_S = 1.0
+_FOLLOW_MAX_S = 90
 
 # Default-named shutter-module motor terminals, e.g. "Mod.dom 01 T03" /
 # "ModDomot 08 T04". Used only to enumerate the shutter modules (one cover per
@@ -183,10 +195,11 @@ class InimPrimeShutterCover(
         # These Smart modules have no stop (INIM Home has none either): a
         # command runs the full travel and can't be interrupted. So only
         # open/close, plus the position slider when partial presets exist.
-        features = CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE
-        if any(p not in (0, 100) for p in self._positions):
-            features |= CoverEntityFeature.SET_POSITION
-        self._attr_supported_features = features
+        # Position read from the module (native, Smart modules): None until a
+        # read worked; then the cover shows the real position and movement.
+        self._real: bool = False
+        self._follow_task: asyncio.Task | None = None
+        self._unsub_refresh = None
 
         serial_number = coordinator.serial_number
         # Each shutter is one cover entity named after the shutter, all grouped
@@ -202,6 +215,63 @@ class InimPrimeShutterCover(
             manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
         )
 
+
+    @property
+    def supported_features(self) -> CoverEntityFeature:
+        features = CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE
+        # any position when the module answers (experimental direct command),
+        # otherwise only the configured partial presets
+        if self._real or any(p not in (0, 100) for p in self._positions):
+            features |= CoverEntityFeature.SET_POSITION
+        return features
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.hass.async_create_task(self._refresh())
+        self._unsub_refresh = async_track_time_interval(self.hass, self._periodic, _POSITION_REFRESH)
+
+    async def _periodic(self, _now) -> None:
+        if self._follow_task is None and self._travel_task is None:
+            await self._refresh()
+
+    async def _refresh(self) -> dict | None:
+        """Read the module; True position and movement when it answers."""
+        state = await self.coordinator.gateway.shutter_state(self._module)
+        if state is None:
+            return None
+        self._real = True
+        self._position = state["position"]
+        if state["moving"]:
+            self._moving = 1 if state["target"] > state["position"] else -1
+        else:
+            self._moving = 0
+        self.async_write_ha_state()
+        if state["moving"] and self._follow_task is None:
+            self._follow_task = self.hass.async_create_task(self._follow())
+        return state
+
+    async def _follow(self) -> None:
+        """Read the module about once a second until the shutter stops."""
+        began = time.monotonic()
+        try:
+            await asyncio.sleep(_FOLLOW_INTERVAL_S)
+            while time.monotonic() - began < _FOLLOW_MAX_S:
+                state = await self.coordinator.gateway.shutter_state(self._module)
+                if state is not None:
+                    self._position = state["position"]
+                    self._moving = (1 if state["target"] > state["position"] else -1) if state["moving"] else 0
+                    self.async_write_ha_state()
+                    # a command takes a moment to start the motor
+                    if not state["moving"] and time.monotonic() - began > 4:
+                        return
+                await asyncio.sleep(_FOLLOW_INTERVAL_S)
+        finally:
+            if self._follow_task is asyncio.current_task():
+                self._follow_task = None
+
+    def _start_follow(self) -> None:
+        if self._follow_task is None:
+            self._follow_task = self.hass.async_create_task(self._follow())
 
     @property
     def available(self) -> bool:
@@ -249,6 +319,11 @@ class InimPrimeShutterCover(
         if self._travel_task is not None:
             self._travel_task.cancel()
             self._travel_task = None
+        if self._real:
+            # the module tells where it is: follow it instead of estimating
+            await self._trigger(self._positions.get(position))
+            self._start_follow()
+            return
         start = self._position
         if start is None:
             # unknown: assume it starts from the other end
@@ -281,6 +356,10 @@ class InimPrimeShutterCover(
                 self._travel_task = None
 
     async def async_will_remove_from_hass(self) -> None:
+        if self._unsub_refresh is not None:
+            self._unsub_refresh()
+        if self._follow_task is not None:
+            self._follow_task.cancel()
         if self._travel_task is not None:
             self._travel_task.cancel()
         await super().async_will_remove_from_hass()
@@ -292,7 +371,29 @@ class InimPrimeShutterCover(
         await self._go_to(0)
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
-        # Snap the requested position to the nearest configured command.
         target = int(kwargs[ATTR_POSITION])
+        if self._real and await self._direct(target):
+            return
+        # Snap the requested position to the nearest configured command.
         nearest = min(self._positions, key = lambda p: abs(p - target))
         await self._go_to(nearest)
+
+    async def _direct(self, target: int) -> bool:
+        """Experimental: write the requested position into the module, then
+        check that the module took it. False -> use the command outputs."""
+        try:
+            await self.coordinator.gateway.set_shutter_target(self._module, target)
+        except Exception as err:  # noqa: BLE001 - fall back to the outputs
+            _LOGGER.warning("Shutter %d: direct position not accepted (%r), using the outputs", self._module, err)
+            return False
+        await asyncio.sleep(1.5)
+        state = await self.coordinator.gateway.shutter_state(self._module)
+        if state is None or state["target"] != target:
+            _LOGGER.warning("Shutter %d: the module did not take position %d (%s), using the outputs", self._module, target, state)
+            return False
+        _LOGGER.info("Shutter %d: direct position %d accepted (%s)", self._module, target, state)
+        self._position = state["position"]
+        self._moving = (1 if target > state["position"] else -1) if state["moving"] else 0
+        self.async_write_ha_state()
+        self._start_follow()
+        return True

@@ -730,6 +730,40 @@ class NativeAdapter:
         """Read raw panel memory (used e.g. for the module-name table)."""
         return await self._on_link(lambda: self._read_memory(address, length), "memory")
 
+    # Shutter modules ("Modulo tapparella Smart"): the module's status block
+    # (at its info record, 256 bytes) holds the position, 0..100. Matched on a
+    # module 1.05 by moving it from the INIM app: +0xB6 the current position
+    # (it moves during the travel), +0xBA where the last travel started,
+    # +0xBB the requested position, +0xBD bit 7 set while it moves.
+    _SHUTTER_STATUS_LENGTH = 256
+    _SHUTTER_POSITION, _SHUTTER_START, _SHUTTER_TARGET, _SHUTTER_FLAGS = 0xB6, 0xBA, 0xBB, 0xBD
+
+    async def shutter_state(self, module: int) -> dict | None:
+        """{position, target, moving} of a shutter module, None if not readable."""
+        address = per.info_address(0x0D, module)
+        try:
+            raw = await self._call_with_reconnect(
+                lambda: self._read_memory(address, self._SHUTTER_STATUS_LENGTH),
+                resend_started_answer = False, kind = "shutter",
+            )
+        except Exception as err:  # noqa: BLE001 - the cover falls back to its estimate
+            _LOGGER.debug("Shutter module %d status not read: %r", module, err)
+            return None
+        position, target = raw[self._SHUTTER_POSITION], raw[self._SHUTTER_TARGET]
+        if position > 100 or target > 100:
+            return None
+        return {"position": position, "target": target, "moving": bool(raw[self._SHUTTER_FLAGS] & 0x80)}
+
+    async def set_shutter_target(self, module: int, position: int) -> None:
+        """Experimental: write the requested position of a shutter module."""
+        if not 0 <= position <= 100:
+            raise ValueError(f"Invalid position {position}")
+        address = per.info_address(0x0D, module) + self._SHUTTER_TARGET
+        await self._call_with_reconnect(
+            lambda: self._write_memory(address, bytes([position])),
+            resend_started_answer = False, kind = "shutter",
+        )
+
     # ------------------------------------------------------------------
     # Thermostats (temperature sensors)
     # ------------------------------------------------------------------

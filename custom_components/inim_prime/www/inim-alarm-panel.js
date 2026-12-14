@@ -5107,9 +5107,6 @@ class InimAlarmPanel extends HTMLElement {
       x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",
       x.technology ? `<span>${t("Rete")}</span><b>${esc(x.technology)}</b>` : "",
       kind === "nexus" ? `<span>${t("Credito")}</span><b>${x.credit ? esc(x.credit) : "—"}</b>` : "",
-      x.function ? `<span>${t("Funzione")}</span><b>${t({ shutter: "Avvolgibile", light: "Luce", generic: "Generica" }[x.function] || x.function)}</b>` : "",
-      x.mode ? `<span>${t("Funzionamento")}</span><b>${t({ smart_shutter: "Tapparella Smart", light_1_button_1_relay: "1 pulsante e 1 relè",
-        light_2_buttons_2_relays: "2 pulsanti e 2 relè" }[x.mode] || x.mode)}</b>` : "",
     ].join("");
     // details in a popup (read only): shutter times, the Nexus SMS commands
     const key = `${kind}:${x.index}`;
@@ -5128,10 +5125,13 @@ class InimAlarmPanel extends HTMLElement {
       btns.push(`<button class="small" data-perinfo="${key}:sms"><ha-icon icon="mdi:message-text-outline"></ha-icon>${t("Comandi SMS")} (${x.sms_commands.length})</button>`);
     }
     const sms = btns.length ? `<div class="pbtns">${btns.join("")}</div>` : "";
+    // home automation modules: [FUNCTION] mode, on one line
+    const fun = x.function ? `<div class="pfun"><span class="ptag">${t({ shutter: "Avvolgibile", light: "Luce", generic: "Generica" }[x.function] || x.function)}</span>${
+      x.mode ? esc(t({ smart_shutter: "Tapparella Smart", light_1_button_1_relay: "1 pulsante e 1 relè", light_2_buttons_2_relays: "2 pulsanti e 2 relè" }[x.mode] || x.mode)) : ""}</div>` : "";
     return `<div class="pcard ${x.fault ? "bad" : ""} ${x.states?.led ? "lit" : ""}">${mv}
       <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
         <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span>${star}</div>
-      ${states}${rows ? `<div class="pkv">${rows}</div>` : ""}${sms}</div>`;
+      ${states}${fun}${rows ? `<div class="pkv">${rows}</div>` : ""}${sms}</div>`;
   }
 
   _climateTab(p) {
@@ -6454,6 +6454,9 @@ const STYLE = `
   .pkv b { font-weight: 500; text-align: right; }
   .pkv i { font-style: normal; color: var(--secondary-text-color); font-weight: 400; }
   .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .pfun { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .ptag { text-transform: uppercase; font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px;
+    color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 15%, transparent); }
   .ttile { position: relative; padding: 14px; border-radius: 12px; cursor: pointer; background: var(--inim-card); border: 1px solid var(--divider-color); }
   .tname { font-size: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tval { font-size: 32px; font-weight: 300; margin-top: 4px; }
