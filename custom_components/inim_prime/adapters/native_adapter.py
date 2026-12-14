@@ -321,6 +321,7 @@ class NativeAdapter:
         "_peripherals_at",
         "_isolators",
         "_gsm",
+        "_gsm_at",
         "_label_pointers",
         "_labels",
         "_scenario_labels",
@@ -382,6 +383,7 @@ class NativeAdapter:
         # isolator indexes that answered the first probe (None = not probed yet)
         self._isolators: list[int] | None = None
         self._gsm: UnifiedGSM | None = None
+        self._gsm_at: float = 0.0
         self._label_pointers: dict[str, int] | None = None
         self._labels: dict[tuple[str, int], str] = {}
         self._scenario_labels: dict[int, str] | None = None
@@ -938,12 +940,7 @@ class NativeAdapter:
             self._peripherals_at = time.monotonic()
             nexus = next((p for p in found if p.kind == "nexus"), None)
             if nexus is not None:
-                extra = nexus.extra or {}
-                self._gsm = UnifiedGSM(
-                    supply_voltage = nexus.voltage, firmware_version = nexus.firmware,
-                    operator = extra.get("operator"), signal_strength = extra.get("signal"),
-                    credit = extra.get("credit"),
-                )
+                self._set_gsm(nexus)
             return found
         return await self._on_link(_do, "peripherals")
 
@@ -988,9 +985,33 @@ class NativeAdapter:
             return None
         return any(p.kind == "nexus" for p in self._peripherals)
 
+    def _set_gsm(self, nexus) -> None:
+        extra = nexus.extra or {}
+        self._gsm = UnifiedGSM(
+            supply_voltage = nexus.voltage, firmware_version = nexus.firmware,
+            operator = extra.get("operator"), signal_strength = extra.get("signal"),
+            credit = extra.get("credit"),
+        )
+        self._gsm_at = time.monotonic()
+
     async def update_gsm(self) -> UnifiedGSM | None:
-        await self.update_peripherals(max_age = GSM_REFRESH)
-        return self._gsm
+        """The Nexus values: the whole peripheral list is read once (to know
+        whether there is a Nexus), then only the Nexus record every 5 minutes."""
+        if self._peripherals is None:
+            await self.update_peripherals()
+            return self._gsm
+        nexus = next((p for p in self._peripherals if p.kind == "nexus"), None)
+        if nexus is None or time.monotonic() - self._gsm_at < GSM_REFRESH:
+            return self._gsm
+
+        async def _do() -> UnifiedGSM | None:
+            raw = await self._read_memory(per.info_address(0x06, nexus.index), per.NEXUS_INFO_LENGTH)
+            firmware, voltage = per.parse_info(raw, "nexus")
+            fresh = replace(nexus, firmware = firmware, voltage = voltage, extra = per.parse_nexus(raw))
+            self._peripherals = [fresh if p is nexus else p for p in self._peripherals]
+            self._set_gsm(fresh)
+            return self._gsm
+        return await self._on_link(_do, "gsm")
 
     # ------------------------------------------------------------------
     # Scenarios, system faults and event log (see inim.prime.native.extras)
