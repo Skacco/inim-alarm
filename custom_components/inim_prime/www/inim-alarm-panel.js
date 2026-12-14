@@ -5711,7 +5711,8 @@ class InimAlarmPanel extends HTMLElement {
       const rows = ic.items[n];
       const empty = !rows.some((r) => r.includes("#"));
       const users = (ic.users || {})[n] || [];
-      const who = users.length ? `<em title="${esc(users.map(iconUserText).join("\n"))}"><span>${esc(users[0].kind === "shortcut" ? shortcutName(Number(users[0].name)) : users[0].name)}</span>${users.length > 1 ? `<b>+${users.length - 1}</b>` : ""}</em>` : "";
+      const who = users.length ? `<em title="${esc(users.map(iconUserText).join("\n"))}"><span>${esc(users[0].kind === "shortcut" ? shortcutName(Number(users[0].name))
+        : users[0].kind === "output_on" ? `${users[0].name} (ON)` : users[0].kind === "output_off" ? `${users[0].name} (OFF)` : users[0].name)}</span>${users.length > 1 ? `<b>+${users.length - 1}</b>` : ""}</em>` : "";
       return `<button class="itile ${empty ? "empty" : ""} ${users.length ? "used" : ""}" data-iconedit="${n}">${iconSvg(rows)}<span>${n}</span>${who}</button>`;
     }).join("");
     return `<div class="hint"><ha-icon icon="mdi:image-edit-outline"></ha-icon><span>${t("Le icone che la centrale mostra sulle tastiere. Toccane una per ridisegnarla: viene scritta nella centrale quando premi Salva.")}</span></div>
