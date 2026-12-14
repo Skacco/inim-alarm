@@ -229,10 +229,6 @@
               "scenario": "Fill in to use the disarm scenario; leave empty to turn all partitions off.",
               "scenario_method": "With “Scenario” only the scenario number is used; with “Partitions” the modes set on the partitions below are used."
             }
-          },
-          "shutters": {
-            "name": "Roller shutters",
-            "description": "For each shutter (numbered by its Mod.dom module) give it an optional name (also used as the cover name, e.g. \"Sala\") and choose the panel command output that opens it and the one that closes it (e.g. \"Apri tenda sala\" / \"Chiudi ... sala\"). The Smart module runs the full travel from a single trigger and has no stop. You can also set 25/50/75% commands (partial-open outputs) to enable the position slider, which snaps to the nearest one. Leave empty to leave a shutter unmapped."
           }
         }
       },
@@ -324,7 +320,6 @@
           "params": "General parameters",
           "scan": "Scan intervals",
           "alarm": "Alarm panel",
-          "shutters": "Roller shutters",
           "port_check": "🌐 Check Native port",
           "save_exit": "💾 Save and exit",
           "port_check_smartliving": "🌐 Check SmartLAN port"
@@ -452,10 +447,6 @@
           "scenarios": "How often Home Assistant reads which scenario is active.",
           "line_resistances": "Recommended 30000 ms. 0 = off, at least 5000 ms. Creates the «Terminali» device with the resistance (kΩ) and state of every wired terminal."
         }
-      },
-      "shutters": {
-        "title": "Roller shutters",
-        "description": "For each shutter choose the panel command output that opens it and the one that closes it (e.g. \"Apri tenda sala\" / \"Chiudi tenda sala\"). The Smart module runs the full travel from a single trigger: there is no stop, but while it is moving you can send another command and the shutter immediately takes the new one. You can also set 25/50/75% commands (partial-open outputs) to enable the position slider, which snaps to the nearest one. Leave empty to leave a shutter unmapped."
       },
       "cmd_detail": {
         "title": "Alarm · {command}",

@@ -1,7 +1,5 @@
 from __future__ import annotations
 import logging
-import time
-import re
 from typing import Any
 
 import voluptuous as vol
@@ -16,20 +14,14 @@ from ..port_exposure import async_port_reachable, port_check_result_text
 from ..models.line_resistances import LINE_RESISTANCES_SCAN_INTERVAL_MIN
 from ..const import NATIVE_PORT_CHECK_SERVER_DEFAULT, PLANCIA_README_URL
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
-from ..const import SHUTTER_COMMAND_FIELDS
 from .models import ConfigOptions, extract_command_partitions
 from ..entry_data import get_entry_options, get_entry_data
-from ..cover import discover_shutters, _SHUTTER_LABEL
+from ..cover import _SHUTTER_LABEL
 from .schemas import (
     build_scan_intervals_schema,
     build_general_params_schema,
-    build_shutters_schema,
     build_alarm_partitions_schema,
 )
-
-# A shutter section key looks like "01 · TENDA SALA": the leading number is the
-# module, used to store the mapping (so renaming the module can't lose it).
-_SECTION_KEY = re.compile(r"^(\d{1,3})\s*·")
 
 # Same wording and order as Home Assistant's alarm card. These labels are
 # built in code (menus with dynamic labels and dropdown options can't use the
@@ -90,8 +82,8 @@ _SCAN_INTERVAL_KEYS = frozenset(
 class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
     """Menu-driven options flow with a single final save.
 
-    The main menu lists general parameters, scan intervals, the alarm panel and
-    (when present) shutters, plus "Save and exit". Every section edits an
+    The main menu lists general parameters, scan intervals and the alarm panel,
+    plus "Save and exit". Every section edits an
     in-memory copy of the options and returns to this menu; nothing is written to
     the entry until "Save and exit". Going back (or closing with the X) therefore
     never persists a half-made change -- there is one clear save and one clear
@@ -136,6 +128,8 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
         # Normalise the alarm maps to plain mutable dicts for in-place edits.
         opts[OptionsKey.ALARM_PANEL] = dict(opts.get(OptionsKey.ALARM_PANEL) or {})
         opts[OptionsKey.ALARM_PANEL_NATIVE] = dict(opts.get(OptionsKey.ALARM_PANEL_NATIVE) or {})
+        # the old per-shutter command outputs: shutters are moved directly now
+        opts.pop("shutter_commands", None)
         self._pending = opts
         self._loaded = True
 
@@ -155,10 +149,6 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
         options = ["params", "scan"]
         if self._has_native or self._has_primelan:
             options.append("alarm")
-        # "Tapparelle" only when the panel actually has shutter modules.
-        shutters, _ = self._shutter_context()
-        if shutters:
-            options.append("shutters")
         if self._has_native_prime:
             options.append("port_check")
         if self._has_smartliving:
@@ -335,7 +325,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             ))
         else:
             disarm_options = options
-        _, output_choices = self._shutter_context()
+        output_choices = self._output_choices()
         partitions = self._partition_choices()
         schema: dict = {}
         for cmd in commands:
@@ -376,7 +366,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
         """PrimeLAN-only variant of the alarm form (same logic, own texts)."""
         return await self.async_step_alarm_form(user_input)
 
-    # --- General parameters (no intervals, no alarm, no shutters) -------
+    # --- General parameters (no intervals, no alarm) -------
     async def async_step_params(self, user_input: dict[str, Any] | None = None):
         self._load()
         errors: dict[str, str] = {}
@@ -531,40 +521,6 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             )
         return "\n".join(lines)
 
-    # --- Shutters (only shown when the panel has shutter modules) -------
-    async def async_step_shutters(self, user_input: dict[str, Any] | None = None):
-        self._load()
-        shutters, output_choices = self._shutter_context()
-        if user_input is not None:
-            shutter_commands = _extract_shutter_commands(dict(user_input))
-            if shutter_commands:
-                self._pending[OptionsKey.SHUTTER_COMMANDS] = shutter_commands
-            else:
-                self._pending.pop(OptionsKey.SHUTTER_COMMANDS, None)
-            return await self.async_step_init()
-
-        module_names: dict[int, str] = {}
-        if shutters:
-            gateway = self.config_entry.runtime_data.gateway
-            started = time.monotonic()
-            try:
-                module_names = await gateway.module_labels(max(shutters))
-            except Exception:  # noqa: BLE001 - names are cosmetic
-                module_names = {}
-            _LOGGER.debug(
-                "Shutters form: module names ready in %.2fs", time.monotonic() - started
-            )
-
-        schema = vol.Schema(
-            build_shutters_schema(
-                shutters=shutters,
-                output_choices=output_choices,
-                module_names=module_names,
-                current_options=self._config_options(),
-            )
-        )
-        return self.async_show_form(step_id="shutters", data_schema=schema, last_step=False)
-
     # --- Per-command routers -------------------------------------------
     async def async_step_cmd_disarm(self, user_input=None):
         return await self._enter_command(OptionsKey.AlarmPanel.DISARM)
@@ -604,7 +560,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             self._scenarios.pop(self._cmd, None)
             return await self.async_step_alarm()
 
-        _, output_choices = self._shutter_context()
+        output_choices = self._output_choices()
         schema = build_alarm_partitions_schema(
             self._cmd, self._natives.get(self._cmd),
             self._partition_choices(), output_choices,
@@ -639,7 +595,6 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             show_hidden_outputs=o.get("show_hidden_outputs"),
             output_user=o.get("output_user"),
             hide_unused_partitions=o.get("hide_unused_partitions"),
-            shutter_commands=o.get("shutter_commands"),
             realtime_push=o.get("realtime_push"),
             webhook_allow_remote=o.get("webhook_allow_remote"),
             alarm_pin_panel=o.get("alarm_pin_panel"),
@@ -667,17 +622,14 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             key=lambda item: item[0],
         )
 
-    def _shutter_context(self) -> tuple[list[int], list[tuple[int, str]]]:
+    def _output_choices(self) -> list[tuple[int, str]]:
+        """The outputs the alarm commands can activate (shutter motor relays left out)."""
         runtime = getattr(self.config_entry, "runtime_data", None)
         gateway = getattr(runtime, "gateway", None) if runtime else None
         if gateway is None:
-            return [], []
-        all_outputs = dict(getattr(gateway, "all_outputs", None) or {})
+            return []
         outputs = dict(getattr(gateway, "outputs", None) or {})
-        if not all_outputs:
-            return [], []
-        shutters = sorted(discover_shutters(all_outputs))
-        choices = sorted(
+        return sorted(
             (
                 (oid, (o.label or f"Output {oid}"))
                 for oid, o in outputs.items()
@@ -685,28 +637,3 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             ),
             key=lambda item: item[1].lower(),
         )
-        return shutters, choices
-
-
-def _extract_shutter_commands(data: dict) -> dict:
-    """Pull the per-shutter sections out of the submitted options and return
-    {"<module>": {"open": id, "close": id}} (filled fields only)."""
-    result: dict[str, dict[str, int]] = {}
-    for key in list(data.keys()):
-        match = _SECTION_KEY.match(key)
-        if not match or not isinstance(data[key], dict):
-            continue
-        section = data.pop(key)
-        module = str(int(match.group(1)))
-        commands: dict[str, int] = {}
-        for kind in SHUTTER_COMMAND_FIELDS:
-            value = section.get(kind)
-            if value in (None, ""):
-                continue
-            try:
-                commands[kind] = int(value)
-            except (TypeError, ValueError):
-                continue
-        if commands:
-            result[module] = commands
-    return result

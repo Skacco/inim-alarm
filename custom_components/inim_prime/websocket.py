@@ -75,6 +75,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_floorplans_get)
     websocket_api.async_register_command(hass, ws_floorplans_set)
     websocket_api.async_register_command(hass, ws_peripherals)
+    websocket_api.async_register_command(hass, ws_icons)
+    websocket_api.async_register_command(hass, ws_set_icon)
 
     @callback
     def _listener(event: Event) -> None:
@@ -304,6 +306,62 @@ async def ws_peripherals(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return
     connection.send_result(msg["id"], {"supported": True, "peripherals": [as_dict(p) for p in items]})
+
+
+def _loaded_gateway(hass: HomeAssistant, connection, msg: dict):
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        connection.send_error(msg["id"], "not_found", "Panel not loaded")
+        return None
+    return entry.runtime_data.gateway
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/icons",
+    vol.Required("entry_id"): str,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_icons(hass: HomeAssistant, connection, msg: dict) -> None:
+    """The panel's 80 icons, each as 16 rows of 20 characters ("#" lit, "." not)."""
+    from inim.prime.native.icons import icon_to_text
+    gateway = _loaded_gateway(hass, connection, msg)
+    if gateway is None:
+        return
+    if not gateway.supports_icons:
+        connection.send_result(msg["id"], {"supported": False, "icons": {}})
+        return
+    try:
+        icons = await gateway.icons()
+    except Exception as err:  # noqa: BLE001 - shown in the panel
+        connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
+        return
+    connection.send_result(msg["id"], {
+        "supported": True, "icons": {str(n): icon_to_text(icon) for n, icon in icons.items()},
+    })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/set_icon",
+    vol.Required("entry_id"): str,
+    vol.Required("number"): vol.All(int, vol.Range(min = 1, max = 80)),
+    # 16 rows of 20 characters, "#" = lit pixel
+    vol.Required("rows"): vol.All([vol.All(str, vol.Length(min = 20, max = 20))], vol.Length(min = 16, max = 16)),
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_icon(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Draw one icon on the panel; answers with the icon read back."""
+    from inim.prime.native.icons import icon_from_text, icon_to_text
+    gateway = _loaded_gateway(hass, connection, msg)
+    if gateway is None:
+        return
+    try:
+        icon = await gateway.set_icon(msg["number"], icon_from_text(msg["rows"]))
+    except Exception as err:  # noqa: BLE001 - shown in the panel
+        connection.send_error(msg["id"], "write_failed", str(err) or type(err).__name__)
+        return
+    connection.send_result(msg["id"], {"number": msg["number"], "rows": icon_to_text(icon) if icon else msg["rows"]})
 
 
 @websocket_api.websocket_command({

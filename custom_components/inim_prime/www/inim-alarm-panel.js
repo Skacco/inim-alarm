@@ -122,6 +122,16 @@ const eventKind = (type) => {
 
 // texts are written in Italian; other languages get English
 const EN = {
+  "Icone": "Icons",
+  "Icona": "Icon",
+  "Icone non lette": "Icons not read",
+  "Lettura delle icone…": "Reading the icons…",
+  "Le icone che la centrale mostra sulle tastiere. Toccane una per ridisegnarla: viene scritta nella centrale quando premi Salva.": "The icons the panel shows on the keypads. Tap one to redraw it: it is written to the panel when you press Save.",
+  "Tocca un pixel per accenderlo o spegnerlo; trascina per disegnare. A destra l'icona in grande e come la vedi sulla tastiera.": "Tap a pixel to turn it on or off; drag to draw. On the right, the icon enlarged and as the keypad shows it.",
+  "Icona salvata nella centrale": "Icon saved to the panel",
+  "Svuota": "Clear",
+  "Inverti": "Invert",
+  "Specchia": "Mirror",
   "Manuale": "Manual",
   "Giornaliero": "Daily",
   "Settimanale": "Weekly",
@@ -881,6 +891,155 @@ const InimTimerDialog = {
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// ---------- icon editor: the panel's 20 x 16 icons, drawn pixel by pixel ----------
+const ICON_W = 20, ICON_H = 16;
+// one SVG path of the lit pixels (rows of "#" / ".")
+const iconPath = (rows) => {
+  let d = "";
+  (rows || []).forEach((row, y) => { for (let x = 0; x < ICON_W; x++) if (row[x] === "#") d += `M${x} ${y}h1v1h-1z`; });
+  return d;
+};
+// the icon as the keypad shows it: dark pixels on the display's light background
+const iconSvg = (rows, cls = "") => `<svg class="isvg ${cls}" viewBox="-1 -1 ${ICON_W + 2} ${ICON_H + 2}" shape-rendering="crispEdges">
+  <rect x="-1" y="-1" width="${ICON_W + 2}" height="${ICON_H + 2}" rx="1.2" fill="#c8d4b0"/><path d="${iconPath(rows)}" fill="#1f2a1c"/></svg>`;
+const InimIconDialog = {
+  el: null, hass: null, entry: null, no: 0, px: null, orig: null, undo: [], painting: false, paintTo: true,
+  saving: false, msg: "", onSaved: null,
+  open(hass, entry, no, rows, onSaved) {
+    this.hass = hass; this.entry = entry; this.no = no; this.onSaved = onSaved;
+    this.px = (rows || []).map((r) => [...r].map((c) => c === "#"));
+    while (this.px.length < ICON_H) this.px.push(Array(ICON_W).fill(false));
+    this.orig = this.px.map((r) => [...r]); this.undo = []; this.saving = false; this.msg = "";
+    if (!this.el) {
+      this.el = document.createElement("dialog");
+      this.el.className = "inim-idlg2";
+      document.body.appendChild(this.el);
+      this.el.addEventListener("click", (e) => this.click(e));
+      this.el.addEventListener("cancel", (e) => { e.preventDefault(); this.close(); });
+      // press on a pixel: it flips, and dragging paints the others the same way
+      this.el.addEventListener("pointerdown", (e) => {
+        const c = e.target.closest("[data-p]");
+        if (!c || this.saving) return;
+        e.preventDefault();
+        const [x, y] = c.dataset.p.split(",").map(Number);
+        this.snap();
+        this.painting = true; this.paintTo = !this.px[y][x];
+        try { this.el.querySelector(".grid")?.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
+        this.set(x, y);
+      });
+      this.el.addEventListener("pointermove", (e) => {
+        if (!this.painting) return;
+        const g = this.el.querySelector(".grid");
+        if (!g) return;
+        const r = g.getBoundingClientRect();
+        const x = Math.floor(((e.clientX - r.left) / r.width) * ICON_W), y = Math.floor(((e.clientY - r.top) / r.height) * ICON_H);
+        if (x >= 0 && x < ICON_W && y >= 0 && y < ICON_H) this.set(x, y);
+      });
+      const stop = () => { if (this.painting) { this.painting = false; this.draw(); } };
+      this.el.addEventListener("pointerup", stop);
+      this.el.addEventListener("pointercancel", stop);
+    }
+    this.draw();
+    if (!this.el.open) { try { this.el.showModal(); } catch (e) { this.el.setAttribute("open", ""); } }
+  },
+  close() { this.el?.close(); },
+  rows() { return this.px.map((r) => r.map((b) => (b ? "#" : ".")).join("")); },
+  dirty() { return this.rows().join() !== this.orig.map((r) => r.map((b) => (b ? "#" : ".")).join("")).join(); },
+  snap() { this.undo.push(this.px.map((r) => [...r])); if (this.undo.length > 50) this.undo.shift(); },
+  set(x, y) {
+    if (this.px[y][x] === this.paintTo) return;
+    this.px[y][x] = this.paintTo;
+    this.el.querySelector(`[data-p="${x},${y}"]`)?.classList.toggle("on", this.paintTo);
+    const pv = this.el.querySelector(".pv");
+    if (pv) pv.innerHTML = iconSvg(this.rows(), "big") + iconSvg(this.rows(), "real");
+  },
+  shift(dx, dy) {
+    this.px = Array.from({ length: ICON_H }, (_, y) => Array.from({ length: ICON_W }, (_, x) => {
+      const sx = x - dx, sy = y - dy;
+      return sx >= 0 && sx < ICON_W && sy >= 0 && sy < ICON_H ? this.px[sy][sx] : false;
+    }));
+  },
+  click(e) {
+    if (e.target === this.el) return this.close();
+    const b = e.target.closest("[data-a]");
+    if (!b || this.saving) return;
+    const a = b.dataset.a;
+    if (a === "x") return this.close();
+    if (a === "save") return this.save();
+    if (a === "undo") { if (this.undo.length) this.px = this.undo.pop(); return this.draw(); }
+    if (a === "reset") { this.snap(); this.px = this.orig.map((r) => [...r]); return this.draw(); }
+    this.snap();
+    if (a === "clear") this.px = this.px.map((r) => r.map(() => false));
+    if (a === "invert") this.px = this.px.map((r) => r.map((v) => !v));
+    if (a === "flip") this.px = this.px.map((r) => [...r].reverse());
+    if (a === "left") this.shift(-1, 0);
+    if (a === "right") this.shift(1, 0);
+    if (a === "up") this.shift(0, -1);
+    if (a === "down") this.shift(0, 1);
+    this.msg = ""; this.draw();
+  },
+  async save() {
+    if (!this.dirty()) { this.msg = t("Nessuna modifica"); return this.draw(); }
+    this.saving = true; this.msg = t("Salvataggio…"); this.draw();
+    try {
+      const res = await this.hass.connection.sendMessagePromise({ type: "inim_prime/set_icon", entry_id: this.entry, number: this.no, rows: this.rows() });
+      this.px = (res.rows || this.rows()).map((r) => [...r].map((c) => c === "#"));
+      this.orig = this.px.map((r) => [...r]); this.undo = [];
+      this.saving = false; this.msg = `✓ ${t("Icona salvata nella centrale")}`; this.draw();
+      this.onSaved?.(this.no, this.rows());
+    } catch (err) {
+      this.saving = false; this.msg = `${t("Comando non riuscito")}: ${err?.message || err}`; this.draw();
+    }
+  },
+  draw() {
+    const rows = this.rows();
+    const cells = this.px.map((r, y) => r.map((v, x) => `<i data-p="${x},${y}" class="${v ? "on" : ""}"></i>`).join("")).join("");
+    const tool = (a, icon, label) => `<button class="tb" data-a="${a}" title="${t(label)}"><ha-icon icon="${icon}"></ha-icon><span>${t(label)}</span></button>`;
+    this.el.innerHTML = `<style>
+      dialog.inim-idlg2 { border: none; border-radius: 20px; padding: 16px; width: min(96vw, 560px); max-height: 94vh; overflow-y: auto; box-sizing: border-box;
+        background: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1c)));
+        color: var(--primary-text-color, #fff); box-shadow: 0 10px 40px rgba(0,0,0,.5); font-family: var(--ha-font-family-body, Roboto, sans-serif); }
+      dialog.inim-idlg2::backdrop { background: rgba(0,0,0,.55); }
+      .inim-idlg2 button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .inim-idlg2 button[disabled] { opacity: .5; pointer-events: none; }
+      .inim-idlg2 .hd { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+      .inim-idlg2 .nm { flex: 1; font-size: 18px; font-weight: 600; }
+      .inim-idlg2 .x { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--secondary-text-color, #aaa); }
+      .inim-idlg2 .grid { display: grid; grid-template-columns: repeat(${ICON_W}, 1fr); gap: 1px; padding: 6px; border-radius: 10px;
+        background: #b4c29a; touch-action: none; user-select: none; aspect-ratio: ${ICON_W + 0.6} / ${ICON_H + 0.6}; }
+      .inim-idlg2 .grid i { display: block; background: #c8d4b0; border-radius: 2px; cursor: crosshair; }
+      .inim-idlg2 .grid i.on { background: #1f2a1c; }
+      .inim-idlg2 .grid i:nth-child(${ICON_W}n + 11) { box-shadow: -1px 0 0 rgba(31,42,28,.25); }
+      .inim-idlg2 .row2 { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+      .inim-idlg2 .pv { display: flex; align-items: flex-end; gap: 12px; }
+      .inim-idlg2 .isvg.big { width: 84px; } .inim-idlg2 .isvg.real { width: 34px; }
+      .inim-idlg2 .hint { font-size: 12px; color: var(--secondary-text-color, #aaa); flex: 1; }
+      .inim-idlg2 .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+      .inim-idlg2 .tb { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px;
+        background: color-mix(in srgb, var(--primary-text-color, #fff) 8%, transparent); --mdc-icon-size: 18px; }
+      .inim-idlg2 .tb:active { background: var(--primary-color, #03a9f4); color: #fff; }
+      .inim-idlg2 .ft { position: sticky; bottom: -16px; margin: 14px -16px -16px; padding: 12px 16px; display: flex; align-items: center; gap: 10px;
+        background: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1c))); border-top: 1px solid var(--divider-color, #333); }
+      .inim-idlg2 .msg { flex: 1; font-size: 13px; color: var(--secondary-text-color, #aaa); }
+      .inim-idlg2 .save { padding: 10px 22px; border-radius: 999px; font-weight: 600; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+      .inim-idlg2 .undo { padding: 10px 16px; border-radius: 999px; font-weight: 500; color: var(--primary-color, #03a9f4); }
+      @media (max-width: 460px) { .inim-idlg2 .tb span { display: none; } }
+    </style>
+    <div class="hd"><ha-icon icon="mdi:image-edit-outline"></ha-icon><div class="nm">${t("Icona")} ${this.no}</div>
+      <button class="x" data-a="x" title="${t("Chiudi")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
+    <div class="grid">${cells}</div>
+    <div class="row2"><div class="pv">${iconSvg(rows, "big")}${iconSvg(rows, "real")}</div>
+      <div class="hint">${t("Tocca un pixel per accenderlo o spegnerlo; trascina per disegnare. A destra l'icona in grande e come la vedi sulla tastiera.")}</div></div>
+    <div class="tools">
+      ${tool("undo", "mdi:undo", "Indietro")}${tool("clear", "mdi:eraser", "Svuota")}${tool("invert", "mdi:invert-colors", "Inverti")}
+      ${tool("flip", "mdi:flip-horizontal", "Specchia")}${tool("left", "mdi:arrow-left", "Sinistra")}${tool("right", "mdi:arrow-right", "Destra")}
+      ${tool("up", "mdi:arrow-up", "Su")}${tool("down", "mdi:arrow-down", "Giù")}
+    </div>
+    <div class="ft"><div class="msg">${esc(this.msg || (this.dirty() ? t("Modifiche da salvare") : ""))}</div>
+      <button class="undo" data-a="reset" ${this.saving || !this.dirty() ? "disabled" : ""}>${t("Annulla")}</button>
+      <button class="save" data-a="save" ${this.saving || !this.dirty() ? "disabled" : ""}>${t(this.saving ? "Salvataggio…" : "Salva")}</button></div>`;
+  },
+};
 // ---------- thermostat popup: mode, season, manual set point and the hourly programs ----------
 // Kept outside the panel (like the timer popup) so re-renders do not reset the program being drawn.
 const THERMO_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -2874,7 +3033,7 @@ class InimAlarmPanel extends HTMLElement {
     if (this._card || !this._tabs(p).some((t) => t.id === this._tab)) this._tab = "allarme";
     if (this._tab !== "allarme") {
       const body = { zone: () => this._zonesTab(p), uscite: () => this._outputsTab(p, true), clima: () => this._climateTab(p), timer: () => this._timersTab(p), camere: () => this._camerasTab(p), piantina: () => this._planTab(p), notifiche: () => this._notifyTab(p),
-        radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p) }[this._tab]();
+        radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p) }[this._tab]();
       root.innerHTML = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}">${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
       this._fitLog();
       this._placeCards();
@@ -3377,6 +3536,8 @@ class InimAlarmPanel extends HTMLElement {
       const perBad = this._per?.entry === p.entry_id ? (this._per.items || []).filter((x) => x.fault).length : 0;
       tabs.push({ id: "periferiche", label: "Periferiche", icon: "mdi:lan", badge: perBad });
     }
+    // the panel's icons (native), to redraw them: admins only
+    if (flags.length && this._hass.user?.is_admin) tabs.push({ id: "icone", label: "Icone", icon: "mdi:image-edit-outline" });
     // settings: everyone (the sound of this device); notifications and tabs only for admins
     tabs.push({ id: "notifiche", label: "Impostazioni", icon: "mdi:cog-outline" });
     if (all) return tabs;
@@ -5366,6 +5527,35 @@ class InimAlarmPanel extends HTMLElement {
       .finally(() => { this._sig = ""; this._maybeRender(); });
   }
 
+  // the panel's 80 icons: read once (on opening the tab), redrawn one by one
+  _loadIcons(p, refresh = false) {
+    const cur = this._icons;
+    if (cur?.loading || (!refresh && cur?.entry === p.entry_id && (cur.items || cur.error))) return;
+    this._icons = { entry: p.entry_id, loading: true };
+    this._hass.connection.sendMessagePromise({ type: "inim_prime/icons", entry_id: p.entry_id })
+      .then((res) => { this._icons = { entry: p.entry_id, items: res.icons || {} }; })
+      .catch((err) => { this._icons = { entry: p.entry_id, error: err?.message || String(err) }; })
+      .finally(() => { this._sig = ""; this._maybeRender(); });
+  }
+
+  _iconsTab(p) {
+    this._loadIcons(p);
+    const ic = this._icons || {};
+    const refresh = `<button class="small" data-iconrefresh ${ic.loading ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>${t("Aggiorna")}</button>`;
+    if (!ic.items) {
+      return ic.error
+        ? `<div class="card"><b>${t("Icone non lette")}</b><div class="muted">${esc(ic.error)}</div>${refresh}</div>`
+        : `<div class="card muted">${t("Lettura delle icone…")}</div>`;
+    }
+    const tiles = Object.keys(ic.items).map(Number).sort((a, b) => a - b).map((n) => {
+      const rows = ic.items[n];
+      const empty = !rows.some((r) => r.includes("#"));
+      return `<button class="itile ${empty ? "empty" : ""}" data-iconedit="${n}">${iconSvg(rows)}<span>${n}</span></button>`;
+    }).join("");
+    return `<div class="hint"><ha-icon icon="mdi:image-edit-outline"></ha-icon><span>${t("Le icone che la centrale mostra sulle tastiere. Toccane una per ridisegnarla: viene scritta nella centrale quando premi Salva.")}</span></div>
+      <div class="igrid">${tiles}</div><div style="margin-top:10px">${refresh}</div>`;
+  }
+
   _periphTab(p) {
     this._loadPeripherals(p);
     const per = this._per || {};
@@ -5563,6 +5753,17 @@ class InimAlarmPanel extends HTMLElement {
       if (this._p) this._loadPeripherals(this._p, true);
       this._sig = ""; this._maybeRender();
     });
+    root.querySelector("[data-iconrefresh]")?.addEventListener("click", (e) => {
+      e.stopPropagation(); if (this._p) this._loadIcons(this._p, true); this._sig = ""; this._maybeRender();
+    });
+    root.querySelectorAll("[data-iconedit]").forEach((el) => el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const n = Number(el.dataset.iconedit), p = this._p;
+      if (!p || !this._icons?.items) return;
+      InimIconDialog.open(this._hass, p.entry_id, n, this._icons.items[n], (no, rows) => {
+        if (this._icons?.items) { this._icons.items[no] = rows; this._sig = ""; this._maybeRender(); }
+      });
+    }));
     root.querySelectorAll("[data-thermo]").forEach((el) => el.addEventListener("click", (e) => {
       if (e.target.closest("[data-fav], .mv, [data-press]")) return;
       e.stopPropagation();
@@ -6775,6 +6976,13 @@ const STYLE = `
   .tname { font-size: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tval { font-size: 32px; font-weight: 300; margin-top: 4px; }
   .tval span { font-size: 16px; color: var(--secondary-text-color); margin-left: 2px; }
+  .igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+  .itile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px 8px;
+    border-radius: 12px; background: var(--inim-card); border: 1px solid var(--divider-color); }
+  .itile:hover { border-color: var(--primary-color); }
+  .itile .isvg { width: 60px; display: block; }
+  .itile span { font-size: 12px; color: var(--secondary-text-color); }
+  .itile.empty { opacity: .55; }
   .tmode { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500;
     background: color-mix(in srgb, var(--secondary-text-color) 14%, transparent); color: var(--secondary-text-color); }
   .tmode.heat { color: #ef6c00; background: color-mix(in srgb, #ef6c00 14%, transparent); }

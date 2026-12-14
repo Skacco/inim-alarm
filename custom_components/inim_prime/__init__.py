@@ -45,8 +45,6 @@ from .const import (
     PANEL_LOG_EVENTS_SCAN_INTERVAL_NATIVE_DEFAULT,
     TIMERS_SCAN_INTERVAL_DEFAULT,
     THERMOSTATS_SCAN_INTERVAL_DEFAULT,
-    SHUTTER_FIELD_OPEN,
-    SHUTTER_FIELD_CLOSE,
 )
 from .coordinators import (
     InimPrimeGSMUpdateCoordinator,
@@ -568,7 +566,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     _remove_old_connectivity_entities(hass, entry)
     _remove_stale_number_entities(hass, entry)
     _remove_old_grouped_devices(hass, entry)
-    _remove_unmapped_shutter_covers(hass, entry, inim_gateway)
     _remove_stale_line_entities(hass, entry)
     # After the stale-entity cleanups above, drop any optional grouping device
     # (Timer, Uscite, Tapparelle, Termostati) now left without entities.
@@ -622,10 +619,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     warm_module_names = inim_gateway.supports_timers
 
     async def _warm_module_names() -> None:
-        """Read the names of all shutter modules once, so the Options shutters
-        form finds them ready instead of reading them (slowly, behind the
-        polling) when it is opened. The cover platform only reads the mapped
-        ones, which may be fewer."""
+        """Read the names of all shutter modules once (the covers are named
+        after them), ahead of the cover platform."""
         started = time.monotonic()
         shutters = discover_shutters(dict(inim_gateway.all_outputs or {}))
         if not shutters:
@@ -660,30 +655,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     from .sidebar import async_update_sidebar
     await async_update_sidebar(hass)
     return True
-
-
-def _remove_unmapped_shutter_covers(hass: HomeAssistant, entry: InimPrimeConfigEntry, gateway) -> None:
-    """Drop cover entities for shutters that aren't mapped (no open/close command).
-
-    An unmapped shutter can't be driven, so the cover platform no longer creates
-    it; remove any left over from before it was unmapped so it doesn't linger as
-    an unavailable entity."""
-    from .cover import discover_shutters, _shutter_commands
-
-    mapping = _shutter_commands(entry)
-    mapped = {
-        module for module in discover_shutters(dict(gateway.all_outputs or {}))
-        if mapping.get(module, {}).get(SHUTTER_FIELD_OPEN) is not None
-        and mapping.get(module, {}).get(SHUTTER_FIELD_CLOSE) is not None
-    }
-    prefix = f"{entry.data['serial_number']}_shutter_"
-    entity_registry = er.async_get(hass)
-    for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
-        if entity.domain != "cover" or not entity.unique_id.startswith(prefix):
-            continue
-        module = entity.unique_id[len(prefix):]
-        if module.isdigit() and int(module) not in mapped:
-            entity_registry.async_remove(entity.entity_id)
 
 
 def _remove_stale_line_entities(hass: HomeAssistant, entry: InimPrimeConfigEntry) -> None:

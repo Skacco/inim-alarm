@@ -229,10 +229,6 @@
               "scenario": "Compila per usare lo scenario di disinserimento; lascia vuoto per spegnere tutte le aree.",
               "scenario_method": "Con «Scenario» conta solo il numero scenario; con «Aree» contano le modalità impostate sulle aree qui sotto."
             }
-          },
-          "shutters": {
-            "name": "Tapparelle",
-            "description": "Per ogni tapparella (numerata dal suo modulo Mod.dom) dai un nome opzionale (usato anche come nome della cover, es. \"Sala\") e scegli l'uscita comando che la apre e quella che la chiude (es. \"Apri tenda sala\" / \"Chiudi ... sala\"). Il modulo Smart esegue l'intera corsa da un singolo impulso e non ha stop. Puoi anche impostare i comandi 25/50/75% (uscite di apertura parziale) per abilitare lo slider di posizione, che si allinea al valore più vicino. Lascia vuoto per non mappare una tapparella."
           }
         }
       },
@@ -324,7 +320,6 @@
           "params": "Parametri generali",
           "scan": "Intervalli di scansione",
           "alarm": "Pannello allarme",
-          "shutters": "Tapparelle",
           "port_check": "🌐 Controlla porta Native",
           "save_exit": "💾 Salva ed esci",
           "port_check_smartliving": "🌐 Controlla porta SmartLAN"
@@ -452,10 +447,6 @@
           "scenarios": "Ogni quanto Home Assistant legge quale scenario è attivo.",
           "line_resistances": "Consigliato 30000 ms. 0 = disattivato, minimo 5000 ms. Crea il dispositivo «Terminali» con la resistenza (kΩ) e lo stato di ogni terminale cablato."
         }
-      },
-      "shutters": {
-        "title": "Tapparelle",
-        "description": "Per ogni tapparella scegli l'uscita comando che la apre e quella che la chiude (es. \"Apri tenda sala\" / \"Chiudi tenda sala\"). Il modulo Smart esegue l'intera corsa da un singolo impulso: non c'è uno stop, ma durante la corsa puoi inviare un altro comando e la tapparella prende subito il nuovo comando. Puoi anche impostare i comandi 25/50/75% (uscite di apertura parziale) per abilitare lo slider di posizione, che si allinea al valore più vicino. Lascia vuoto per non mappare una tapparella."
       },
       "cmd_detail": {
         "title": "Allarme · {command}",

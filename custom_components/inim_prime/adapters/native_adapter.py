@@ -827,6 +827,16 @@ class NativeAdapter:
             self._thermostat_programs = {**self._thermostat_programs, index: program}
         return program
 
+    # The panel's 80 icons (the keypads' pictures, 20 x 16 pixels): read on
+    # demand for the icon editor, drawn one at a time.
+    async def icons(self) -> dict:
+        return await self._call_with_reconnect(self._client.get_icons, resend_started_answer = False, kind = "icons")
+
+    async def set_icon(self, number: int, pixels):
+        return await self._call_command(
+            lambda: self._client.set_icon(number, pixels), ("icon", number),
+        )
+
     # Shutter modules: straight to a position (0/25/50/75/100) with the SDK's
     # "activate multiple outputs" command, as the Inim app does.
     async def set_shutter_position(self, module: int, position: int) -> None:

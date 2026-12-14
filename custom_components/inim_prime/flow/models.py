@@ -84,7 +84,6 @@ class ConfigOptions:
     show_hidden_outputs: bool | None = None
     output_user: int | None = None
     hide_unused_partitions: bool | None = None
-    shutter_commands: dict | None = None
     realtime_push: bool | None = None
     webhook_allow_remote: bool | None = None
     alarm_pin_panel: bool | None = None
@@ -127,8 +126,6 @@ class ConfigOptions:
             options["show_hidden_outputs"] = self.show_hidden_outputs
         if self.hide_unused_partitions is not None:
             options["hide_unused_partitions"] = self.hide_unused_partitions
-        if self.shutter_commands:
-            options["shutter_commands"] = self.shutter_commands
         return options
 
 class ScanIntervalsDefault(TypedDict):

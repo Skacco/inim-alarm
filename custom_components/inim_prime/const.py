@@ -133,18 +133,6 @@ SCENARIOS_SCAN_INTERVAL_PRIMELAN_DEFAULT: Final[int] = 10000
 PRIMELAN_SCAN_INTERVAL_BOTH_DEFAULT: Final[int] = 60000
 TIMERS_SCAN_INTERVAL_DEFAULT: Final[int] = 10000
 
-# Roller shutters ("tapparelle"): Smart modules driven via their motor relays
-# (terminal T04 = open, T03 = close). Full-travel times are the panel's own
-# programmed values; HA estimates position from them. The extra margin is held
-# at the end of a full open/close to recalibrate to 0 % / 100 %.
-# Length of the trigger pulse sent to a shutter command output; the Smart
-# module runs the full travel on its own from that pulse.
-SHUTTER_PULSE_MS: Final[int] = 500
-# full open / close travel of a shutter (the times programmed in the panel), used only
-# for the on-screen movement
-SHUTTER_OPEN_S: Final[float] = 17.0
-SHUTTER_CLOSE_S: Final[float] = 16.5
-
 # Domotic-module description table (native memory): one 16-byte label per
 # module, module 1 first. Used to auto-name the shutters ("TENDA SALA", ...).
 # Found by decrypting a Prime/STUDIO "Moduli domotici" read.
@@ -190,14 +178,6 @@ NATIVE_REMOTE_LABEL: Final[str] = "Da remoto"
 SCENARIOS_SCAN_INTERVAL_NATIVE_DEFAULT: Final[int] = 2000
 SYSTEM_FAULTS_SCAN_INTERVAL_NATIVE_DEFAULT: Final[int] = 10000
 PANEL_LOG_EVENTS_SCAN_INTERVAL_NATIVE_DEFAULT: Final[int] = 10000
-
-# Per-shutter option field labels (shown as the field names in the options form,
-# and stored as the keys of the shutter command mapping).
-SHUTTER_FIELD_OPEN = "Aperto"
-SHUTTER_FIELD_CLOSE = "Chiuso"
-# Partial-open preset field label -> position percent.
-SHUTTER_PRESET_FIELDS = {"1/4": 25, "1/2": 50, "3/4": 75}
-SHUTTER_COMMAND_FIELDS = (SHUTTER_FIELD_OPEN, SHUTTER_FIELD_CLOSE, *SHUTTER_PRESET_FIELDS)
 
 # shown at the end of the setup and of the options (dashboard reminder)
 PLANCIA_README_URL: Final[str] = "https://github.com/Skacco/inim-prime#pannello-allarme"

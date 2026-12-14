@@ -380,6 +380,21 @@ class InimPrimeGateway:
         await self._native.set_shutter_position(module, position)
 
     @property
+    def supports_icons(self) -> bool:
+        """The panel's icon table (native only)."""
+        return self._native is not None
+
+    async def icons(self) -> dict:
+        if self._native is None:
+            raise InimPrimeFeatureNotSupportedError("Icons require Native")
+        return await self._native.icons()
+
+    async def set_icon(self, number: int, pixels):
+        if self._native is None:
+            raise InimPrimeFeatureNotSupportedError("Icons require Native")
+        return await self._native.set_icon(number, pixels)
+
+    @property
     def thermostat_programs(self) -> dict:
         """{index: ThermostatProgram} (native only): mode, season, set points."""
         return self._native.thermostat_programs if self._native is not None else {}
