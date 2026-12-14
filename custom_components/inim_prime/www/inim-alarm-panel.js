@@ -5646,6 +5646,7 @@ class InimAlarmPanel extends HTMLElement {
           <ha-icon icon="${bad ? "mdi:alert-circle" : "mdi:shield-check"}"></ha-icon>
           <b>${bad ? `${bad} ${t(bad === 1 ? "problema" : "problemi")}` : t("Nessun problema")}</b>
           <span class="muted">${all.length} ${t("controlli")}</span>
+          ${this._tab === "centrale" && !this._card ? `<button class="small" data-sysrefresh ${this._sysRefreshing ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>${t("Aggiorna")}</button>` : ""}
           <ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}" style="color:var(--secondary-text-color)"></ha-icon></div>
           ${items.length ? `<div class="sgrid">${items.join("")}</div>` : ""}
           ${(p.faults || []).some(on) && p.panel.reset_memories ? `<button class="small" data-press="${esc(p.panel.reset_memories)}">${t("Cancella memorie")}</button>` : ""}`;
@@ -5684,8 +5685,10 @@ class InimAlarmPanel extends HTMLElement {
   // opening the Centrale page: status and power supply read now
   _refreshStatus() {
     const p = this._p;
-    if (!p?.entry_id || this._card) return;
-    this._hass?.connection.sendMessagePromise({ type: "inim_prime/refresh_status", entry_id: p.entry_id }).catch(() => {});
+    if (!p?.entry_id || this._card || this._sysRefreshing) return;
+    this._sysRefreshing = true; this._sig = ""; this._maybeRender();
+    this._hass?.connection.sendMessagePromise({ type: "inim_prime/refresh_status", entry_id: p.entry_id }).catch(() => {})
+      .finally(() => { this._sysRefreshing = false; this._sig = ""; this._maybeRender(); });
   }
 
   _loadPeripherals(p, refresh = false) {
@@ -5923,6 +5926,10 @@ class InimAlarmPanel extends HTMLElement {
       e.stopPropagation();
       InimCoverDialog.open(this._hass, el.dataset.cover || el.dataset.more);
     }));
+    root.querySelector("[data-sysrefresh]")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._refreshStatus();
+    });
     root.querySelector("[data-perrefresh]")?.addEventListener("click", (e) => {
       e.stopPropagation();
       if (this._p) this._loadPeripherals(this._p, true);
