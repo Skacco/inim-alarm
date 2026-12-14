@@ -87,13 +87,17 @@ _FIND_CHUNK = 1024
 _FIND_CONTEXT = 24
 
 
-def _native_client(hass: HomeAssistant):
+def _native_adapter(hass: HomeAssistant):
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         gateway = getattr(entry.runtime_data, "gateway", None)
         native = getattr(gateway, "_native", None) if gateway else None
         if native is not None:
-            return native._client
+            return native
     raise ServiceValidationError("No loaded Inim entry with the native protocol")
+
+
+def _native_client(hass: HomeAssistant):
+    return _native_adapter(hass)._client
 
 
 def _memory_reader(hass: HomeAssistant, bank: int):
@@ -103,11 +107,13 @@ def _memory_reader(hass: HomeAssistant, bank: int):
         gateway = getattr(entry.runtime_data, "gateway", None)
         native = getattr(gateway, "_native", None) if gateway else None
         if native is not None:
-            client = native._client
-
             async def _native_read(address: int, length: int) -> bytes:
-                async with client._lock:
-                    return await client._protocol.read_memory(address, length)
+                # through the integration's own link, like every other read:
+                # it waits for a connection pause to end and reconnects
+                return await native._call_with_reconnect(
+                    lambda: native._read_memory(address, length),
+                    resend_started_answer = False, kind = "debug",
+                )
             return _native_read
         smartliving = getattr(gateway, "_smartliving", None) if gateway else None
         if smartliving is not None:
@@ -207,14 +213,18 @@ async def _read_memory(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
 async def _read_status(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     """The raw answer of a read-only status request, to map its bytes."""
     from inim.prime.native.const import FrameOperation
-    client = _native_client(hass)
+    native = _native_adapter(hass)
+    client = native._client
     operation, length = _STATUS_REQUESTS[call.data["what"]]
-    async with client._lock:
-        data = await client._protocol.exchange_payload(
-            payload = operation.to_bytes(4, "little") + b"\x00",
-            operation = FrameOperation.COMMAND,
-            response_payload_length = length,
-        )
+
+    async def _exchange() -> bytes:
+        async with client._lock:
+            return await client._protocol.exchange_payload(
+                payload = operation.to_bytes(4, "little") + b"\x00",
+                operation = FrameOperation.COMMAND,
+                response_payload_length = length,
+            )
+    data = await native._call_with_reconnect(_exchange, resend_started_answer = False, kind = "debug")
     return {
         "hex": data.hex(" "),
         "words": [int.from_bytes(data[i:i + 2], "little") for i in range(0, len(data) - 1, 2)],
