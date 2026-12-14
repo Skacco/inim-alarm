@@ -1,6 +1,6 @@
 ## Novità 1.6.0
 
-- **Pannello Allarme**: nuova voce **Allarme** nella barra laterale, una pagina fatta apposta per l'allarme che segue il tema di Home Assistant e va bene su computer, telefono e tablet a parete. Schede **Dashboard**, **Zone**, **Piantina**, **Uscite**, **Termostati**, **Timer**, **Periferiche**, **Telecamere**, **Radio**, **Terminali** e **Impostazioni**. Si nasconde o si rinomina in *Parametri generali*. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b9/README.md#pannello-allarme).
+- **Pannello Allarme**: nuova voce **Allarme** nella barra laterale, una pagina fatta apposta per l'allarme che segue il tema di Home Assistant e va bene su computer, telefono e tablet a parete. Schede **Dashboard**, **Zone**, **Piantina**, **Uscite**, **Termostati**, **Timer**, **Periferiche**, **Telecamere**, **Radio**, **Terminali** e **Impostazioni**. Si nasconde o si rinomina in *Parametri generali*. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b10/README.md#pannello-allarme).
 - **Dashboard**: stato con chi ha inserito e da quanto, pulsanti da tenere premuti (con tastierino se c'è il PIN), aree, zone aperte (quelle escluse in grigio), memorie, esclusioni e guasti in riquadri che si chiudono, la Casa 3D con le telecamere, i preferiti con la ⭐ (uscite, tapparelle, termostati, telecamere, rilevatori radio, terminali, periferiche, stato della centrale, batteria e alimentatore) da riordinare, il registro eventi e gli ultimi 7 giorni.
 - **Timer** (Prime): gli orari programmati si leggono e si modificano dalla scheda **Timer**: fasce per giorno, timer astronomici (scostamento da alba e tramonto) ed eccezioni, con i pulsanti per copiare un giorno da martedì a venerdì o su tutta la settimana. I timer sono nell'ordine della centrale.
 - **Periferiche** (Prime Native, firmware 4 e 5): nuova scheda con tastiere, espansioni, lettori, moduli domotici, sonde di temperatura, sirene, isolatori e Nexus, con firmware, tensione e stato come in Prime/STUDIO. Le sirene mostrano gli stati IN e LED, gli isolatori la corrente. Ogni periferica si può mettere in Dashboard con la ⭐.
@@ -13,13 +13,37 @@
 - **SmartLAN/SI con criptazione**: nuova casella *Criptazione dati* nel modulo della SmartLAN/SI, per le schede su cui è attiva in SmartLeague.
 - **Allarme in corso**: schermata rossa a tutto schermo con la zona, la telecamera dal vivo e la foto scattata nel momento dell'allarme; compare anche sopra le plance con una card Inim.
 - **Piantina**: un'immagine per piano con zone e telecamere colorate in tempo reale; impaginazioni un piano, uno grande e gli altri piccoli, tutti affiancati, piani impilati in 3D e **Casa 3D**.
-- **Casa 3D**: la casa in 3D, da girare e ingrandire, con le stanze che diventano rosse e i rilevatori con il loro fascio. Si modifica piano per piano: muri, finestre e porte di vari tipi, basculante, scale, terrazze, pompeiane, recinzioni con cancelli, colori e pavimenti. Si parte dalla piantina, da un progetto **ArchiFacile** o **Sweet Home 3D** (un piano per ogni livello, senza bisogno di immagini) o da un foglio bianco su cui disegnarla. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b9/README.md#casa-3d).
+- **Casa 3D**: la casa in 3D, da girare e ingrandire, con le stanze che diventano rosse e i rilevatori con il loro fascio. Si modifica piano per piano: muri, finestre e porte di vari tipi, basculante, scale, terrazze, pompeiane, recinzioni con cancelli, colori e pavimenti. Si parte dalla piantina, da un progetto **ArchiFacile** o **Sweet Home 3D** (un piano per ogni livello, senza bisogno di immagini) o da un foglio bianco su cui disegnarla. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b10/README.md#casa-3d).
 - **Dispositivi**: i modelli non contengono più "Prime" (es. *Inim Zone*, *Inim Aree*), così sono corretti anche per le SmartLiving.
 - **Debug**: le azioni di lettura della memoria aspettano la fine delle pause della connessione e si ricollegano da sole.
 - **Notifiche** per ogni telefono con l'app di Home Assistant: allarme scattato (notifica critica con zona e foto), inserito, disinserito con chi l'ha fatto, guasti e sabotaggi.
-- **Nuove card** per le plance: `inim-alarm-card`, `inim-output-card`, `inim-cover-card` e `inim-house-card` (la Casa 3D), anche in versione compatta. [Esempi nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b9/README.md#card-per-le-tue-plance).
+- **Nuove card** per le plance: `inim-alarm-card`, `inim-output-card`, `inim-cover-card` e `inim-house-card` (la Casa 3D), anche in versione compatta. [Esempi nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b10/README.md#card-per-le-tue-plance).
 
-È una beta (1.6.0b9): per installarla in HACS attiva *Mostra versioni beta* nell'integrazione.
+È una beta (1.6.0b10): per installarla in HACS attiva *Mostra versioni beta* nell'integrazione.
+
+### Novità della 1.6.0b10
+
+- **Sospendi collegamento**: nelle Impostazioni del pannello c'è un pulsante rosso, e in più un interruttore e una durata come entità. Servono a fermare letture e comandi verso la centrale mentre la programmi o la aggiorni. Il collegamento riprende da solo dopo il tempo scelto, da 15 minuti a 8 ore. Funziona con Prime (Native e PrimeLAN) e con SmartLiving.
+- **Icone** (Prime Native): nuova scheda per vedere e disegnare le 80 icone della centrale. Ogni icona mostra chi la usa, cioè scenari, uscite (ON)/(OFF) e scorciatoie delle tastiere, con i loro nomi.
+- **Termostati** (Prime): ora sono entità clima, con l'editor del programma orario.
+- **Tapparelle** (moduli Smart): si comandano direttamente, con la posizione reale letta dal modulo.
+- **Periferiche**: nuovo dispositivo **Periferiche** con alcune entità di riepilogo:
+  - periferica manomessa;
+  - periferica scollegata;
+  - tensione minima;
+  - numero di periferiche.
+
+  Tensione, tamper e scomparsa di ogni singola periferica sono nello stesso dispositivo, disabilitati di default. Tamper e scomparsa sono verificati su firmware 5.
+- **Alimentatore**: tensioni, correnti e temperature si aggiornano insieme allo stato della centrale, ogni 10 secondi di default. Prima era ogni 5 minuti. Quando apri la scheda **Centrale** si leggono subito. Il parametro si chiama ora *Intervallo scansione stato centrale e alimentazione*.
+- **Pannello**:
+  - al posto di "unavailable" compare il motivo (collegamento sospeso, centrale in programmazione, non raggiungibile);
+  - gli errori di lettura sono spiegati in modo semplice e la lettura riprova da sola;
+  - il salvaschermo si può spegnere;
+  - le icone delle zone sono più semplici;
+  - le notifiche si silenziano per un tempo a scelta;
+  - le impostazioni sono su due colonne.
+- **Allarme**: il suono nel browser si ferma subito al disinserimento, anche senza ricaricare la pagina.
+- Richiede **inim-prime-native 0.3.4**.
 
 ### Novità della 1.5.10
 
