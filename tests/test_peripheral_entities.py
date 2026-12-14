@@ -29,9 +29,10 @@ def test_device_per_peripheral():
 
 def test_status_bits_wait_for_the_mapping(monkeypatch):
     coordinator = _coordinator({("keypad", 2): KEYPAD, ("expansion", 1): EXPANSION, ("isolator", 1): ISOLATOR})
-    # not verified yet: no tamper/missing entities at all
-    assert [type(e).__name__ for e in pe.peripheral_entities(coordinator, "binary_sensor")] == []
-    assert pe.summary_entities(coordinator, "binary_sensor") == []
+    # missing not verified yet: only the tamper entities
+    monkeypatch.setattr(pe, "PERIPHERAL_MISSING_STATUS", None)
+    assert [type(e).__name__ for e in pe.peripheral_entities(coordinator, "binary_sensor")] == ["PeripheralTamperBinarySensor"] * 2
+    assert [type(e).__name__ for e in pe.summary_entities(coordinator, "binary_sensor")] == ["PeripheralsTamperedBinarySensor"]
     monkeypatch.setattr(pe, "PERIPHERAL_TAMPER_STATUS", 1)
     monkeypatch.setattr(pe, "PERIPHERAL_MISSING_STATUS", 0)
     names = sorted(type(e).__name__ for e in pe.peripheral_entities(coordinator, "binary_sensor"))

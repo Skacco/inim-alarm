@@ -188,11 +188,11 @@ PLANCIA_README_URL: Final[str] = "https://github.com/Skacco/inim-prime#pannello-
 LINK_SUSPEND_DEFAULT_MINUTES = 60
 LINK_SUSPENDED_MESSAGE = "Collegamento con la centrale sospeso dall'utente"
 
-# Bus peripherals: each kind has two status masks, one bit per peripheral;
-# one is "tampered", the other "missing", but which is which has not been
-# verified on a panel yet. The index (0 or 1) of each, once tested; None =
-# the tamper/missing entities are not created.
-PERIPHERAL_TAMPER_STATUS: int | None = None
+# Bus peripherals: each kind has two status masks, one bit per peripheral.
+# The index (0 or 1) of each, once tested on a panel; None = the entities
+# are not created. Tamper: the second mask (a keypad's cover opened on a
+# PR060 firmware 5 set its bit there, 0x10089DF6). Missing: not tested yet.
+PERIPHERAL_TAMPER_STATUS: int | None = 1
 PERIPHERAL_MISSING_STATUS: int | None = None
 # every 5 minutes (seconds)
 PERIPHERALS_SCAN_INTERVAL = 300
