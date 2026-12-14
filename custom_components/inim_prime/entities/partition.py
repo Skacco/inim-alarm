@@ -25,7 +25,7 @@ def create_partition_device_info(
     return DeviceInfo(
         identifiers = {(domain, f"{serial_number}_partitions")},
         name = "Aree",
-        model = "Inim Prime Aree",
+        model = "Inim Aree",
         manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
     )
 

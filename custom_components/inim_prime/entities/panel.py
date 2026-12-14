@@ -25,7 +25,7 @@ def create_panel_device_info(
     return DeviceInfo(
         identifiers = {(domain, serial_number)},
         name = "Centrale Inim",
-        model = "Centrale Inim Prime",
+        # model set at setup: "Centrale Inim Prime" or "Centrale Inim SmartLiving"
         manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
         serial_number = serial_number,
     )

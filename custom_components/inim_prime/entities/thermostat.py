@@ -31,7 +31,7 @@ class ThermostatTemperatureSensor(CoordinatorEntity, SensorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers = {(DOMAIN, f"{serial_number}_thermostats")},
             name = "Termostati",
-            model = "Inim Prime Termostati",
+            model = "Inim Termostati",
             manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
         )
 

@@ -28,7 +28,7 @@ def create_zone_device_info(
     return DeviceInfo(
         identifiers = {(domain, f"{serial_number}_zones")},
         name = "Zone",
-        model = "Inim Prime Zone",
+        model = "Inim Zone",
         manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
     )
 

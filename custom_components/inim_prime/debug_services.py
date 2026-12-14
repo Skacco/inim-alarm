@@ -93,7 +93,7 @@ def _native_client(hass: HomeAssistant):
         native = getattr(gateway, "_native", None) if gateway else None
         if native is not None:
             return native._client
-    raise ServiceValidationError("No loaded Inim Prime entry with the native protocol")
+    raise ServiceValidationError("No loaded Inim entry with the native protocol")
 
 
 def _memory_reader(hass: HomeAssistant, bank: int):
@@ -116,7 +116,7 @@ def _memory_reader(hass: HomeAssistant, bank: int):
             async def _smartliving_read(address: int, length: int) -> bytes:
                 return await sl_client.read_memory(bank, address, length)
             return _smartliving_read
-    raise ServiceValidationError("No loaded Inim Prime entry with the native protocol or SmartLiving")
+    raise ServiceValidationError("No loaded Inim entry with the native protocol or SmartLiving")
 
 
 async def _labels(client) -> dict[int, str]:
@@ -334,7 +334,7 @@ def _primelan_client(hass: HomeAssistant):
         primelan = getattr(gateway, "_primelan", None) if gateway else None
         if primelan is not None:
             return primelan._client
-    raise ServiceValidationError("No loaded Inim Prime entry with PrimeLAN")
+    raise ServiceValidationError("No loaded Inim entry with PrimeLAN")
 
 
 async def _primelan_outputs(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:

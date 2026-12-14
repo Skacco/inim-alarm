@@ -22,7 +22,7 @@ class _TimerEntity(CoordinatorEntity[InimPrimeTimersUpdateCoordinator]):
         self._attr_device_info = DeviceInfo(
             identifiers = {(DOMAIN, f"{serial_number}_timers")},
             name = "Timer",
-            model = "Inim Prime Timer",
+            model = "Inim Timer",
             manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
         )
 

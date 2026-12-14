@@ -18,7 +18,7 @@ def create_radio_device_info(serial_number: str) -> DeviceInfo:
     return DeviceInfo(
         identifiers = {(DOMAIN, f"{serial_number}_radio")},
         name = "Radio",
-        model = "Inim Prime Radio",
+        model = "Inim Radio",
         manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
     )
 

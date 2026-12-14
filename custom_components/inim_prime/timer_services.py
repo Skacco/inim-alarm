@@ -39,7 +39,7 @@ def _gateway(hass: HomeAssistant):
         gateway = getattr(entry.runtime_data, "gateway", None)
         if gateway is not None and getattr(gateway, "_native", None) is not None:
             return entry, gateway
-    raise ServiceValidationError("No loaded Inim Prime entry with the native protocol")
+    raise ServiceValidationError("No loaded Inim entry with the native protocol")
 
 
 async def _set_timer_schedule(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:

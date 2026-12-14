@@ -17,7 +17,7 @@ def create_outputs_device_info(serial_number: str) -> DeviceInfo:
     return DeviceInfo(
         identifiers = {(DOMAIN, f"{serial_number}_outputs")},
         name = "Uscite",
-        model = "Inim Prime Uscite",
+        model = "Inim Uscite",
         manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
     )
 

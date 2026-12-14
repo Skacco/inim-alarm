@@ -29,7 +29,7 @@ def create_lines_device_info(serial_number: str) -> DeviceInfo:
     return DeviceInfo(
         identifiers = {(DOMAIN, f"{serial_number}_terminals")},
         name = "Terminali",
-        model = "Inim Prime Terminali",
+        model = "Inim Terminali",
         manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
     )
 

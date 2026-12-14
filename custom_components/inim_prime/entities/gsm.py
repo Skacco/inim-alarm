@@ -15,7 +15,7 @@ def create_gsm_device_info(
     return DeviceInfo(
         identifiers = {(domain, f"{serial_number}_gsm")},
         name = "GSM",
-        model = "Inim Prime GSM",
+        model = "Inim GSM",
         manufacturer = INIM_PRIME_DEVICE_MANUFACTURER,
         sw_version = sw_version,
     )
