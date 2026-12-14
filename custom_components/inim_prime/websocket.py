@@ -14,6 +14,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
+from .models.terminal_map import terminal_position
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -239,6 +240,13 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
             firmware, model = adapter.panel_firmware_and_model
     except Exception:  # noqa: BLE001 - informative only
         pass
+    # native: where each zone and output is (panel, expansion, keypad... and clamp)
+    gateway = getattr(getattr(entry, "runtime_data", None), "gateway", None)
+    if getattr(gateway, "terminal_ids_are_physical", False):
+        for items, key in ((zones, "zone_id"), (outputs, "output_id")):
+            for item in items.values():
+                if pos := terminal_position(item[key]):
+                    item["pos"] = [pos.kind, pos.device, pos.terminal, pos.double]
     native_panel = panel.pop("alarm_panel_native", None)
     if "alarm_panel" not in panel and native_panel:
         panel["alarm_panel"] = native_panel

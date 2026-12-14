@@ -381,6 +381,11 @@ class InimPrimeGateway:
         return await self._native.update_thermostats()
 
     @property
+    def terminal_ids_are_physical(self) -> bool:
+        """Native: zone and output ids are terminal ids (see models.terminal_map)."""
+        return self._native is not None
+
+    @property
     def supports_line_resistances(self) -> bool:
         return self._native is not None
 

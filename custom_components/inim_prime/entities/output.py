@@ -7,6 +7,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from ..models.terminal_map import terminal_position
 from ..const import DOMAIN, INIM_PRIME_DEVICE_MANUFACTURER
 from ..coordinators import InimPrimeOutputsUpdateCoordinator
 from ..models.outputs import UnifiedOutput
@@ -63,7 +64,10 @@ class _OutputEntity(CoordinatorEntity[InimPrimeOutputsUpdateCoordinator]):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"output_id": self.output_id}
+        attrs: dict[str, Any] = {"output_id": self.output_id}
+        if self.coordinator.gateway.terminal_ids_are_physical and (pos := terminal_position(self.output_id)):
+            attrs["posizione"] = pos.label
+        return attrs
 
     async def _set(self, state: bool, level: int | None = None) -> None:
         await self.coordinator.gateway.set_output(self.output_id, state, level)

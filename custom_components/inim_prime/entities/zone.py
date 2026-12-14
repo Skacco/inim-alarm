@@ -5,6 +5,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from ..models.terminal_map import terminal_position
 from ..const import INIM_PRIME_DEVICE_MANUFACTURER, DOMAIN
 from ..coordinators import InimPrimeZonesUpdateCoordinator
 from ..models.zones import UnifiedZone, UnifiedZoneState
@@ -72,7 +73,10 @@ class ZoneStateBinarySensor(
         # Home Assistant words "Acceso/Spento" without a device class.
         zone = self.coordinator.gateway.get_zone(self.zone_id)
         state = zone.state if zone else None
-        return {"zone_id": self.zone_id, "stato": _ZONE_STATE_LABELS.get(state)}
+        attrs = {"zone_id": self.zone_id, "stato": _ZONE_STATE_LABELS.get(state)}
+        if self.coordinator.gateway.terminal_ids_are_physical and (pos := terminal_position(self.zone_id)):
+            attrs["posizione"] = pos.label
+        return attrs
 
 
 class ZoneStateSensor(
