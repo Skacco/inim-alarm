@@ -7153,11 +7153,11 @@ const STYLE = `
   .tname { font-size: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tval { font-size: 32px; font-weight: 300; margin-top: 4px; }
   .tval span { font-size: 16px; color: var(--secondary-text-color); margin-left: 2px; }
-  .igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+  .igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
   .itile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px 8px;
     border-radius: 12px; background: var(--inim-card); border: 1px solid var(--divider-color); }
   .itile:hover { border-color: var(--primary-color); }
-  .itile .isvg { width: 60px; display: block; }
+  .itile .isvg { width: 110px; display: block; }
   .itile span { font-size: 12px; color: var(--secondary-text-color); }
   .itile.empty { opacity: .55; }
   .itile em { font-style: normal; font-size: 11px; color: var(--primary-color); max-width: 100%; display: flex; gap: 3px; white-space: nowrap; }
