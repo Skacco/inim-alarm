@@ -207,8 +207,9 @@ _sleep = asyncio.sleep
 
 _LOGGER = logging.getLogger(__name__)
 
-# power supply values: read every 5 minutes (they change slowly)
-POWER_VALUES_INTERVAL = 300
+# power supply values: read with the system status (every 10 s by default),
+# so the Centrale page matches Prime/STUDIO's Power page
+POWER_VALUES_INTERVAL = 0
 # Bus peripherals: addresses per firmware in inim.prime.native.peripherals
 PERIPHERALS_REFRESH = 60
 GSM_REFRESH = 300
