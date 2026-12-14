@@ -465,7 +465,14 @@ class InimPrimeGateway:
             if kind == "shortcut":
                 return str(i)   # the keypad shortcut's number (1..38)
             return names["scenario" if kind == "scenario" else "output"].get(i, str(i))
-        return {n: [{"kind": kind, "name": name(kind, i)} for kind, i in items] for n, items in users.items()}
+        # scenarios first, then outputs, the keypad shortcuts last: the
+        # panel shows the first one on the tile ("Totale +1")
+        rank = {"scenario": 0, "output_on": 1, "output_off": 1, "shortcut": 2}
+        return {
+            n: [{"kind": kind, "name": name(kind, i)}
+                for kind, i in sorted(items, key = lambda item: rank.get(item[0], 3))]
+            for n, items in users.items()
+        }
 
     async def set_icon(self, number: int, pixels):
         if self._native is None:

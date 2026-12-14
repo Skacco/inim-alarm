@@ -5666,7 +5666,7 @@ class InimAlarmPanel extends HTMLElement {
       const rows = ic.items[n];
       const empty = !rows.some((r) => r.includes("#"));
       const users = (ic.users || {})[n] || [];
-      const who = users.length ? `<em title="${esc(users.map(iconUserText).join("\n"))}">${esc(users[0].kind === "shortcut" ? shortcutName(Number(users[0].name)) : users[0].name)}${users.length > 1 ? ` +${users.length - 1}` : ""}</em>` : "";
+      const who = users.length ? `<em title="${esc(users.map(iconUserText).join("\n"))}"><span>${esc(users[0].kind === "shortcut" ? shortcutName(Number(users[0].name)) : users[0].name)}</span>${users.length > 1 ? `<b>+${users.length - 1}</b>` : ""}</em>` : "";
       return `<button class="itile ${empty ? "empty" : ""} ${users.length ? "used" : ""}" data-iconedit="${n}">${iconSvg(rows)}<span>${n}</span>${who}</button>`;
     }).join("");
     return `<div class="hint"><ha-icon icon="mdi:image-edit-outline"></ha-icon><span>${t("Le icone che la centrale mostra sulle tastiere. Toccane una per ridisegnarla: viene scritta nella centrale quando premi Salva.")}</span></div>
@@ -7128,7 +7128,9 @@ const STYLE = `
   .itile .isvg { width: 60px; display: block; }
   .itile span { font-size: 12px; color: var(--secondary-text-color); }
   .itile.empty { opacity: .55; }
-  .itile em { font-style: normal; font-size: 11px; color: var(--primary-color); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .itile em { font-style: normal; font-size: 11px; color: var(--primary-color); max-width: 100%; display: flex; gap: 3px; white-space: nowrap; }
+  .itile em span { overflow: hidden; text-overflow: ellipsis; }
+  .itile em b { flex: none; font-weight: 600; }
   .tmode { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500;
     background: color-mix(in srgb, var(--secondary-text-color) 14%, transparent); color: var(--secondary-text-color); }
   .tmode.heat { color: #ef6c00; background: color-mix(in srgb, #ef6c00 14%, transparent); }
