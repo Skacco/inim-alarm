@@ -684,6 +684,42 @@
           "description": "Device number, from 0."
         }
       }
+    },
+    "set_thermostat_program": {
+      "name": "Thermostat program",
+      "description": "Changes the hourly program of a panel thermostat: the daily one or one day of the weekly one. Give the 24 set points (one per hour, from 00:00), one set point for every hour, or only some hours.",
+      "fields": {
+        "program": {
+          "name": "Program",
+          "description": "Daily, or the day of the weekly program."
+        },
+        "temperatures": {
+          "name": "Temperatures",
+          "description": "24 set points in °C, one per hour from 00:00 (e.g. [17, 17, ..., 21])."
+        },
+        "temperature": {
+          "name": "Temperature",
+          "description": "One set point for all 24 hours."
+        },
+        "hours": {
+          "name": "Hours",
+          "description": "Only some hours: {hour: °C}, e.g. {\"7\": 21, \"8\": 21.5}."
+        }
+      }
+    },
+    "set_thermostat_settings": {
+      "name": "Thermostat settings",
+      "description": "Changes the season or the manual set point of a panel thermostat without changing its mode.",
+      "fields": {
+        "season": {
+          "name": "Season",
+          "description": "Winter (heating) or summer (cooling)."
+        },
+        "manual_temperature": {
+          "name": "Manual temperature",
+          "description": "The set point of the manual mode."
+        }
+      }
     }
   },
   "selector": {
@@ -704,6 +740,24 @@
     "output_user": {
       "options": {
         "0": "All outputs"
+      }
+    },
+    "thermostat_program": {
+      "options": {
+        "daily": "Daily",
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      }
+    },
+    "thermostat_season": {
+      "options": {
+        "winter": "Winter",
+        "summer": "Summer"
       }
     }
   },
@@ -733,6 +787,20 @@
           "tamper": "Tamper",
           "short_circuit": "Short circuit",
           "unknown": "Unknown"
+        }
+      }
+    },
+    "climate": {
+      "thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "manual": "Manual",
+              "daily": "Daily",
+              "weekly": "Weekly",
+              "antifreeze": "Antifreeze"
+            }
+          }
         }
       }
     }

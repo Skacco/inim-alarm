@@ -684,6 +684,42 @@
           "description": "Numero della periferica, da 0."
         }
       }
+    },
+    "set_thermostat_program": {
+      "name": "Programma termostato",
+      "description": "Cambia il programma orario di un termostato della centrale: quello giornaliero o un giorno di quello settimanale. Dai le 24 temperature (una per ora, dalle 00:00), una temperatura per tutte le ore, oppure solo alcune ore.",
+      "fields": {
+        "program": {
+          "name": "Programma",
+          "description": "Giornaliero, o il giorno del programma settimanale."
+        },
+        "temperatures": {
+          "name": "Temperature",
+          "description": "24 temperature in °C, una per ora dalle 00:00 (es. [17, 17, ..., 21])."
+        },
+        "temperature": {
+          "name": "Temperatura",
+          "description": "Una temperatura per tutte le 24 ore."
+        },
+        "hours": {
+          "name": "Ore",
+          "description": "Solo alcune ore: {ora: °C}, es. {\"7\": 21, \"8\": 21.5}."
+        }
+      }
+    },
+    "set_thermostat_settings": {
+      "name": "Impostazioni termostato",
+      "description": "Cambia la stagione o la temperatura manuale di un termostato della centrale senza cambiarne la modalità.",
+      "fields": {
+        "season": {
+          "name": "Stagione",
+          "description": "Inverno (riscaldamento) o estate (raffrescamento)."
+        },
+        "manual_temperature": {
+          "name": "Temperatura manuale",
+          "description": "La temperatura del funzionamento manuale."
+        }
+      }
     }
   },
   "selector": {
@@ -704,6 +740,24 @@
     "output_user": {
       "options": {
         "0": "Tutte le uscite"
+      }
+    },
+    "thermostat_program": {
+      "options": {
+        "daily": "Giornaliero",
+        "monday": "Lunedì",
+        "tuesday": "Martedì",
+        "wednesday": "Mercoledì",
+        "thursday": "Giovedì",
+        "friday": "Venerdì",
+        "saturday": "Sabato",
+        "sunday": "Domenica"
+      }
+    },
+    "thermostat_season": {
+      "options": {
+        "winter": "Inverno",
+        "summer": "Estate"
       }
     }
   },
@@ -733,6 +787,20 @@
           "tamper": "Sabotaggio",
           "short_circuit": "Corto",
           "unknown": "Sconosciuto"
+        }
+      }
+    },
+    "climate": {
+      "thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "manual": "Manuale",
+              "daily": "Giornaliero",
+              "weekly": "Settimanale",
+              "antifreeze": "Antigelo"
+            }
+          }
         }
       }
     }

@@ -13,7 +13,10 @@ position is read from the module (it moves during the travel); otherwise the
 movement is simulated (SHUTTER_OPEN_S/CLOSE_S) so HA shows the shutter
 opening/closing instead of jumping.
 
-Only `set_output` is used -- the same safe operation as the output switches.
+With the native connection no command outputs are needed: every shutter
+module is moved straight to 0/25/50/75/100 % with the command the Inim app
+uses (the SDK's "activate multiple outputs"), and the mapped outputs, if
+any, are only a fallback.
 """
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ from homeassistant.components.cover import (
     CoverEntityFeature,
 )
 from homeassistant.helpers.entity import DeviceInfo
+from inim.prime.native.climate import BLIND_POSITIONS, nearest_blind_position
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -129,10 +133,13 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
     # Only expose shutters that are actually mapped (open + close commands set in
     # the options). An unmapped shutter can't be driven, so showing it as an
     # unavailable cover is just noise -- it stays out until it's configured.
+    direct = coordinator.gateway.supports_shutter_position
     mapped = [
         module for module in sorted(shutters)
-        if mapping.get(module, {}).get(SHUTTER_FIELD_OPEN) is not None
-        and mapping.get(module, {}).get(SHUTTER_FIELD_CLOSE) is not None
+        if direct or (
+            mapping.get(module, {}).get(SHUTTER_FIELD_OPEN) is not None
+            and mapping.get(module, {}).get(SHUTTER_FIELD_CLOSE) is not None
+        )
     ]
     module_names: dict[int, str] = {}
     if mapped:
@@ -148,6 +155,7 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
                 for field, percent in SHUTTER_PRESET_FIELDS.items()
             },
             name = mapping.get(module, {}).get("name") or module_names.get(module),
+            direct = direct,
         )
         for module in mapped
     ]
@@ -171,9 +179,12 @@ class InimPrimeShutterCover(
         close_cmd: int | None,
         presets: dict[int, int | None] | None = None,
         name: str | None = None,
+        direct: bool = False,
     ) -> None:
         super().__init__(coordinator)
         self._module = module
+        # native: the module goes straight to 0/25/50/75/100 (no outputs needed)
+        self._direct = direct
         self._open_cmd = open_cmd
         self._close_cmd = close_cmd
         self._pulse = SHUTTER_PULSE_MS / 1000
@@ -220,9 +231,9 @@ class InimPrimeShutterCover(
     @property
     def supported_features(self) -> CoverEntityFeature:
         features = CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE
-        # the position slider when partial presets exist (the module itself
-        # takes no position: writing it makes the panel drop the connection)
-        if any(p not in (0, 100) for p in self._positions):
+        # the position slider: always with the direct command, else when
+        # partial presets exist
+        if self._direct or any(p not in (0, 100) for p in self._positions):
             features |= CoverEntityFeature.SET_POSITION
         return features
 
@@ -278,10 +289,8 @@ class InimPrimeShutterCover(
     def available(self) -> bool:
         # Unmapped shutters can't be driven; show them as unavailable so it's
         # clear they still need an open/close command set in the options.
-        return (
-            super().available
-            and self._open_cmd is not None
-            and self._close_cmd is not None
+        return super().available and (
+            self._direct or (self._open_cmd is not None and self._close_cmd is not None)
         )
 
     @property
@@ -292,6 +301,8 @@ class InimPrimeShutterCover(
     @property
     def extra_state_attributes(self) -> dict:
         # the positions the panel has outputs for (the Alarm panel shows them as buttons)
+        if self._direct:
+            return {"positions": list(BLIND_POSITIONS)}
         return {"positions": sorted(p for p, out in self._positions.items() if out)}
 
     @property
@@ -316,20 +327,35 @@ class InimPrimeShutterCover(
         await asyncio.sleep(self._pulse)
         await self.coordinator.gateway.set_output(output_id, False)
 
+    async def _send(self, position: int) -> None:
+        """Move the shutter: the direct command, else (or if it fails and
+        outputs are mapped) the command output for that position."""
+        if self._direct:
+            try:
+                await self.coordinator.gateway.set_shutter_position(self._module, position)
+                return
+            except Exception as err:  # noqa: BLE001
+                if self._positions.get(position) is None:
+                    raise
+                _LOGGER.warning(
+                    "Shutter %d: direct command failed (%r), using the command output", self._module, err,
+                )
+        await self._trigger(self._positions.get(position))
+
     async def _go_to(self, position: int) -> None:
         if self._travel_task is not None:
             self._travel_task.cancel()
             self._travel_task = None
         if self._real:
             # the module tells where it is: follow it instead of estimating
-            await self._trigger(self._positions.get(position))
+            await self._send(position)
             self._start_follow()
             return
         start = self._position
         if start is None:
             # unknown: assume it starts from the other end
             start = 100 if position < 50 else 0
-        await self._trigger(self._positions.get(position))
+        await self._send(position)
         if start == position:
             self._position, self._moving = position, 0
             self.async_write_ha_state()
@@ -374,5 +400,8 @@ class InimPrimeShutterCover(
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         # Snap the requested position to the nearest configured command.
         target = int(kwargs[ATTR_POSITION])
+        if self._direct:
+            await self._go_to(nearest_blind_position(target))
+            return
         nearest = min(self._positions, key = lambda p: abs(p - target))
         await self._go_to(nearest)

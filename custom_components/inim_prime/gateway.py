@@ -369,6 +369,26 @@ class InimPrimeGateway:
             return None
         return await self._native.shutter_state(module)
 
+    @property
+    def supports_shutter_position(self) -> bool:
+        """Shutter modules go straight to 0/25/50/75/100 (native only)."""
+        return self._native is not None
+
+    async def set_shutter_position(self, module: int, position: int) -> None:
+        if self._native is None:
+            raise InimPrimeFeatureNotSupportedError("Shutter positions require Native")
+        await self._native.set_shutter_position(module, position)
+
+    @property
+    def thermostat_programs(self) -> dict:
+        """{index: ThermostatProgram} (native only): mode, season, set points."""
+        return self._native.thermostat_programs if self._native is not None else {}
+
+    async def set_thermostat(self, index: int, what: str, value, day: int | None = None):
+        if self._native is None:
+            raise InimPrimeFeatureNotSupportedError("Thermostat control requires Native")
+        return await self._native.set_thermostat(index, what, value, day)
+
     async def module_labels(self, count: int) -> dict[int, str]:
         """Domotic-module names from native memory ({module_number: name}).
 

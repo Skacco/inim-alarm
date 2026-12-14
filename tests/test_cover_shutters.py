@@ -2,7 +2,16 @@
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
+from custom_components.inim_prime import cover as cover_module
 from custom_components.inim_prime.cover import discover_shutters, InimPrimeShutterCover
+
+
+@pytest.fixture(autouse=True)
+def _instant_travel(monkeypatch):
+    monkeypatch.setattr(cover_module, "SHUTTER_OPEN_S", 0)
+    monkeypatch.setattr(cover_module, "SHUTTER_CLOSE_S", 0)
 
 
 def _out(label, state=False):
@@ -41,31 +50,68 @@ def test_virtual_type_02_decoded_as_output():
 
 
 class _FakeGateway:
-    def __init__(self):
+    def __init__(self, fail_direct=False):
         self.calls = []
+        self.positions = []
+        self.fail_direct = fail_direct
 
     async def set_output(self, output_id, state, level=None):
         self.calls.append((output_id, state))
 
+    async def set_shutter_position(self, module, position):
+        if self.fail_direct:
+            raise ConnectionError("no")
+        self.positions.append((module, position))
 
-def _make_cover(open_cmd, close_cmd, presets=None):
-    gateway = _FakeGateway()
+
+def _task(coro):
+    # the simulated travel runs at once (travel times set to 0 below)
+    return asyncio.ensure_future(coro)
+
+
+def _make_cover(open_cmd, close_cmd, presets=None, direct=False, fail_direct=False):
+    gateway = _FakeGateway(fail_direct)
     coordinator = SimpleNamespace(gateway=gateway, serial_number="SER", last_update_success=True)
     cover = InimPrimeShutterCover(coordinator, 1, open_cmd=open_cmd, close_cmd=close_cmd,
-                                  presets=presets)
+                                  presets=presets, direct=direct)
     cover._pulse = 0  # no real delay in tests
     cover.async_write_ha_state = lambda: None
+    cover.hass = SimpleNamespace(async_create_task=_task)
     return cover, gateway
+
+
+async def _settle():
+    await asyncio.sleep(0.01)
+
+
+async def test_direct_position_command():
+    from homeassistant.components.cover import CoverEntityFeature
+    cover, gateway = _make_cover(open_cmd=None, close_cmd=None, direct=True)
+    assert cover.supported_features & CoverEntityFeature.SET_POSITION
+    await cover.async_set_cover_position(position=30)
+    await cover.async_open_cover()
+    await cover.async_close_cover()
+    assert gateway.positions == [(1, 25), (1, 100), (1, 0)]
+    assert gateway.calls == []
+    assert cover.extra_state_attributes == {"positions": [0, 25, 50, 75, 100]}
+
+
+async def test_direct_falls_back_to_mapped_output():
+    cover, gateway = _make_cover(open_cmd=998, close_cmd=997, direct=True, fail_direct=True)
+    await cover.async_open_cover()
+    assert gateway.calls == [(998, True), (998, False)]
 
 
 async def test_open_close_pulse_mapped_commands():
     cover, gateway = _make_cover(open_cmd=998, close_cmd=997)
     await cover.async_open_cover()
     assert gateway.calls == [(998, True), (998, False)]   # pulse on the open command
+    await _settle()
     assert cover.is_closed is False                       # last command was open (100%)
     gateway.calls.clear()
     await cover.async_close_cover()
     assert gateway.calls == [(997, True), (997, False)]   # pulse on the close command
+    await _settle()
     assert cover.is_closed is True                        # last command was close (0%)
 
 
@@ -91,10 +137,12 @@ async def test_set_position_snaps_to_nearest_preset():
     assert cover.supported_features & CoverEntityFeature.SET_POSITION
     await cover.async_set_cover_position(position=60)   # nearest is 50 -> cmd 576
     assert gateway.calls == [(576, True), (576, False)]
+    await _settle()
     assert cover.current_cover_position == 50
     gateway.calls.clear()
     await cover.async_set_cover_position(position=90)   # nearest is 100 (open) -> 998
     assert gateway.calls == [(998, True), (998, False)]
+    await _settle()
     assert cover.current_cover_position == 100
 
 

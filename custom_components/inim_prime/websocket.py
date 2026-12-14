@@ -53,6 +53,8 @@ _LINE = re.compile(r"^line_(\d+)(_config)?$")
 _OUTPUT = re.compile(r"^output_(\d+)$")
 _SHUTTER = re.compile(r"^shutter_(\d+)$")
 _THERMOSTAT = re.compile(r"^thermostat_(\d+)$")
+# the climate entity of a thermostat (mode, set points, programs)
+_THERMOSTAT_CLIMATE = re.compile(r"^thermostat_(\d+)_climate$")
 _RADIO = re.compile(r"^radio_(\d+)_(field|battery)$")
 _TIMER = re.compile(r"^timer_(\d+)(_enabled)?$")
 _PARTITION = re.compile(r"^partition_(\d+)_(stato|arming_status|alarm_memory|reset_memory)$")
@@ -203,10 +205,12 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
                 name = entity.name or entity.original_name or ""
                 device["name"] = name.removesuffix(" campo radio")
         elif match := _THERMOSTAT.match(key):
-            thermostats[int(match[1])] = {
+            thermostats.setdefault(int(match[1]), {}).update({
                 "index": int(match[1]), "entity": entity.entity_id,
                 "name": entity.name or entity.original_name,
-            }
+            })
+        elif match := _THERMOSTAT_CLIMATE.match(key):
+            thermostats.setdefault(int(match[1]), {})["climate"] = entity.entity_id
         elif match := _TIMER.match(key):
             timer = timers.setdefault(int(match[1]), {"timer_id": int(match[1])})
             if match[2]:
@@ -242,7 +246,7 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
         "terminals": [lines[k] for k in sorted(lines) if "resistance" in lines[k]],
         "outputs": [outputs[k] for k in sorted(outputs)],
         "shutters": [shutters[k] for k in sorted(shutters)],
-        "thermostats": [thermostats[k] for k in sorted(thermostats)],
+        "thermostats": [thermostats[k] for k in sorted(thermostats) if "entity" in thermostats[k]],
         "radio": [radio[k] for k in sorted(radio) if "field" in radio[k]],
         "timers": [timers[k] for k in sorted(timers) if "active" in timers[k]],
         "system": system,

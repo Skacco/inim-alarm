@@ -134,3 +134,38 @@ set_timer_schedule:
     sunrise_offset:
       selector:
         number: {min: -720, max: 720, unit_of_measurement: min, mode: box}
+set_thermostat_program:
+  target:
+    entity:
+      integration: inim_prime
+      domain: climate
+  fields:
+    program:
+      required: true
+      selector:
+        select:
+          translation_key: thermostat_program
+          options: ["daily", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    temperatures:
+      selector:
+        object:
+    temperature:
+      selector:
+        number: {min: 10, max: 35.5, step: 0.1, unit_of_measurement: "°C", mode: box}
+    hours:
+      selector:
+        object:
+set_thermostat_settings:
+  target:
+    entity:
+      integration: inim_prime
+      domain: climate
+  fields:
+    season:
+      selector:
+        select:
+          translation_key: thermostat_season
+          options: ["winter", "summer"]
+    manual_temperature:
+      selector:
+        number: {min: 10, max: 35.5, step: 0.1, unit_of_measurement: "°C", mode: box}

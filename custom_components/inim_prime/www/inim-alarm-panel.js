@@ -122,6 +122,30 @@ const eventKind = (type) => {
 
 // texts are written in Italian; other languages get English
 const EN = {
+  "Manuale": "Manual",
+  "Giornaliero": "Daily",
+  "Settimanale": "Weekly",
+  "Antigelo": "Antifreeze",
+  "Impostata": "Set to",
+  "Raffrescamento": "Cooling",
+  "Riscaldamento": "Heating",
+  "Modalità": "Mode",
+  "Stagione": "Season",
+  "Inverno": "Winter",
+  "Estate": "Summer",
+  "Temperatura manuale": "Manual temperature",
+  "In uso adesso": "In use now",
+  "Usata in modalità manuale": "Used in manual mode",
+  "Programma orario": "Hourly program",
+  "In uso": "In use",
+  "tocca o trascina sulle ore": "tap or drag over the hours",
+  "Tutto il giorno": "All day",
+  "Copia su tutta la settimana": "Copy to the whole week",
+  "Copia da lunedì a venerdì": "Copy Monday to Friday",
+  "Copia sul giornaliero": "Copy to the daily program",
+  "Modifiche da salvare": "Unsaved changes",
+  "Copiato": "Copied",
+  "Programma salvato": "Program saved",
   "Disinserito": "Disarmed",
   "Inserito fuori casa": "Armed away",
   "Inserito in casa": "Armed home",
@@ -857,6 +881,257 @@ const InimTimerDialog = {
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// ---------- thermostat popup: mode, season, manual set point and the hourly programs ----------
+// Kept outside the panel (like the timer popup) so re-renders do not reset the program being drawn.
+const THERMO_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const THERMO_DAY_NAMES = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+const THERMO_MODES = [["off", "Spento", "mdi:power"], ["manual", "Manuale", "mdi:hand-back-right-outline"],
+  ["daily", "Giornaliero", "mdi:calendar-today"], ["weekly", "Settimanale", "mdi:calendar-week"], ["antifreeze", "Antigelo", "mdi:snowflake-thermometer"]];
+const THERMO_MIN = 10, THERMO_MAX = 35.5, THERMO_SCALE = [12, 28];   // the bars' range (values outside are clipped)
+// a set point's colour: blue up to 16 °C (set-back), then amber .. red as it gets warmer
+const thermoColor = (v) => {
+  if (v < 16) return `hsl(${Math.round(215 - Math.max(0, v - 10) * 3)} 70% 58%)`;
+  const k = Math.max(0, Math.min(1, (v - 16) / 8));
+  return `hsl(${Math.round(45 - k * 40)} 88% ${Math.round(56 - k * 4)}%)`;
+};
+const fmtC = (v) => (typeof v === "number" && !Number.isNaN(v) ? v.toFixed(1).replace(".", LANG === "it" ? "," : ".") : "—");
+const InimThermoDialog = {
+  el: null, hass: null, id: null, sensor: null, sel: "daily", brush: 20, prog: null, orig: null,
+  painting: false, saving: false, msg: "", manual: null, manualTimer: null,
+  open(hass, id, sensor) {
+    this.hass = hass; this.id = id; this.sensor = sensor; this.saving = false; this.msg = ""; this.manual = null;
+    const a = hass.states[id]?.attributes || {};
+    this.loadProgram(a);
+    this.sel = a.panel_mode === "weekly" ? (new Date().getDay() + 6) % 7 : "daily";
+    this.brush = typeof a.manual_temperature === "number" ? a.manual_temperature : 20;
+    if (!this.el) {
+      this.el = document.createElement("dialog");
+      this.el.className = "inim-hdlg";
+      document.body.appendChild(this.el);
+      this.el.addEventListener("click", (e) => this.click(e));
+      this.el.addEventListener("cancel", (e) => { e.preventDefault(); this.close(); });
+      // draw the program: press on an hour and drag over the others
+      this.el.addEventListener("pointerdown", (e) => {
+        const b = e.target.closest("[data-h]");
+        if (!b || this.saving) return;
+        e.preventDefault();
+        this.painting = true;
+        try { this.el.querySelector(".bars")?.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
+        this.paint(Number(b.dataset.h));
+      });
+      this.el.addEventListener("pointermove", (e) => {
+        if (!this.painting) return;
+        const bars = this.el.querySelector(".bars");
+        if (!bars) return;
+        const r = bars.getBoundingClientRect();
+        const h = Math.floor(((e.clientX - r.left) / r.width) * 24);
+        if (h >= 0 && h < 24) this.paint(h);
+      });
+      const stop = () => { if (this.painting) { this.painting = false; this.draw(); } };
+      this.el.addEventListener("pointerup", stop);
+      this.el.addEventListener("pointercancel", stop);
+    }
+    this.draw();
+    if (!this.el.open) { try { this.el.showModal(); } catch (e) { this.el.setAttribute("open", ""); } }
+  },
+  loadProgram(a) {
+    const wk = a.weekly_program || {};
+    this.orig = { daily: [...(a.daily_program || Array(24).fill(20))] };
+    THERMO_DAYS.forEach((d) => { this.orig[d] = [...(wk[d] || Array(24).fill(20))]; });
+    this.prog = JSON.parse(JSON.stringify(this.orig));
+  },
+  key() { return this.sel === "daily" ? "daily" : THERMO_DAYS[this.sel]; },
+  dirty() { return Object.keys(this.prog).filter((k) => this.prog[k].join() !== this.orig[k].join()); },
+  update(hass) {
+    if (!this.el?.open) return;
+    this.hass = hass;
+    // the programs as read now, unless they are being edited here
+    if (!this.dirty().length && !this.saving) this.loadProgram(hass.states[this.id]?.attributes || {});
+    if (!this.painting) this.draw();
+  },
+  close() { this.el?.close(); this.id = null; clearTimeout(this.manualTimer); },
+  paint(h) {
+    const k = this.key();
+    if (this.prog[k][h] === this.brush) return;
+    this.prog[k][h] = this.brush;
+    // only the bar changes while drawing (a full redraw would lose the pointer)
+    const bar = this.el.querySelector(`[data-h="${h}"]`);
+    if (bar) bar.outerHTML = this.bar(h);
+    const ft = this.el.querySelector(".ft .msg");
+    if (ft) ft.textContent = t("Modifiche da salvare");
+  },
+  bar(h) {
+    const v = this.prog[this.key()][h];
+    const pct = Math.max(4, Math.min(100, ((v - THERMO_SCALE[0]) / (THERMO_SCALE[1] - THERMO_SCALE[0])) * 100));
+    const now = new Date();
+    const cur = now.getHours() === h && (this.sel === "daily" || this.sel === (now.getDay() + 6) % 7);
+    return `<div class="b ${cur ? "now" : ""}" data-h="${h}" title="${String(h).padStart(2, "0")}:00 · ${fmtC(v)} °C">
+      <span class="v">${String(Math.round(v * 10) / 10).replace(".", LANG === "it" ? "," : ".")}</span>
+      <i style="height:${pct}%;background:${thermoColor(v)}"></i></div>`;
+  },
+  call(service, data, domain = "inim_prime") {
+    this.msg = t("Invio…"); this.draw();
+    return this.hass.callService(domain, service, { entity_id: this.id, ...data })
+      .then(() => { this.msg = ""; this.draw(); })
+      .catch((err) => { this.msg = `${t("Comando non riuscito")}: ${err?.message || err}`; this.draw(); });
+  },
+  click(e) {
+    if (e.target === this.el) return this.close();
+    const b = e.target.closest("[data-k]");
+    if (!b || this.saving) return;
+    const k = b.dataset.k, v = b.dataset.v;
+    if (k === "x") return this.close();
+    if (k === "mode") {
+      return v === "off" ? this.call("set_hvac_mode", { hvac_mode: "off" }, "climate")
+        : this.call("set_preset_mode", { preset_mode: v }, "climate");
+    }
+    if (k === "season") return this.call("set_thermostat_settings", { season: v });
+    if (k === "man") {
+      const a = this.hass.states[this.id]?.attributes || {};
+      const base = this.manual ?? a.manual_temperature ?? 20;
+      this.manual = Math.max(THERMO_MIN, Math.min(THERMO_MAX, Math.round((base + Number(v)) * 2) / 2));
+      this.draw();
+      // one write when the taps stop
+      clearTimeout(this.manualTimer);
+      this.manualTimer = setTimeout(() => {
+        const value = this.manual; this.manual = null;
+        this.call("set_thermostat_settings", { manual_temperature: value });
+      }, 900);
+      return;
+    }
+    if (k === "sel") { this.sel = v === "daily" ? "daily" : Number(v); return this.draw(); }
+    if (k === "brush") { this.brush = Math.max(THERMO_MIN, Math.min(THERMO_MAX, Math.round((this.brush + Number(v)) * 2) / 2)); return this.draw(); }
+    if (k === "fill") { this.prog[this.key()] = Array(24).fill(this.brush); return this.draw(); }
+    if (k === "copy") {
+      const src = [...this.prog[this.key()]];
+      const to = v === "wd" ? THERMO_DAYS.slice(0, 5) : v === "week" ? THERMO_DAYS : ["daily"];
+      to.forEach((d) => { this.prog[d] = [...src]; });
+      this.msg = t("Copiato"); return this.draw();
+    }
+    if (k === "undo") { this.prog = JSON.parse(JSON.stringify(this.orig)); this.msg = ""; return this.draw(); }
+    if (k === "save") return this.save();
+  },
+  async save() {
+    const keys = this.dirty();
+    if (!keys.length) { this.msg = t("Nessuna modifica"); return this.draw(); }
+    this.saving = true; this.msg = t("Salvataggio…"); this.draw();
+    try {
+      for (const k of keys) {
+        await this.hass.callService("inim_prime", "set_thermostat_program", { entity_id: this.id, program: k, temperatures: this.prog[k] });
+        this.orig[k] = [...this.prog[k]];
+      }
+      this.saving = false; this.msg = `✓ ${t("Programma salvato")}`; this.draw();
+    } catch (err) {
+      this.saving = false; this.msg = `${t("Comando non riuscito")}: ${err?.message || err}`; this.draw();
+    }
+  },
+  draw() {
+    const st = this.hass.states[this.id];
+    if (!st) return this.close();
+    const a = st.attributes;
+    const mode = a.panel_mode, season = a.season;
+    const cur = this.hass.states[this.sensor]?.state ?? a.current_temperature;
+    const curN = parseFloat(cur);
+    const manual = this.manual ?? a.manual_temperature;
+    const busy = this.saving ? "disabled" : "";
+    const dirty = this.dirty();
+    const scroll = this.el.scrollTop;
+    const hours = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => `<span style="left:${(h / 24) * 100}%">${String(h).padStart(2, "0")}</span>`).join("");
+    this.el.innerHTML = `<style>
+      dialog.inim-hdlg { border: none; border-radius: 20px; padding: 16px; width: min(94vw, 620px); max-height: 92vh; overflow-y: auto; box-sizing: border-box;
+        background: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1c)));
+        color: var(--primary-text-color, #fff); box-shadow: 0 10px 40px rgba(0,0,0,.5); font-family: var(--ha-font-family-body, Roboto, sans-serif); }
+      dialog.inim-hdlg::backdrop { background: rgba(0,0,0,.55); }
+      .inim-hdlg button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .inim-hdlg button[disabled] { opacity: .5; pointer-events: none; }
+      .inim-hdlg .hd { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+      .inim-hdlg .tc { font-size: 34px; font-weight: 300; line-height: 1; }
+      .inim-hdlg .tc small { font-size: 16px; color: var(--secondary-text-color, #aaa); margin-left: 2px; }
+      .inim-hdlg .tx { flex: 1; min-width: 0; }
+      .inim-hdlg .nm { font-size: 18px; font-weight: 600; }
+      .inim-hdlg .sb { font-size: 13px; color: var(--secondary-text-color, #aaa); }
+      .inim-hdlg .x { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--secondary-text-color, #aaa); }
+      .inim-hdlg .lb { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color, #aaa); margin: 14px 0 6px; }
+      .inim-hdlg .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+      .inim-hdlg .seg button { flex: 1 1 0; min-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px; border-radius: 14px;
+        font-size: 12px; font-weight: 500; text-align: center; background: color-mix(in srgb, var(--primary-text-color, #fff) 7%, transparent); }
+      .inim-hdlg .seg button.on { color: var(--text-primary-color, #fff); background: var(--primary-color, #03a9f4); }
+      .inim-hdlg .seg.season button.on.summer { background: #039be5; }
+      .inim-hdlg .seg.season button.on.winter { background: #ef6c00; }
+      .inim-hdlg .row { display: flex; align-items: center; gap: 10px; }
+      .inim-hdlg .stp { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--primary-text-color, #fff) 7%, transparent); }
+      .inim-hdlg .stp button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; }
+      .inim-hdlg .stp button:active { background: var(--primary-color, #03a9f4); color: #fff; }
+      .inim-hdlg .stp b { min-width: 64px; text-align: center; font-size: 18px; font-weight: 500; }
+      .inim-hdlg .hint { font-size: 12px; color: var(--secondary-text-color, #aaa); }
+      .inim-hdlg .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; }
+      .inim-hdlg .tabs button { flex: none; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: color-mix(in srgb, var(--primary-text-color, #fff) 7%, transparent); position: relative; }
+      .inim-hdlg .tabs button.on { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+      .inim-hdlg .tabs button.mod::after { content: ""; position: absolute; top: 3px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #ff9800; }
+      .inim-hdlg .bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; height: 150px; align-items: end; touch-action: none; user-select: none;
+        padding: 4px 0; border-bottom: 1px solid var(--divider-color, #444); }
+      .inim-hdlg .b { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; cursor: crosshair; border-radius: 4px; }
+      .inim-hdlg .b i { display: block; width: 100%; border-radius: 4px 4px 2px 2px; transition: height .15s; }
+      .inim-hdlg .b .v { font-size: 9px; text-align: center; color: var(--secondary-text-color, #aaa); writing-mode: vertical-rl; transform: rotate(180deg); margin: 0 auto 3px; }
+      .inim-hdlg .b.now { background: color-mix(in srgb, var(--primary-color, #03a9f4) 14%, transparent); }
+      .inim-hdlg .b.now .v { color: var(--primary-color, #03a9f4); font-weight: 600; }
+      .inim-hdlg .hrs { position: relative; height: 16px; font-size: 10px; color: var(--secondary-text-color, #aaa); }
+      .inim-hdlg .hrs span { position: absolute; top: 2px; }
+      .inim-hdlg .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+      .inim-hdlg .sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+      .inim-hdlg .chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
+        color: var(--primary-color, #03a9f4); border: 1px solid var(--primary-color, #03a9f4); background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, transparent); --mdc-icon-size: 16px; }
+      .inim-hdlg .ft { position: sticky; bottom: -16px; margin: 14px -16px -16px; padding: 12px 16px; display: flex; align-items: center; gap: 10px;
+        background: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1c))); border-top: 1px solid var(--divider-color, #333); }
+      .inim-hdlg .msg { flex: 1; font-size: 13px; color: var(--secondary-text-color, #aaa); }
+      .inim-hdlg .save { padding: 10px 22px; border-radius: 999px; font-weight: 600; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+      .inim-hdlg .undo { padding: 10px 16px; border-radius: 999px; font-weight: 500; color: var(--primary-color, #03a9f4); }
+      @media (max-width: 460px) { .inim-hdlg .b .v { display: none; } .inim-hdlg .seg button { min-width: 58px; font-size: 11px; } }
+    </style>
+    <div class="hd">
+      <div class="tc">${fmtC(curN)}<small>°C</small></div>
+      <div class="tx"><div class="nm">${esc(a.friendly_name || this.id)}</div>
+        <div class="sb">${mode === "off" ? t("Spento") : `${t("Impostata")} ${fmtC(a.temperature)} °C · ${t(season === "summer" ? "Raffrescamento" : "Riscaldamento")}`}</div></div>
+      <button class="x" data-k="x" title="${t("Chiudi")}"><ha-icon icon="mdi:close"></ha-icon></button>
+    </div>
+    <div class="lb">${t("Modalità")}</div>
+    <div class="seg">${THERMO_MODES.map(([m, l, ic]) => `<button class="${mode === m ? "on" : ""}" data-k="mode" data-v="${m}" ${busy}><ha-icon icon="${ic}"></ha-icon>${t(l)}</button>`).join("")}</div>
+    <div class="lb">${t("Stagione")}</div>
+    <div class="seg season">${[["winter", "Inverno", "mdi:fire"], ["summer", "Estate", "mdi:snowflake"]].map(([s, l, ic]) =>
+      `<button class="${s} ${season === s ? "on" : ""}" data-k="season" data-v="${s}" ${busy}><ha-icon icon="${ic}"></ha-icon>${t(l)}</button>`).join("")}</div>
+    <div class="lb">${t("Temperatura manuale")}</div>
+    <div class="row"><div class="stp"><button data-k="man" data-v="-0.5" ${busy}><ha-icon icon="mdi:minus"></ha-icon></button>
+      <b>${fmtC(manual)} °</b><button data-k="man" data-v="0.5" ${busy}><ha-icon icon="mdi:plus"></ha-icon></button></div>
+      <span class="hint">${t(mode === "manual" ? "In uso adesso" : "Usata in modalità manuale")}</span></div>
+    <div class="lb">${t("Programma orario")}</div>
+    <div class="tabs">${[["daily", "Giornaliero"], ...THERMO_DAY_NAMES.map((n, i) => [i, n.slice(0, 3)])].map(([k, l]) => {
+      const key = k === "daily" ? "daily" : THERMO_DAYS[k];
+      const inUse = (k === "daily" && mode === "daily") || (k !== "daily" && mode === "weekly");
+      return `<button class="${this.sel === k ? "on" : ""} ${dirty.includes(key) ? "mod" : ""}" data-k="sel" data-v="${k}" title="${inUse ? t("In uso") : ""}">${t(l)}${inUse && k === "daily" ? " ●" : ""}</button>`;
+    }).join("")}</div>
+    <div class="bars">${Array.from({ length: 24 }, (_, h) => this.bar(h)).join("")}</div>
+    <div class="hrs">${hours}</div>
+    <div class="tools">
+      <span class="hint">${t("Pennello")}</span>
+      <div class="stp"><button data-k="brush" data-v="-0.5"><ha-icon icon="mdi:minus"></ha-icon></button>
+        <b><span class="sw" style="background:${thermoColor(this.brush)}"></span> ${fmtC(this.brush)} °</b>
+        <button data-k="brush" data-v="0.5"><ha-icon icon="mdi:plus"></ha-icon></button></div>
+      <span class="hint">${t("tocca o trascina sulle ore")}</span>
+    </div>
+    <div class="tools">
+      <button class="chip" data-k="fill"><ha-icon icon="mdi:format-color-fill"></ha-icon>${t("Tutto il giorno")}</button>
+      ${this.sel === "daily"
+        ? `<button class="chip" data-k="copy" data-v="week"><ha-icon icon="mdi:content-copy"></ha-icon>${t("Copia su tutta la settimana")}</button>`
+        : `<button class="chip" data-k="copy" data-v="wd"><ha-icon icon="mdi:content-copy"></ha-icon>${t("Copia da lunedì a venerdì")}</button>
+           <button class="chip" data-k="copy" data-v="week"><ha-icon icon="mdi:content-copy"></ha-icon>${t("Copia su tutta la settimana")}</button>
+           <button class="chip" data-k="copy" data-v="daily"><ha-icon icon="mdi:content-copy"></ha-icon>${t("Copia sul giornaliero")}</button>`}
+    </div>
+    <div class="ft"><div class="msg">${esc(this.msg || (dirty.length ? t("Modifiche da salvare") : ""))}</div>
+      <button class="undo" data-k="undo" ${busy || (dirty.length ? "" : "disabled")}>${t("Annulla")}</button>
+      <button class="save" data-k="save" ${busy || (dirty.length ? "" : "disabled")}>${t(this.saving ? "Salvataggio…" : "Salva")}</button></div>`;
+    this.el.scrollTop = scroll;
+  },
+};
 
 const THERMO_GRAPH = "graph:thermostats";
 const WEEK_COLORS = {
@@ -2261,6 +2536,7 @@ class InimAlarmPanel extends HTMLElement {
     if (!this._uiLoaded) this._loadUi();
     this._maybeRender();
     InimCoverDialog.update(hass);
+    InimThermoDialog.update(hass);
     this._cards.forEach((card) => { card.hass = hass; });
   }
 
@@ -2500,7 +2776,7 @@ class InimAlarmPanel extends HTMLElement {
       (p.outputs || []).forEach((o) => ids.push(o.entity));
       (p.shutters || []).forEach((o) => ids.push(o.entity));
     }
-    if (this._tab === "clima" || this._tab === "allarme") (p.thermostats || []).forEach((t) => ids.push(t.entity));
+    if (this._tab === "clima" || this._tab === "allarme") (p.thermostats || []).forEach((t) => { ids.push(t.entity); if (t.climate) ids.push(t.climate); });
     if (this._tab === "timer" || this._tab === "allarme") (p.timers || []).forEach((x) => ids.push(x.active, x.enabled));
     (p.terminals || []).forEach((t) => ids.push(t.resistance));
     (p.radio || []).forEach((r) => ids.push(r.field, r.battery));
@@ -3348,11 +3624,17 @@ class InimAlarmPanel extends HTMLElement {
     return shown.map((th) => {
       const st = this._s(th.entity);
       const v = st ? parseFloat(st.state) : NaN;
+      // with the climate entity: its mode and set point, and a tap opens the thermostat popup
+      const cl = th.climate ? this._s(th.climate) : null;
+      const ca = cl?.attributes || {};
+      const mode = ca.panel_mode ? `<div class="tmode ${ca.panel_mode === "off" ? "off" : ca.season === "summer" ? "cool" : "heat"}">${
+        t({ off: "Spento", manual: "Manuale", daily: "Giornaliero", weekly: "Settimanale", antifreeze: "Antigelo" }[ca.panel_mode] || ca.panel_mode)}${
+        ca.panel_mode !== "off" && typeof ca.temperature === "number" ? ` · ${ca.temperature.toFixed(1)}°` : ""}</div>` : "";
       return `
-        <div class="ttile" data-more="${esc(th.entity)}">
+        <div class="ttile" ${th.climate ? `data-thermo="${esc(th.climate)}" data-thermosensor="${esc(th.entity)}"` : `data-more="${esc(th.entity)}"`}>
           ${edit ? this._star(p, th.entity) : mv(th.entity)}
           <div class="tname">${esc(th.name || this._name(th.entity))}</div>
-          <div class="tval">${Number.isNaN(v) ? "—" : v.toFixed(1)}<span>°C</span></div>
+          <div class="tval">${Number.isNaN(v) ? "—" : v.toFixed(1)}<span>°C</span></div>${mode}
           ${this._spark(th.entity)}
         </div>`;
     }).join("");
@@ -5281,6 +5563,11 @@ class InimAlarmPanel extends HTMLElement {
       if (this._p) this._loadPeripherals(this._p, true);
       this._sig = ""; this._maybeRender();
     });
+    root.querySelectorAll("[data-thermo]").forEach((el) => el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-fav], .mv, [data-press]")) return;
+      e.stopPropagation();
+      InimThermoDialog.open(this._hass, el.dataset.thermo, el.dataset.thermosensor);
+    }));
     root.querySelectorAll("[data-perinfo]").forEach((el) => el.addEventListener("click", (e) => {
       e.stopPropagation();
       const info = this._perInfo?.[el.dataset.perinfo];
@@ -6444,7 +6731,9 @@ const STYLE = `
   .ssum.bad ha-icon { color: var(--inim-alarm); }
   .ssum + .sgrid { margin-top: 8px; }
   .ssum .small { margin: 0 0 0 4px; }
-  h2.gh .n { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--secondary-text-color); }
+  h2.gh .n { margin-left: 8px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; display: inline-grid; place-items: center;
+    border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--primary-text-color);
+    background: color-mix(in srgb, var(--primary-text-color) 12%, transparent); vertical-align: middle; }
   .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
   .pcard { padding: 12px 14px; border-radius: 12px; background: var(--inim-card); border: 1px solid var(--divider-color); }
   .pcard.bad { border-color: var(--inim-alarm); background: color-mix(in srgb, var(--inim-alarm) 10%, var(--inim-card)); }
@@ -6454,7 +6743,8 @@ const STYLE = `
   .pico .d { fill: var(--primary-color); stroke: none; }
   .pico .t { stroke: var(--primary-color); }
   .pcard.bad .pico, .pcard.bad .pico .t { stroke: var(--inim-alarm); }
-  .pn { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pn { flex: 1; min-width: 0; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .pst { font-size: 12px; padding: 2px 8px; border-radius: 999px; flex: none; }
   .pst.ok { background: color-mix(in srgb, var(--inim-ok) 16%, transparent); color: var(--inim-ok); }
   .pst.bad { background: color-mix(in srgb, var(--inim-alarm) 16%, transparent); color: var(--inim-alarm); }
@@ -6485,6 +6775,10 @@ const STYLE = `
   .tname { font-size: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tval { font-size: 32px; font-weight: 300; margin-top: 4px; }
   .tval span { font-size: 16px; color: var(--secondary-text-color); margin-left: 2px; }
+  .tmode { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    background: color-mix(in srgb, var(--secondary-text-color) 14%, transparent); color: var(--secondary-text-color); }
+  .tmode.heat { color: #ef6c00; background: color-mix(in srgb, #ef6c00 14%, transparent); }
+  .tmode.cool { color: #039be5; background: color-mix(in srgb, #039be5 14%, transparent); }
   .spark { margin-top: 6px; min-height: 52px; }
   .spark svg { width: 100%; height: 36px; display: block; overflow: visible; }
   .spark path { fill: none; stroke: var(--primary-color); stroke-width: 2; stroke-linejoin: round; }
@@ -6926,6 +7220,7 @@ class InimCoverCard extends HTMLElement {
     window.inimAlarmWatch?.(this, hass);
     if (hass.states[this._config?.entity] !== old || !this.shadowRoot) this._render();
     InimCoverDialog.update(hass);
+    InimThermoDialog.update(hass);
   }
 
   _render() {

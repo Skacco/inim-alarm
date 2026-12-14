@@ -57,7 +57,7 @@ from inim.prime.native.operations.thermostats.get_thermostats import (
 from ..models.scenarios import UnifiedScenario
 from ..models.system_faults import UnifiedSystemFaults
 from ..models.log_events import UnifiedLogEvent
-from inim.prime.native import extras
+from inim.prime.native import climate, extras
 from inim.prime.native import peripherals as per
 from inim.prime.native.timers import (  # noqa: F401 - re-exported for the tests
     TIMER_ASTRO_ADDRESS, TIMER_ASTRO_UNSET, TIMER_EXCEPTIONS, TIMER_EXCEPTIONS_OFFSET, TIMER_LABEL_SIZE,
@@ -314,6 +314,8 @@ class NativeAdapter:
         "_timers",
         "_thermostat_names",
         "_thermostats",
+        "_thermostat_programs",
+        "_programs_read_at",
         "_lines",
         "_radio_devices",
         "_radio",
@@ -375,6 +377,8 @@ class NativeAdapter:
         self._timers: dict[int, UnifiedTimer] = {}
         self._thermostat_names: tuple[dict[int, str], dict[int, str]] | None = None
         self._thermostats: dict = {}
+        self._thermostat_programs: dict = {}
+        self._programs_read_at: float | None = None
         self._lines: dict[int, TerminalLine] | None = None
         self._radio_devices: dict | None = None
         self._radio: dict = {}
@@ -771,6 +775,7 @@ class NativeAdapter:
                 index: UnifiedThermostat(index, thermostat_name(index, keypad, sensor), temperature)
                 for index, temperature in temperatures.items()
             }
+            await self._refresh_programs()
             return self._thermostats
         # with the connection to itself and outside a pause, like every other
         # request, but without the reconnection logic (it never had it)
@@ -779,6 +784,56 @@ class NativeAdapter:
     @property
     def thermostats(self) -> dict:
         return self._thermostats
+
+    # Thermostat programming (mode, season, set points, programs): read every
+    # THERMOSTAT_PROGRAMS_MAX_AGE (they change only when someone reprograms a
+    # thermostat at a keypad or from here), one 195-byte record each.
+    _PROGRAMS_MAX_AGE = 300
+
+    async def _refresh_programs(self, force: bool = False) -> None:
+        if not self._thermostats:
+            return
+        now = time.monotonic()
+        if not force and self._programs_read_at is not None and now - self._programs_read_at < self._PROGRAMS_MAX_AGE:
+            return
+        try:
+            self._thermostat_programs = await self._client.get_thermostat_programs(self._thermostats.keys())
+            self._programs_read_at = now
+        except (ConnectionError, TimeoutError, OSError):
+            raise
+        except Exception as err:  # noqa: BLE001 - an unknown layout: no climate control
+            _LOGGER.debug("Thermostat programs not read: %r", err)
+            self._programs_read_at = now
+
+    @property
+    def thermostat_programs(self) -> dict:
+        return self._thermostat_programs
+
+    async def set_thermostat(self, index: int, what: str, value, day: int | None = None):
+        """Change one thermostat setting and return its record read back:
+        what = mode / season / manual / daily / weekly (with day 0..6)."""
+        client = self._client
+        setters = {
+            "mode": lambda: client.set_thermostat_mode(index, value),
+            "season": lambda: client.set_thermostat_season(index, value),
+            "manual": lambda: client.set_thermostat_manual(index, value),
+            "daily": lambda: client.set_thermostat_daily(index, value),
+            "weekly": lambda: client.set_thermostat_weekly_day(index, day, value),
+        }
+        if what not in setters:
+            raise ValueError(f"Unknown thermostat setting {what!r}")
+        program = await self._call_command(setters[what], ("thermostat", index, what, day))
+        if program is not None:
+            self._thermostat_programs = {**self._thermostat_programs, index: program}
+        return program
+
+    # Shutter modules: straight to a position (0/25/50/75/100) with the SDK's
+    # "activate multiple outputs" command, as the Inim app does.
+    async def set_shutter_position(self, module: int, position: int) -> None:
+        await self._call_command(
+            lambda: self._client.set_shutter_position(module, position),
+            ("shutter", module, position),
+        )
 
     # ------------------------------------------------------------------
     # Zone line resistances (kΩ) and line state (see models.line_resistances)
