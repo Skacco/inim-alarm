@@ -122,6 +122,10 @@ const eventKind = (type) => {
 
 // texts are written in Italian; other languages get English
 const EN = {
+  "Usata da": "Used by",
+  "Non usata da scenari o uscite": "Not used by scenarios or outputs",
+  "accesa": "on",
+  "spenta": "off",
   "Icone": "Icons",
   "Icona": "Icon",
   "Icone non lette": "Icons not read",
@@ -902,11 +906,14 @@ const iconPath = (rows) => {
 // the icon as the keypad shows it: dark pixels on the display's light background
 const iconSvg = (rows, cls = "") => `<svg class="isvg ${cls}" viewBox="-1 -1 ${ICON_W + 2} ${ICON_H + 2}" shape-rendering="crispEdges">
   <rect x="-1" y="-1" width="${ICON_W + 2}" height="${ICON_H + 2}" rx="1.2" fill="#c8d4b0"/><path d="${iconPath(rows)}" fill="#1f2a1c"/></svg>`;
+// "Scenario Totale", "CARRAIO (accesa)"
+const iconUserText = (u) => u.kind === "scenario" ? `${t("Scenario")} ${u.name}`
+  : `${u.name} (${t(u.kind === "output_on" ? "accesa" : "spenta")})`;
 const InimIconDialog = {
   el: null, hass: null, entry: null, no: 0, px: null, orig: null, undo: [], painting: false, paintTo: true,
   saving: false, msg: "", onSaved: null,
-  open(hass, entry, no, rows, onSaved) {
-    this.hass = hass; this.entry = entry; this.no = no; this.onSaved = onSaved;
+  open(hass, entry, no, rows, users, onSaved) {
+    this.hass = hass; this.entry = entry; this.no = no; this.onSaved = onSaved; this.users = users || [];
     this.px = (rows || []).map((r) => [...r].map((c) => c === "#"));
     while (this.px.length < ICON_H) this.px.push(Array(ICON_W).fill(false));
     this.orig = this.px.map((r) => [...r]); this.undo = []; this.saving = false; this.msg = "";
@@ -1010,6 +1017,10 @@ const InimIconDialog = {
       .inim-idlg2 .grid i { display: block; background: #c8d4b0; border-radius: 2px; cursor: crosshair; }
       .inim-idlg2 .grid i.on { background: #1f2a1c; }
       .inim-idlg2 .grid i:nth-child(${ICON_W}n + 11) { box-shadow: -1px 0 0 rgba(31,42,28,.25); }
+      .inim-idlg2 .who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 10px; font-size: 13px; }
+      .inim-idlg2 .who b { font-weight: 500; color: var(--secondary-text-color, #aaa); }
+      .inim-idlg2 .who span { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--primary-color, #03a9f4) 16%, transparent); }
+      .inim-idlg2 .who span.none { background: none; padding: 0; color: var(--secondary-text-color, #aaa); }
       .inim-idlg2 .row2 { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
       .inim-idlg2 .pv { display: flex; align-items: flex-end; gap: 12px; }
       .inim-idlg2 .isvg.big { width: 84px; } .inim-idlg2 .isvg.real { width: 34px; }
@@ -1027,6 +1038,9 @@ const InimIconDialog = {
     </style>
     <div class="hd"><ha-icon icon="mdi:image-edit-outline"></ha-icon><div class="nm">${t("Icona")} ${this.no}</div>
       <button class="x" data-a="x" title="${t("Chiudi")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
+    <div class="who">${this.users.length
+      ? `<b>${t("Usata da")}:</b> ${this.users.map((u) => `<span>${esc(iconUserText(u))}</span>`).join("")}`
+      : `<span class="none">${t("Non usata da scenari o uscite")}</span>`}</div>
     <div class="grid">${cells}</div>
     <div class="row2"><div class="pv">${iconSvg(rows, "big")}${iconSvg(rows, "real")}</div>
       <div class="hint">${t("Tocca un pixel per accenderlo o spegnerlo; trascina per disegnare. A destra l'icona in grande e come la vedi sulla tastiera.")}</div></div>
@@ -5533,7 +5547,7 @@ class InimAlarmPanel extends HTMLElement {
     if (cur?.loading || (!refresh && cur?.entry === p.entry_id && (cur.items || cur.error))) return;
     this._icons = { entry: p.entry_id, loading: true };
     this._hass.connection.sendMessagePromise({ type: "inim_prime/icons", entry_id: p.entry_id })
-      .then((res) => { this._icons = { entry: p.entry_id, items: res.icons || {} }; })
+      .then((res) => { this._icons = { entry: p.entry_id, items: res.icons || {}, users: res.users || {} }; })
       .catch((err) => { this._icons = { entry: p.entry_id, error: err?.message || String(err) }; })
       .finally(() => { this._sig = ""; this._maybeRender(); });
   }
@@ -5550,7 +5564,9 @@ class InimAlarmPanel extends HTMLElement {
     const tiles = Object.keys(ic.items).map(Number).sort((a, b) => a - b).map((n) => {
       const rows = ic.items[n];
       const empty = !rows.some((r) => r.includes("#"));
-      return `<button class="itile ${empty ? "empty" : ""}" data-iconedit="${n}">${iconSvg(rows)}<span>${n}</span></button>`;
+      const users = (ic.users || {})[n] || [];
+      const who = users.length ? `<em title="${esc(users.map(iconUserText).join("\n"))}">${esc(users[0].name)}${users.length > 1 ? ` +${users.length - 1}` : ""}</em>` : "";
+      return `<button class="itile ${empty ? "empty" : ""} ${users.length ? "used" : ""}" data-iconedit="${n}">${iconSvg(rows)}<span>${n}</span>${who}</button>`;
     }).join("");
     return `<div class="hint"><ha-icon icon="mdi:image-edit-outline"></ha-icon><span>${t("Le icone che la centrale mostra sulle tastiere. Toccane una per ridisegnarla: viene scritta nella centrale quando premi Salva.")}</span></div>
       <div class="igrid">${tiles}</div><div style="margin-top:10px">${refresh}</div>`;
@@ -5760,7 +5776,7 @@ class InimAlarmPanel extends HTMLElement {
       e.stopPropagation();
       const n = Number(el.dataset.iconedit), p = this._p;
       if (!p || !this._icons?.items) return;
-      InimIconDialog.open(this._hass, p.entry_id, n, this._icons.items[n], (no, rows) => {
+      InimIconDialog.open(this._hass, p.entry_id, n, this._icons.items[n], (this._icons.users || {})[n] || [], (no, rows) => {
         if (this._icons?.items) { this._icons.items[no] = rows; this._sig = ""; this._maybeRender(); }
       });
     }));
@@ -6983,6 +6999,7 @@ const STYLE = `
   .itile .isvg { width: 60px; display: block; }
   .itile span { font-size: 12px; color: var(--secondary-text-color); }
   .itile.empty { opacity: .55; }
+  .itile em { font-style: normal; font-size: 11px; color: var(--primary-color); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tmode { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500;
     background: color-mix(in srgb, var(--secondary-text-color) 14%, transparent); color: var(--secondary-text-color); }
   .tmode.heat { color: #ef6c00; background: color-mix(in srgb, #ef6c00 14%, transparent); }

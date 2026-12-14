@@ -389,6 +389,24 @@ class InimPrimeGateway:
             raise InimPrimeFeatureNotSupportedError("Icons require Native")
         return await self._native.icons()
 
+    async def icon_users(self) -> dict[int, list[dict]]:
+        """{icon number: [{"kind": "scenario" | "output_on" | "output_off", "name": ...}]}:
+        the scenarios and the shown outputs that use each icon on the keypads."""
+        if self._native is None:
+            return {}
+        scenarios = dict(self.scenarios or {})
+        outputs = dict(self.outputs or {})
+        users = await self._native.icon_users(sorted(scenarios), sorted(outputs))
+        names = {
+            "scenario": {sid: s.label or f"Scenario {sid + 1}" for sid, s in scenarios.items()},
+            "output": {oid: o.label or f"Uscita {oid}" for oid, o in outputs.items()},
+        }
+        return {
+            n: [{"kind": kind, "name": names["scenario" if kind == "scenario" else "output"].get(i, str(i))}
+                for kind, i in items]
+            for n, items in users.items()
+        }
+
     async def set_icon(self, number: int, pixels):
         if self._native is None:
             raise InimPrimeFeatureNotSupportedError("Icons require Native")

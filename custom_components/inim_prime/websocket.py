@@ -3,6 +3,7 @@ inim-terminali, inim-uscite, inim-termostati, inim-radio): which entity plays wh
 generated dashboards keep working when entities are renamed."""
 from __future__ import annotations
 
+import logging
 import re
 
 import voluptuous as vol
@@ -14,6 +15,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 _REGISTERED = f"{DOMAIN}_ws_registered"
 # outputs/shutters shown on the panel's main page: {entry_id: [entity_id, ...]}
@@ -336,8 +339,15 @@ async def ws_icons(hass: HomeAssistant, connection, msg: dict) -> None:
     except Exception as err:  # noqa: BLE001 - shown in the panel
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return
+    try:
+        # who shows each icon (scenarios, outputs on / off); without it the icons still load
+        users = await gateway.icon_users()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.debug("Icon users not read: %r", err)
+        users = {}
     connection.send_result(msg["id"], {
         "supported": True, "icons": {str(n): icon_to_text(icon) for n, icon in icons.items()},
+        "users": {str(n): items for n, items in users.items()},
     })
 
 
