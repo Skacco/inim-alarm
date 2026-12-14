@@ -187,3 +187,12 @@ PLANCIA_README_URL: Final[str] = "https://github.com/Skacco/inim-prime#pannello-
 # (minutes; see LINK_SUSPEND_DURATIONS for the choices).
 LINK_SUSPEND_DEFAULT_MINUTES = 60
 LINK_SUSPENDED_MESSAGE = "Collegamento con la centrale sospeso dall'utente"
+
+# Bus peripherals: each kind has two status masks, one bit per peripheral;
+# one is "tampered", the other "missing", but which is which has not been
+# verified on a panel yet. The index (0 or 1) of each, once tested; None =
+# the tamper/missing entities are not created.
+PERIPHERAL_TAMPER_STATUS: int | None = None
+PERIPHERAL_MISSING_STATUS: int | None = None
+# every 5 minutes (seconds)
+PERIPHERALS_SCAN_INTERVAL = 300

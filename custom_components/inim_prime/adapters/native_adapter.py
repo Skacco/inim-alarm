@@ -1054,9 +1054,10 @@ class NativeAdapter:
                 present = per.mask_indexes(await self._read_memory(mask_at, size))
                 if not present:
                     continue
-                faulty: set[int] = set()
-                for address in status_at:
-                    faulty.update(per.mask_indexes(await self._read_memory(address, size)))
+                # the two status masks, kept apart (which is tamper and which
+                # missing is not known yet: see PERIPHERAL_TAMPER_STATUS)
+                statuses = [set(per.mask_indexes(await self._read_memory(address, size))) for address in status_at]
+                faulty: set[int] = set().union(*statuses)
                 for index in present:
                     name = await self._label(labels, index - 1) if labels else None
                     firmware = voltage = extra = None
@@ -1088,6 +1089,7 @@ class NativeAdapter:
                                 faulty.add(index)
                         except Exception as err:  # noqa: BLE001 - one device
                             _LOGGER.debug("Siren %d not read: %r", index, err)
+                    extra = {**(extra or {}), "status": [index in bits for bits in statuses]}
                     found.append(per.Peripheral(
                         kind, index, name or ("Nexus" if kind == "nexus" else None),
                         firmware, voltage, index in faulty, None, extra,

@@ -1,3 +1,4 @@
+from .entities.peripheral import setup_peripheral_entities
 from .runtime_data import InimPrimeConfigEntry
 from .models.system_faults import UNIFIED_EXPOSED_SYSTEM_FAULTS
 
@@ -81,3 +82,4 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
             ))
 
     async_add_entities(entities)  # coordinators already refreshed before setup
+    setup_peripheral_entities(hass, entry, async_add_entities, "binary_sensor")

@@ -18,7 +18,7 @@ from .adapters.native_adapter import NativeAdapter, NativePasswordRejected
 from .repairs_helpers import clear_password_rejected, report_password_rejected
 from .port_exposure import clear_port_exposed_notice
 from .cycle_pause import setup_cycle_pause
-from .const import NATIVE_REOPEN_DELAY, NATIVE_REOPEN_GRACE
+from .const import NATIVE_REOPEN_DELAY, NATIVE_REOPEN_GRACE, PERIPHERALS_SCAN_INTERVAL
 
 # entry_id -> time.monotonic() of the last unload that closed a Native connection
 _NATIVE_CLOSED_AT = "inim_prime_native_closed_at"
@@ -57,6 +57,7 @@ from .coordinators import (
     InimPrimeTimersUpdateCoordinator,
     InimPrimeThermostatsUpdateCoordinator,
     InimPrimeRadioUpdateCoordinator,
+    InimPrimePeripheralsUpdateCoordinator,
     InimPrimeLineResistancesUpdateCoordinator,
 )
 from .entry_data import (
@@ -515,6 +516,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     thermostats_coordinator = thermostats_probe.get("coordinator")
     line_resistances_coordinator = lines_probe.get("coordinator")
 
+    # Bus peripherals (native): first read in the background when the
+    # platforms add their entities (see entities/peripheral.py)
+    peripherals_coordinator = None
+    if inim_gateway.supports_peripherals:
+        peripherals_coordinator = InimPrimePeripheralsUpdateCoordinator(
+            hass = hass,
+            update_interval = timedelta(seconds = PERIPHERALS_SCAN_INTERVAL),
+            entry = entry,
+            gateway = inim_gateway,
+        )
+
     # Typed, no hass.data[DOMAIN][entry.entry_id] bookkeeping, no manual
     # cleanup of a dict key on unload -- HA clears runtime_data for us.
     entry.runtime_data = InimPrimeRuntimeData(
@@ -531,6 +543,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
             thermostats = thermostats_coordinator,
             line_resistances = line_resistances_coordinator,
             radio = radio_probe.get("coordinator"),
+            peripherals = peripherals_coordinator,
         ),
     )
 

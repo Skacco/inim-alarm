@@ -4,6 +4,7 @@ from homeassistant.config_entries import ConfigEntry
 
 from .coordinators import (
     InimPrimeRadioUpdateCoordinator,
+    InimPrimePeripheralsUpdateCoordinator,
     InimPrimeZonesUpdateCoordinator,
     InimPrimePartitionsUpdateCoordinator,
     InimPrimeGSMUpdateCoordinator,
@@ -38,6 +39,7 @@ class InimPrimeCoordinators:
     thermostats: InimPrimeThermostatsUpdateCoordinator | None = None
     line_resistances: InimPrimeLineResistancesUpdateCoordinator | None = None
     radio: InimPrimeRadioUpdateCoordinator | None = None
+    peripherals: InimPrimePeripheralsUpdateCoordinator | None = None
 
     def all(self) -> list:
         """All coordinators that exist, for shutdown/iteration."""
@@ -46,7 +48,7 @@ class InimPrimeCoordinators:
                 self.zones, self.partitions, self.gsm,
                 self.system_faults, self.panel_log_events,
                 self.outputs, self.scenarios, self.timers, self.thermostats,
-                self.line_resistances, self.radio,
+                self.line_resistances, self.radio, self.peripherals,
             ) if c is not None
         ]
 

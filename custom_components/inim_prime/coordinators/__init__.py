@@ -9,3 +9,4 @@ from .timers_coordinator import InimPrimeTimersUpdateCoordinator
 from .thermostats_coordinator import InimPrimeThermostatsUpdateCoordinator
 from .line_resistances_coordinator import InimPrimeLineResistancesUpdateCoordinator
 from .radio_coordinator import InimPrimeRadioUpdateCoordinator
+from .peripherals_coordinator import InimPrimePeripheralsUpdateCoordinator

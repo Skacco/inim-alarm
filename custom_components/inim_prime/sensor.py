@@ -1,3 +1,4 @@
+from .entities.peripheral import setup_peripheral_entities
 from .entities.gsm import GSMSupplyVoltageSensor, GSMOperatorSensor, GSMSignalStrengthSensor, GSMCreditSensor
 from .entities.panel import PanelSupplyVoltageSensor, BypassedZonesCountSensor, ZonesAlarmMemoryCountSensor, \
     PartitionsAlarmMemoryCountSensor, PanelBatteryVoltageSensor, PanelBatteryTemperatureSensor, \
@@ -12,6 +13,7 @@ from .runtime_data import InimPrimeConfigEntry
 
 
 async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entities):
+    setup_peripheral_entities(hass, entry, async_add_entities, "sensor")
     zones_coordinator = entry.runtime_data.coordinators.zones
     partitions_coordinator = entry.runtime_data.coordinators.partitions
     gsm_coordinator = entry.runtime_data.coordinators.gsm
