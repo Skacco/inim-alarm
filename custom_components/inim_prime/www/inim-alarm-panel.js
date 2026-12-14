@@ -311,7 +311,7 @@ const EN = {
   "Periferiche non lette": "Peripherals not read", "Nessuna periferica sul bus": "No peripherals on the bus",
   "Funzione": "Function", "Avvolgibile": "Shutter", "Luce": "Light", "Generica": "Generic", "Funzionamento": "Operation",
   "Tapparella Smart": "Smart shutter", "1 pulsante e 1 relè": "1 button and 1 relay", "2 pulsanti e 2 relè": "2 buttons and 2 relays",
-  "Salita": "Up", "Discesa": "Down", "Tempo aggiuntivo": "Extra time", "Comandi SMS": "SMS commands",
+  "Tempi": "Times", "Salita": "Up", "Discesa": "Down", "Tempo aggiuntivo": "Extra time", "Comandi SMS": "SMS commands",
   "Inserimento": "Arming", "Attiva uscita": "Turn on output", "Ferma allarmi": "Stop alarms", "Cancella telefonate": "Cancel calls",
   "problema": "problem",
   "problemi": "problems",
@@ -522,6 +522,35 @@ const coverIcon = (pos, dir) => dir > 0 ? "mdi:arrow-up-bold-box-outline" : dir 
   : typeof pos !== "number" ? "mdi:roller-shade" : pos <= 0 ? "mdi:roller-shade-closed" : "mdi:roller-shade";
 // ---------- shutter popup: small icon, open / close and the positions on one row ----------
 // (HA's own dialog has a huge shutter picture and wraps the positions on two lines)
+// a small read-only popup: a title and a list of (label, value) rows
+const InimInfoDialog = {
+  el: null,
+  open(title, rows) {
+    if (!this.el) {
+      this.el = document.createElement("dialog");
+      this.el.className = "inim-idlg";
+      document.body.appendChild(this.el);
+      this.el.addEventListener("click", (e) => { if (e.target === this.el || e.target.closest("[data-ix]")) this.el.close(); });
+    }
+    this.el.innerHTML = `<style>
+      dialog.inim-idlg { border: none; border-radius: 20px; padding: 16px; width: min(92vw, 420px); max-height: 85vh; box-sizing: border-box;
+        background: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1c)));
+        color: var(--primary-text-color, #fff); box-shadow: 0 10px 40px rgba(0,0,0,.5); font-family: var(--ha-font-family-body, Roboto, sans-serif); }
+      dialog.inim-idlg::backdrop { background: rgba(0,0,0,.55); }
+      .inim-idlg .hd { display: flex; align-items: center; justify-content: space-between; font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+      .inim-idlg button { all: unset; cursor: pointer; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--secondary-text-color, #aaa); }
+      .inim-idlg .r { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; font-size: 14px;
+        border-top: 1px solid color-mix(in srgb, var(--primary-text-color, #fff) 10%, transparent); }
+      .inim-idlg .r span { color: var(--secondary-text-color, #aaa); }
+      .inim-idlg .r b { font-weight: 500; text-align: right; }
+      .inim-idlg .r.code span { font-family: var(--code-font-family, monospace); color: var(--primary-text-color, #fff); }
+      .inim-idlg .r.code b { color: var(--secondary-text-color, #aaa); font-weight: 400; }
+    </style><div class="hd"><span>${esc(title)}</span><button data-ix title="${t("Chiudi")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      ${rows.map(([k, v, cls]) => `<div class="r ${cls || ""}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}`;
+    if (!this.el.open) { try { this.el.showModal(); } catch (e) { this.el.setAttribute("open", ""); } }
+  },
+};
+
 const InimCoverDialog = {
   el: null, id: null, hass: null,
   open(hass, id) {
@@ -5081,15 +5110,24 @@ class InimAlarmPanel extends HTMLElement {
       x.function ? `<span>${t("Funzione")}</span><b>${t({ shutter: "Avvolgibile", light: "Luce", generic: "Generica" }[x.function] || x.function)}</b>` : "",
       x.mode ? `<span>${t("Funzionamento")}</span><b>${t({ smart_shutter: "Tapparella Smart", light_1_button_1_relay: "1 pulsante e 1 relè",
         light_2_buttons_2_relays: "2 pulsanti e 2 relè" }[x.mode] || x.mode)}</b>` : "",
-      x.up_time != null ? `<span>${t("Salita")}</span><b>${num(x.up_time / 1000, 1)} s</b>` : "",
-      x.down_time != null ? `<span>${t("Discesa")}</span><b>${num(x.down_time / 1000, 1)} s</b>` : "",
-      x.extra_time ? `<span>${t("Tempo aggiuntivo")}</span><b>${num(x.extra_time / 1000, 1)} s</b>` : "",
     ].join("");
-    // Nexus: the SMS commands programmed in the panel (read only)
-    const action = (c) => ({ scenario: `${t("Inserimento")}: ${esc(c.target_name || "")}`, output: `${t("Attiva uscita")}: ${esc(c.target_name || "")}`,
+    // details in a popup (read only): shutter times, the Nexus SMS commands
+    const key = `${kind}:${x.index}`;
+    this._perInfo = this._perInfo || {};
+    const secs = (ms) => `${num(ms / 1000, 1)} s`;
+    const action = (c) => ({ scenario: `${t("Inserimento")}: ${c.target_name || ""}`, output: `${t("Attiva uscita")}: ${c.target_name || ""}`,
       stop_alarms: t("Ferma allarmi"), clear_calls: t("Cancella telefonate") }[c.action] || "—");
-    const sms = x.sms_commands?.length ? `<details class="psms"><summary>${t("Comandi SMS")} <i>${x.sms_commands.length}</i></summary>
-      ${x.sms_commands.map((c) => `<div class="smsr"><b>${esc(c.text)}</b><span>${action(c)}</span></div>`).join("")}</details>` : "";
+    const btns = [];
+    if (x.up_time != null) {
+      this._perInfo[`${key}:times`] = [`${name} · ${t("Tempi")}`, [[t("Salita"), secs(x.up_time)], [t("Discesa"), secs(x.down_time)],
+        ...(x.extra_time ? [[t("Tempo aggiuntivo"), secs(x.extra_time)]] : [])]];
+      btns.push(`<button class="small" data-perinfo="${key}:times"><ha-icon icon="mdi:timer-outline"></ha-icon>${t("Tempi")}</button>`);
+    }
+    if (x.sms_commands?.length) {
+      this._perInfo[`${key}:sms`] = [t("Comandi SMS"), x.sms_commands.map((c) => [c.text, action(c), "code"])];
+      btns.push(`<button class="small" data-perinfo="${key}:sms"><ha-icon icon="mdi:message-text-outline"></ha-icon>${t("Comandi SMS")} (${x.sms_commands.length})</button>`);
+    }
+    const sms = btns.length ? `<div class="pbtns">${btns.join("")}</div>` : "";
     return `<div class="pcard ${x.fault ? "bad" : ""} ${x.states?.led ? "lit" : ""}">${mv}
       <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
         <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span>${star}</div>
@@ -5220,6 +5258,11 @@ class InimAlarmPanel extends HTMLElement {
       if (this._p) this._loadPeripherals(this._p, true);
       this._sig = ""; this._maybeRender();
     });
+    root.querySelectorAll("[data-perinfo]").forEach((el) => el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const info = this._perInfo?.[el.dataset.perinfo];
+      if (info) InimInfoDialog.open(info[0], info[1]);
+    }));
     root.querySelector("[data-sysall]")?.addEventListener("click", () => { this._sysAll = !this._sysAll; this._sig = ""; this._maybeRender(); });
     root.querySelectorAll("[data-more]").forEach((el) => el.addEventListener("click", (e) => {
       if (e.target.closest("[data-press]") || el.closest(".srow")) return;
@@ -6410,13 +6453,7 @@ const STYLE = `
   .pkv span { color: var(--secondary-text-color); }
   .pkv b { font-weight: 500; text-align: right; }
   .pkv i { font-style: normal; color: var(--secondary-text-color); font-weight: 400; }
-  .psms { margin-top: 8px; font-size: 13px; }
-  .psms summary { cursor: pointer; color: var(--secondary-text-color); }
-  .psms summary i { font-style: normal; opacity: .7; }
-  .smsr { display: flex; flex-direction: column; padding: 4px 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
-  .smsr:first-of-type { margin-top: 6px; }
-  .smsr b { font-weight: 500; font-family: var(--code-font-family, monospace); }
-  .smsr span { color: var(--secondary-text-color); font-size: 12px; }
+  .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .ttile { position: relative; padding: 14px; border-radius: 12px; cursor: pointer; background: var(--inim-card); border: 1px solid var(--divider-color); }
   .tname { font-size: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tval { font-size: 32px; font-weight: 300; margin-top: 4px; }
