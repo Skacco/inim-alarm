@@ -1,3 +1,6 @@
+from homeassistant.helpers import entity_registry as er
+
+from .const import DOMAIN
 from .entities.peripheral import setup_peripheral_entities
 from .runtime_data import InimPrimeConfigEntry
 from .models.system_faults import UNIFIED_EXPOSED_SYSTEM_FAULTS
@@ -80,6 +83,13 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
             entities.append(BackendConnectivityBinarySensor(
                 primelan_coordinator, serial_number, "Connessione PrimeLAN", "connectivity_primelan",
             ))
+
+    elif entry.data.get("primelan_unused"):
+        # was Native + PrimeLAN (2.3): its PrimeLAN connectivity sensor is gone
+        registry = er.async_get(hass)
+        if entity_id := registry.async_get_entity_id(
+                "binary_sensor", DOMAIN, f"{serial_number}_connectivity_primelan"):
+            registry.async_remove(entity_id)
 
     async_add_entities(entities)  # coordinators already refreshed before setup
     setup_peripheral_entities(hass, entry, async_add_entities, "binary_sensor")
