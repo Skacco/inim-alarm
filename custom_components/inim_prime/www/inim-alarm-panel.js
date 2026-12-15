@@ -134,6 +134,7 @@ const EN = {
   "Centrale non raggiungibile": "Panel not reachable",
   "La centrale non risponde in questo momento, per esempio perché Prime/STUDIO è collegato o la connessione è appena caduta.": "The panel is not answering right now, for example because Prime/STUDIO is connected or the connection just dropped.",
   "Riprovo da solo tra poco…": "Trying again shortly…",
+  "Letture e comandi sono fermi finché il collegamento non riprende.": "Reads and commands are on hold until the link resumes.",
   "fino alle": "until",
   "Collegamento con la centrale sospeso": "Connection with the panel suspended",
   "I valori mostrati sono gli ultimi letti e i comandi non vengono inviati.": "The values shown are the last ones read and commands are not sent.",
@@ -5728,6 +5729,17 @@ class InimAlarmPanel extends HTMLElement {
     const power = ["output_voltage", "switching_voltage", "charger_temperature"].some((k) => vals[k]);
     const parts = {};
     parts.stato = (() => {
+        // the panel not reachable (Prime/STUDIO connected, link suspended, a drop):
+        // say so, instead of "no problems" over empty values
+        if (this._s(this._alarmId(p))?.state === "unavailable") {
+          const info = this._downInfo(p);
+          const why = info.label === "Collegamento sospeso"
+            ? t("Letture e comandi sono fermi finché il collegamento non riprende.")
+            : t("La centrale non risponde in questo momento, per esempio perché Prime/STUDIO è collegato o la connessione è appena caduta.");
+          return `<div class="card rerr"><ha-icon icon="${info.icon}"></ha-icon>
+            <div><b>${t(info.label)}</b><div class="muted">${why}</div>
+            <div class="rretry"><span class="spin"></span>${t("Riprovo da solo tra poco…")}</div></div></div>`;
+        }
         const all = [...Object.values(flags), ...(p.faults || [])], bad = all.filter(on).length, open = this._sysAll;
         const items = [...flagItems, ...faultItems].filter((h, i) => open || on(all[i]));
         return `<div class="ssum ${bad ? "bad" : ""}" data-sysall>
