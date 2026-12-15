@@ -5843,11 +5843,13 @@ class InimAlarmPanel extends HTMLElement {
     const group = ([kind, title]) => {
       const list = items.filter((x) => x.kind === kind);
       if (!list.length) return "";
-      const cards = list.map((x) => this._periphCard(x, this._star(p, `per:${x.kind}:${x.index}`), "",
-        WKIND[kind] ? clamps(`${WKIND[kind]}:${x.index}`) : "")).join("");
+      const card = (x) => this._periphCard(x, this._star(p, `per:${x.kind}:${x.index}`), "",
+        WKIND[kind] ? clamps(`${WKIND[kind]}:${x.index}`) : "");
       const head = `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2>`;
-      return SIDE.includes(kind) ? `<div class="pcol">${head}<div class="pcolcards">${cards}</div></div>`
-        : `${head}<div class="pgrid">${cards}</div>`;
+      // side row: one column per device, the title over the first one of its kind
+      if (SIDE.includes(kind)) return list.map((x, i) =>
+        `<div class="pcol">${i ? `<h2 class="gh ghide" aria-hidden="true"><span>&nbsp;</span></h2>` : head}<div class="pcolcards">${card(x)}</div></div>`).join("");
+      return `${head}<div class="pgrid">${list.map(card).join("")}</div>`;
     };
     const side = PERIPH_KINDS.filter(([kind]) => SIDE.includes(kind)).map(group).join("");
     const groups = PERIPH_KINDS.filter(([kind]) => !SIDE.includes(kind)).map(group).join("")
@@ -7319,6 +7321,7 @@ const STYLE = `
   .prow { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 12px; align-items: stretch; }
   .pcol { display: flex; flex-direction: column; }
   .pcol > h2.gh { margin-bottom: 10px; }
+  .pcol > h2.ghide { visibility: hidden; }
   .pcolcards { flex: 1; display: grid; gap: 8px; grid-auto-rows: 1fr; }
   .pgrid.top { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
