@@ -1,6 +1,3 @@
-from homeassistant.helpers import entity_registry as er
-
-from .const import DOMAIN
 from .flow.const import OptionsKey
 from .entities.alarm_panel import (
     ScenarioAlarmPanel,
@@ -54,14 +51,6 @@ def _native_output_map(options) -> dict[str, list[int]]:
     return result
 
 
-def _drop_entities(hass, entry, unique_ids: list[str]) -> None:
-    registry = er.async_get(hass)
-    for unique_id in unique_ids:
-        entity_id = registry.async_get_entity_id("alarm_control_panel", DOMAIN, unique_id)
-        if entity_id:
-            registry.async_remove(entity_id)
-
-
 async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entities):
     coordinators = entry.runtime_data.coordinators
     options = entry.options
@@ -96,17 +85,14 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
         entities = [HybridAlarmPanel(*args)]
         if want_pin:
             entities.append(HybridAlarmPanelPin(*args, pin=pin))
+        # was Native + PrimeLAN (2.3 migration, "primelan_unused"): that
+        # panel's ids are kept, so its entity ids, history and dashboards stay
         if native_only and not entry.data.get("primelan_unused"):
             # same entities as the areas-only panel it replaces (kept ids)
             for entity in entities:
                 entity._attr_unique_id = entity._attr_unique_id.replace(
                     "_alarm_panel", "_alarm_panel_native", 1,
                 )
-        elif native_only:
-            # was Native + PrimeLAN (2.3 migration): keep that panel's ids, so
-            # its entity ids, history and dashboards stay; drop the copies a
-            # first build of 2.3 created under the Native-only ids
-            _drop_entities(hass, entry, [e._attr_unique_id.replace("_alarm_panel", "_alarm_panel_native", 1) for e in entities])
         async_add_entities(entities)
         return
 
