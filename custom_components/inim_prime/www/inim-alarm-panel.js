@@ -581,6 +581,7 @@ const EN = {
   "Togli muro": "Remove wall",
   "Automatico": "Automatic",
   "Pennello": "Brush",
+  "Temperatura da applicare": "Temperature to apply",
   "Sensibilità muri": "Wall sensitivity",
   "più muri": "more walls",
   "meno muri": "fewer walls",
@@ -1365,7 +1366,7 @@ const InimThermoDialog = {
     <div class="bars">${Array.from({ length: 24 }, (_, h) => this.bar(h)).join("")}</div>
     <div class="hrs">${hours}</div>
     <div class="tools">
-      <span class="hint">${t("Pennello")}</span>
+      <span class="hint">${t("Temperatura da applicare")}</span>
       <div class="stp"><button data-k="brush" data-v="-0.5"><ha-icon icon="mdi:minus"></ha-icon></button>
         <b><span class="sw" style="background:${thermoColor(this.brush)}"></span> ${fmtC(this.brush)} °</b>
         <button data-k="brush" data-v="0.5"><ha-icon icon="mdi:plus"></ha-icon></button></div>
