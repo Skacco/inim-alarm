@@ -412,7 +412,7 @@ const EN = {
   "Terminali virtuali": "Virtual terminals", "Pulsante 1": "Button 1", "Pulsante 2": "Button 2", "allarme": "alarm", "riposo": "rest",
   "— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant": "— = free terminal; greyed: outputs programmed in the panel but not in Home Assistant",
   "Uscita programmata nella centrale ma non in Home Assistant": "Output programmed in the panel but not in Home Assistant",
-  "non in HA": "not in HA", "Uscite della centrale": "Panel outputs",
+  "non in HA": "not in HA", "Uscite della centrale": "Panel outputs", "Blocco": "Block",
   "Nessun problema": "No problems",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sonde di temperatura": "Temperature probes", "Sonda": "Probe", "Sirene": "Sirens", "Sirena": "Siren",
@@ -5558,8 +5558,9 @@ class InimAlarmPanel extends HTMLElement {
       <span>${Math.min(...vals).toFixed(1)}° – ${Math.max(...vals).toFixed(1)}° · 24 h</span></div>`;
   }
 
-  // the panel's wiring (native): each device with its clamps and what is on them
-  _wiringView(p) {
+  // the panel's wiring (native): for each device ("espansione:5", "centrale:1"...)
+  // its clamps and what is on them, as rows for the Periferiche cards
+  _wiring(p) {
     const KINDS = { centrale: ["Centrale", 10], scheda: ["Uscite della centrale", 5], espansione: ["Espansione", 5, "expansion"], tastiera: ["Tastiera", 2, "keypad"],
       modulo: ["Modulo domotico", 4, "domotic"], virtuale: ["Terminali virtuali", 15] };
     const ORDER = Object.keys(KINDS);
@@ -5575,10 +5576,9 @@ class InimAlarmPanel extends HTMLElement {
     for (const o of p.outputs || []) if (o.pos && o.entity) add(o.pos, { zone: false, id: o.entity });
     // outputs programmed in the panel but not in Home Assistant (not on PrimeLAN, other user)
     for (const o of p.hidden_outputs || []) if (o.pos) add(o.pos, { zone: false, hidden: true, name: o.name });
-    if (!devs.size) return "";
-    this._loadPeripherals(p);
+    const out = new Map();
+    if (!devs.size) return out;
     const per = this._per?.entry === p.entry_id ? this._per.items || [] : [];
-    let used = 0;
     const hiddenRow = (label, name) => `<div class="wrow free" title="${t("Uscita programmata nella centrale ma non in Home Assistant")}">
       <span class="wt">${label}</span><ha-icon class="wi" icon="mdi:lightbulb-off-outline"></ha-icon>
       <span class="wn">${esc(name)}</span><span class="ws">${t("non in HA")}</span></div>`;
@@ -5587,7 +5587,6 @@ class InimAlarmPanel extends HTMLElement {
     const clamp = (term, dbl = false) => kindNow === "scheda" ? BOARD[term - 1] : `T${String(term).padStart(2, "0")}${dbl ? "D" : ""}`;
     const line = (term, r, dbl) => {
       if (r.hidden) return hiddenRow(clamp(term), r.name);
-      used += 1;
       const st = this._s(r.id)?.state;
       const na = !st || st === "unavailable" || st === "unknown";
       const on = st === "on";
@@ -5598,7 +5597,7 @@ class InimAlarmPanel extends HTMLElement {
         <ha-icon class="wi ${cls}" icon="${icon}"></ha-icon><span class="wn">${esc(this._short(r.id))}</span>
         <span class="ws ${cls}">${label}</span></div>`;
     };
-    const cards = [...devs.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.dev - b.dev).map((d) => {
+    [...devs.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.dev - b.dev).forEach((d) => {
       const [title, size, perKind] = KINDS[d.kind];
       kindNow = d.kind;
       const pname = perKind ? (per.find((x) => x.kind === perKind && x.index === d.dev)?.name || "") : "";
@@ -5624,11 +5623,9 @@ class InimAlarmPanel extends HTMLElement {
         if (a) rows += line(term, a, false);
         if (b) rows += line(term, b, true);
       }
-      return `<div class="card wcard"><div class="wh">${head}</div>${rows}</div>`;
-    }).join("");
-    return `<h2 class="gh"><span>${t("Morsettiera")}</span><span class="n">${used}</span></h2>
-      <div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant")}</span></div>
-      <div class="wgrid">${cards}</div>`;
+      out.set(`${d.kind}:${d.dev}`, { kind: d.kind, dev: d.dev, head, rows });
+    });
+    return out;
   }
 
   // a name without the device's name in front ("Centrale Inim Antiapertura centrale" -> "Antiapertura centrale")
@@ -5829,17 +5826,29 @@ class InimAlarmPanel extends HTMLElement {
       <b>${bad ? `${bad} ${t(bad === 1 ? "problema" : "problemi")}` : t("Nessun problema")}</b>
       <span class="muted">${items.length} ${t("periferiche")}</span>${refresh}</div>`;
     const admin = this._hass.user?.is_admin;
+    // what is wired where (native): in each card, the panel's own on top, the virtual ones at the end
+    const wiring = this._wiring(p);
+    const WKIND = { expansion: "espansione", keypad: "tastiera", domotic: "modulo" };
+    const clamps = (key) => wiring.has(key) ? `<div class="pclamps">${wiring.get(key).rows}</div>` : "";
+    const board = wiring.has("centrale:1") || wiring.has("scheda:1") ? `<h2 class="gh"><span>${t("Centrale")}</span></h2>
+      <div class="pgrid wide"><div class="pcard"><div class="phd"><ha-icon icon="mdi:shield-home-outline"></ha-icon><span class="pn">${esc(p.model || t("Centrale"))}</span></div>
+        ${clamps("centrale:1")}${wiring.has("scheda:1") ? `<div class="wsub">${t("Uscite della centrale")}</div>${clamps("scheda:1")}` : ""}</div></div>` : "";
     const groups = PERIPH_KINDS.map(([kind, title]) => {
       const list = items.filter((x) => x.kind === kind);
       if (!list.length) return "";
-      const cards = list.map((x) => this._periphCard(x, this._star(p, `per:${x.kind}:${x.index}`))).join("");
+      const cards = list.map((x) => this._periphCard(x, this._star(p, `per:${x.kind}:${x.index}`), "",
+        WKIND[kind] ? clamps(`${WKIND[kind]}:${x.index}`) : "")).join("");
       return `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2><div class="pgrid">${cards}</div>`;
     }).join("");
-    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + groups + this._wiringView(p);
+    const virt = [1, 2].filter((n) => wiring.has(`virtuale:${n}`));
+    const virtual = virt.length ? `<h2 class="gh"><span>${t("Terminali virtuali")}</span></h2><div class="pgrid">${virt.map((n) =>
+      `<div class="pcard"><div class="phd"><ha-icon icon="mdi:cloud-outline"></ha-icon><span class="pn">${t("Blocco")} ${n}</span></div>${clamps(`virtuale:${n}`)}</div>`).join("")}</div>` : "";
+    const legend = wiring.size ? `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant")}</span></div>` : "";
+    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + legend + board + groups + virtual;
   }
 
   // one peripheral: drawing, name, state, then firmware, voltage and the rest
-  _periphCard(x, star = "", mv = "") {
+  _periphCard(x, star = "", mv = "", clamps = "") {
     const kind = x.kind;
     const one = (PERIPH_KINDS.find((k) => k[0] === kind) || [])[2] || "";
     const num = (v, d) => (v === null || v === undefined ? null : Number(v).toFixed(d).replace(".", ","));
@@ -5882,7 +5891,7 @@ class InimAlarmPanel extends HTMLElement {
     return `<div class="pcard ${x.fault ? "bad" : ""} ${x.states?.led ? "lit" : ""}">${mv}
       <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
         <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span>${star}</div>
-      ${states}${fun}${rows ? `<div class="pkv">${rows}</div>` : ""}${sms}</div>`;
+      ${states}${fun}${rows ? `<div class="pkv">${rows}</div>` : ""}${clamps}${sms}</div>`;
   }
 
   _climateTab(p) {
@@ -7296,6 +7305,9 @@ const STYLE = `
   .spark path { fill: none; stroke: var(--primary-color); stroke-width: 2; stroke-linejoin: round; }
   .spark span { font-size: 11px; color: var(--secondary-text-color); }
 
+  .pclamps { margin-top: 8px; font-size: 13px; }
+  .wsub { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
+  .pgrid.wide { grid-template-columns: minmax(0, 560px); }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
   .wcard { padding: 10px 12px; }
   .wh { font-weight: 600; margin-bottom: 6px; }
