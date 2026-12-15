@@ -575,6 +575,19 @@ class InimPrimeGateway:
         return outputs
 
     @property
+    def hidden_outputs(self) -> dict[int, str]:
+        """Native outputs that are programmed but not shown as entities (not on
+        PrimeLAN, or not the chosen user's): {output id: name}, for the
+        Morsettiera to show them greyed. Unused terminals (default names) are left out."""
+        if self._native is None:
+            return {}
+        shown = self.outputs or {}
+        return {
+            oid: o.label for oid, o in (self.all_outputs or {}).items()
+            if oid not in shown and o.label and not _DEFAULT_TERMINAL_NAME.match(o.label)
+        }
+
+    @property
     def supports_output_user(self) -> bool:
         return self._native is not None and self._native.supports_output_user
 

@@ -410,7 +410,9 @@ const EN = {
   "Ancora pochi dati": "Not enough data yet",
   "Morsettiera": "Wiring", "Modulo domotico": "Home automation module",
   "Terminali virtuali": "Virtual terminals", "Pulsante 1": "Button 1", "Pulsante 2": "Button 2", "allarme": "alarm", "riposo": "rest",
-  "— = morsetto non usato in Home Assistant (libero, oppure uscita non abilitata per il tuo utente)": "— = terminal not used in Home Assistant (free, or an output not enabled for your user)",
+  "— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant": "— = free terminal; greyed: outputs programmed in the panel but not in Home Assistant",
+  "Uscita programmata nella centrale ma non in Home Assistant": "Output programmed in the panel but not in Home Assistant",
+  "non in HA": "not in HA", "Uscite della centrale": "Panel outputs",
   "Nessun problema": "No problems",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sonde di temperatura": "Temperature probes", "Sonda": "Probe", "Sirene": "Sirens", "Sirena": "Siren",
@@ -5571,11 +5573,22 @@ class InimAlarmPanel extends HTMLElement {
     };
     for (const z of p.zones || []) if (z.pos && z.state) add(z.pos, { zone: true, id: z.state });
     for (const o of p.outputs || []) if (o.pos && o.entity) add(o.pos, { zone: false, id: o.entity });
+    // outputs programmed in the panel but not in Home Assistant (not on PrimeLAN, other user)
+    const special = [];
+    for (const o of p.hidden_outputs || []) {
+      if (o.pos) add(o.pos, { zone: false, hidden: true, name: o.name });
+      else special.push(o);
+    }
+    if (special.length) devs.set("centrale:special", { kind: "centrale", dev: 1.5, special, rows: new Map() });
     if (!devs.size) return "";
     this._loadPeripherals(p);
     const per = this._per?.entry === p.entry_id ? this._per.items || [] : [];
     let used = 0;
+    const hiddenRow = (label, name) => `<div class="wrow free" title="${t("Uscita programmata nella centrale ma non in Home Assistant")}">
+      <span class="wt">${label}</span><ha-icon class="wi" icon="mdi:lightbulb-off-outline"></ha-icon>
+      <span class="wn">${esc(name)}</span><span class="ws">${t("non in HA")}</span></div>`;
     const line = (term, r, dbl) => {
+      if (r.hidden) return hiddenRow(`T${String(term).padStart(2, "0")}`, r.name);
       used += 1;
       const st = this._s(r.id)?.state;
       const na = !st || st === "unavailable" || st === "unknown";
@@ -5588,6 +5601,8 @@ class InimAlarmPanel extends HTMLElement {
         <span class="ws ${cls}">${label}</span></div>`;
     };
     const cards = [...devs.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.dev - b.dev).map((d) => {
+      if (d.special) return `<div class="card wcard"><div class="wh">${t("Uscite della centrale")}</div>${
+        d.special.map((o) => hiddenRow("", o.name)).join("")}</div>`;
       const [title, size, perKind] = KINDS[d.kind];
       const pname = perKind ? (per.find((x) => x.kind === perKind && x.index === d.dev)?.name || "") : "";
       const head = d.kind === "centrale" ? t(title) : d.kind === "virtuale" ? `${t(title)} ${d.dev}`
@@ -5615,7 +5630,7 @@ class InimAlarmPanel extends HTMLElement {
       return `<div class="card wcard"><div class="wh">${head}</div>${rows}</div>`;
     }).join("");
     return `<h2 class="gh"><span>${t("Morsettiera")}</span><span class="n">${used}</span></h2>
-      <div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("— = morsetto non usato in Home Assistant (libero, oppure uscita non abilitata per il tuo utente)")}</span></div>
+      <div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant")}</span></div>
       <div class="wgrid">${cards}</div>`;
   }
 

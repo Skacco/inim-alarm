@@ -247,6 +247,14 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
             for item in items.values():
                 if pos := terminal_position(item[key]):
                     item["pos"] = [pos.kind, pos.device, pos.terminal, pos.double]
+        # outputs not created as entities (not on PrimeLAN, other user): greyed
+        hidden = [
+            {"output_id": oid, "name": name,
+             "pos": [pos.kind, pos.device, pos.terminal, pos.double] if (pos := terminal_position(oid)) else None}
+            for oid, name in sorted(gateway.hidden_outputs.items())
+        ]
+    else:
+        hidden = []
     native_panel = panel.pop("alarm_panel_native", None)
     if "alarm_panel" not in panel and native_panel:
         panel["alarm_panel"] = native_panel
@@ -262,6 +270,7 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
         "zones": [zones[k] for k in sorted(zones) if "state" in zones[k]],
         "terminals": [lines[k] for k in sorted(lines) if "resistance" in lines[k]],
         "outputs": [outputs[k] for k in sorted(outputs)],
+        "hidden_outputs": hidden,
         "shutters": [shutters[k] for k in sorted(shutters)],
         "thermostats": [thermostats[k] for k in sorted(thermostats) if "entity" in thermostats[k]],
         "radio": [radio[k] for k in sorted(radio) if "field" in radio[k]],
