@@ -549,7 +549,7 @@ const EN = {
   "Piccolo": "Small", "Medio": "Medium", "Grande": "Large",
   "Facciata e pavimenti": "Facade and floors", "Facciata": "Facade", "Parquet chiaro": "Light parquet", "Parquet noce": "Walnut parquet", "Parquet scuro": "Dark parquet",
   "Piastrelle bianche": "White tiles", "Piastrelle beige": "Beige tiles", "Piastrelle grigie": "Grey tiles", "Piastrelle antracite": "Anthracite tiles", "Cemento": "Concrete", "Disegno originale": "Original drawing",
-  "Colore dell'area": "Area colour", "Fasci dei sensori di questo piano: trascina il cerchio blu in punta al fascio per girarlo, allungarlo o accorciarlo.": "Sensor beams on this floor: drag the blue circle at the tip of a beam to turn it, or make it longer or shorter.",
+  "Colore dell'area": "Area colour", "Fasci dei sensori di questo piano: trascina il rombo in punta al fascio per girarlo, allungarlo o accorciarlo.": "Sensor beams on this floor: drag the diamond at the tip of a beam to turn it, or make it longer or shorter.",
   "Tipo di sensore": "Sensor type", "con fascio": "with a beam", "Nessun fascio": "No beam",
   "Volumetrico": "Motion detector", "A tenda": "Curtain", "Esterno": "Outdoor",
   "Progetto": "Project",
@@ -4141,6 +4141,8 @@ class InimAlarmPanel extends HTMLElement {
       const dim = this._areaDim(byId[f.id] || {});
       paths.push(`<path class="${f.on ? "on" : ""} ${dim ? "dim" : ""}" d="M${cx.toFixed(2)},${cy.toFixed(2)} L${pts.join(" L")} Z"/>`);
       if (edit) {
+        // a dashed line from the sensor to the handle at the fan's tip
+        paths.push(`<line x1="${cx.toFixed(2)}" y1="${cy.toFixed(2)}" x2="${(cx + R * Math.cos(a)).toFixed(2)}" y2="${(cy + R * Math.sin(a)).toFixed(2)}"/>`);
         const tx = cx + R * Math.cos(a), ty = (cy + R * Math.sin(a)) / g.aspect;
         handles.push(`<span class="pfh" data-fan2d="${esc(f.id)}" data-pi="${pi}" style="left:${tx.toFixed(2)}%;top:${ty.toFixed(2)}%" title="${f.r} m"></span>`);
       }
@@ -4474,7 +4476,7 @@ class InimAlarmPanel extends HTMLElement {
     const curPlan = plans[this._planIdx];
     const kindOpts = [["none", "Nessun fascio"], ["vol", "Volumetrico"], ["tenda", "A tenda"], ["est", "Esterno"]];
     const onFloor = edit && curPlan ? zones.filter((z) => (curPlan.zones || {})[z.state]) : [];
-    const kindsBox = onFloor.length ? `<div class="muted">${t("Fasci dei sensori di questo piano: trascina il cerchio blu in punta al fascio per girarlo, allungarlo o accorciarlo.")}</div>
+    const kindsBox = onFloor.length ? `<div class="muted">${t("Fasci dei sensori di questo piano: trascina il rombo in punta al fascio per girarlo, allungarlo o accorciarlo.")}</div>
         <div class="whotl wkinds">${onFloor.map((z) => `<label class="nrow"><span class="wkn" title="${esc(this._zoneName(z))}">${esc(this._zoneName(z))}</span>
           <select data-fankind="${esc(z.state)}">${kindOpts.map(([v, l]) => `<option value="${v}" ${this._fanKind(z, curPlan.walls?.kinds) === v ? "selected" : ""}>${t(l)}</option>`).join("")}</select></label>`).join("")}</div>` : "";
     const tools = edit ? `
@@ -7089,8 +7091,10 @@ const STYLE = `
   .pfans path { fill: rgba(128,128,128,.22); stroke: rgba(128,128,128,.45); stroke-width: .15; }
   .pfans path.on { fill: color-mix(in srgb, var(--inim-alarm, #db4437) 35%, transparent); stroke: var(--inim-alarm, #db4437); }
   .pfans path.dim { opacity: .25; }
-  .pfh { position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%; background: var(--primary-color);
-    border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: grab; touch-action: none; z-index: 1; }
+  /* the fan's handle: a small white diamond, not to be taken for a sensor */
+  .pfh { position: absolute; transform: translate(-50%, -50%) rotate(45deg); width: 11px; height: 11px; border-radius: 2px; background: #fff;
+    border: 2px solid var(--primary-color); box-shadow: 0 1px 3px rgba(0,0,0,.45); cursor: grab; touch-action: none; z-index: 1; }
+  .pfans line { stroke: var(--primary-color); stroke-width: .25; stroke-dasharray: .8 .6; }
   .alegend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .achip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 16px; font-size: 13px; cursor: pointer;
     border: 1px solid var(--divider-color); background: var(--card-background-color); user-select: none; }
