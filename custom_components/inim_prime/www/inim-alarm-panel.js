@@ -410,7 +410,6 @@ const EN = {
   "Ancora pochi dati": "Not enough data yet",
   "Morsettiera": "Wiring", "Modulo domotico": "Home automation module",
   "Terminali virtuali": "Virtual terminals", "Pulsante 1": "Button 1", "Pulsante 2": "Button 2", "allarme": "alarm", "riposo": "rest",
-  "— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant": "— = free terminal; greyed: outputs programmed in the panel but not in Home Assistant",
   "Uscita programmata nella centrale ma non in Home Assistant": "Output programmed in the panel but not in Home Assistant",
   "non in HA": "not in HA",
   "Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.": "Output programmed in the panel but not in Home Assistant: the user chosen in «Output user» cannot operate it.", "Uscite della centrale": "Panel outputs", "Blocco": "Block",
@@ -5845,8 +5844,7 @@ class InimAlarmPanel extends HTMLElement {
         WKIND[kind] ? clamps(`${WKIND[kind]}:${x.index}`) : "")).join("");
       return `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2><div class="pgrid">${cards}</div>`;
     }).join("");
-    const legend = wiring.size ? `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant")}</span></div>` : "";
-    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + legend + board + groups;
+    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + board + groups;
   }
 
   // one peripheral: drawing, name, state, then firmware, voltage and the rest
