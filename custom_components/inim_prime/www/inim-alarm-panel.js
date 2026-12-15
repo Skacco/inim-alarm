@@ -5506,11 +5506,19 @@ class InimAlarmPanel extends HTMLElement {
       this._camBusy.add(id);
       const url = this._camUrl(pic);
       const pre = new Image();
-      pre.onload = () => {
+      pre.onload = async () => {
+        // swap in the decoded picture itself: changing an <img>'s src shows a
+        // black frame while the new one decodes
+        try { await pre.decode(); } catch { /* shown anyway */ }
         this._camBusy.delete(id);
         this._camSrc = this._camSrc || {};
         this._camSrc[id] = { pic, src: url, ok: true };
-        this.shadowRoot.querySelectorAll(`img[data-cam="${CSS.escape(id)}"]`).forEach((img) => { img.src = url; img.classList.add("ok"); });
+        this.shadowRoot.querySelectorAll(`img[data-cam="${CSS.escape(id)}"]`).forEach((img, i) => {
+          const n = i ? pre.cloneNode() : pre;
+          n.className = img.className; n.classList.add("ok");
+          n.dataset.cam = id; n.alt = "";
+          img.replaceWith(n);
+        });
       };
       pre.onerror = () => this._camBusy.delete(id);
       pre.src = url;
