@@ -549,6 +549,7 @@ const EN = {
   "Piccolo": "Small", "Medio": "Medium", "Grande": "Large",
   "Facciata e pavimenti": "Facade and floors", "Facciata": "Facade", "Parquet chiaro": "Light parquet", "Parquet noce": "Walnut parquet", "Parquet scuro": "Dark parquet",
   "Piastrelle bianche": "White tiles", "Piastrelle beige": "Beige tiles", "Piastrelle grigie": "Grey tiles", "Piastrelle antracite": "Anthracite tiles", "Cemento": "Concrete", "Disegno originale": "Original drawing",
+  "Colore dell'area": "Area colour", "Fasci dei sensori di questo piano: trascina il cerchio blu in punta al fascio per girarlo, allungarlo o accorciarlo.": "Sensor beams on this floor: drag the blue circle at the tip of a beam to turn it, or make it longer or shorter.",
   "Tipo di sensore": "Sensor type", "con fascio": "with a beam", "Nessun fascio": "No beam",
   "Volumetrico": "Motion detector", "A tenda": "Curtain", "Esterno": "Outdoor",
   "Progetto": "Project",
@@ -1388,6 +1389,9 @@ const InimThermoDialog = {
 };
 
 const THERMO_GRAPH = "graph:thermostats";
+// the areas on the floor plan (rings and legend): distinct, readable on light and dark
+const AREA_PALETTE = ["#1e88e5", "#8e24aa", "#fb8c00", "#00897b", "#d81b60", "#6d4c41", "#3949ab", "#c0ca33", "#00acc1", "#f4511e"];
+
 const WEEK_COLORS = {
   armed_away: "var(--inim-armed)", armed_home: "var(--inim-partial)", armed_night: "#7e88d6",
   armed_vacation: "#26a69a", armed_custom_bypass: "var(--inim-partial)", triggered: "#ff1744",
@@ -4075,6 +4079,62 @@ class InimAlarmPanel extends HTMLElement {
     });
   }
 
+  // the scale of a floor's picture, for the fans in 2D: its height / width and a metre in units of
+  // its width (real with a project, else about 30 m across, as the Casa 3D guesses). Once per floor
+  _planGeo(pl) {
+    const key = JSON.stringify([pl.image, pl.walls?.sens, pl.walls?.color, pl.walls?.tol, pl.walls?.fit || "", pl.walls?.model?.walls?.length || 0]);
+    const c = (this._geo ||= new Map()).get(key);
+    if (c) return c.geo;
+    const job = { geo: null };
+    this._geo.set(key, job);
+    w3dAuto(pl.image, pl.walls || {}).then((base) => {
+      const model = pl.walls?.model;
+      let metre = 1 / 30;
+      if (model?.walls?.length) {
+        const fit = pl.walls.fit || afFit(model, base);
+        metre = (fit.kx + fit.ky) / 2 / base.w * 1000;
+      }
+      job.geo = { aspect: base.h / base.w, metre };
+      this._sig = ""; this._maybeRender();
+    }).catch(() => {});
+    return null;
+  }
+
+  // the detectors' fans on a 2D floor (grey, red when they detect); in edit mode a blue handle at
+  // the tip of each one turns it and makes it longer or shorter, as in the Casa 3D
+  _fans2d(pl, pi, edit) {
+    const g = this._planGeo(pl);
+    if (!g) return "";
+    const byId = Object.fromEntries((this._p?.zones || []).map((z) => [z.state, z]));
+    const fans = this._fanList(pl, pl.walls?.dirs, pl.walls?.ranges);
+    if (!fans.length) return "";
+    const H = 100 * g.aspect;
+    const paths = [], handles = [];
+    fans.forEach((f) => {
+      const cx = f.x, cy = f.y * g.aspect, R = f.r * g.metre * 100, a = f.dir * Math.PI / 180, h = f.ang / 2 * Math.PI / 180;
+      const P = (t) => `${(cx + R * Math.cos(t)).toFixed(2)},${(cy + R * Math.sin(t)).toFixed(2)}`;
+      const dim = this._areaDim(byId[f.id] || {});
+      paths.push(`<path class="${f.on ? "on" : ""} ${dim ? "dim" : ""}" d="M${cx.toFixed(2)},${cy.toFixed(2)} L${P(a - h)} A${R.toFixed(2)},${R.toFixed(2)} 0 0 1 ${P(a + h)} Z"/>`);
+      if (edit) {
+        const tx = cx + R * Math.cos(a), ty = (cy + R * Math.sin(a)) / g.aspect;
+        handles.push(`<span class="pfh" data-fan2d="${esc(f.id)}" data-pi="${pi}" style="left:${tx.toFixed(2)}%;top:${ty.toFixed(2)}%" title="${f.r} m"></span>`);
+      }
+    });
+    return `<svg class="pfans" viewBox="0 0 100 ${H.toFixed(2)}" preserveAspectRatio="none">${paths.join("")}</svg>${handles.join("")}`;
+  }
+
+  // above the plan: the areas with their colour; a tap keeps only that area's zones in front.
+  // While editing, each colour can be changed (admins)
+  _areaLegend(p, edit) {
+    const parts = (p.partitions || []).filter((a) => (p.zones || []).some((z) => (z.areas || []).includes(a.partition_id)));
+    if (!parts.length) return "";
+    return `<div class="alegend">${parts.map((a) => {
+      const c = this._areaColor(a.partition_id), sel = this._planArea === a.partition_id;
+      return `<span class="achip ${sel ? "sel" : ""}" data-parea="${a.partition_id}"><i style="background:${c}"></i>${esc(a.name || `${t("Area")} ${a.partition_id}`)}${edit
+        ? `<input type="color" value="${c}" data-acolor="${a.partition_id}" title="${t("Colore dell'area")}">` : ""}</span>`;
+    }).join("")}</div>`;
+  }
+
   // the 2D drawing of a floor: with a project (imported or made from the picture), the project's
   // walls as they were changed in the Casa 3D, drawn where the picture had them (the zones stay
   // in place); else the picture. Made once per change, then kept
@@ -4143,10 +4203,34 @@ class InimAlarmPanel extends HTMLElement {
         <ha-icon icon="${zoneIcon(this._zoneName(z), false)}"></ha-icon><span>${esc(this._zoneName(z))}</span></label>`).join("")}</div>`;
   }
 
+  // the colour of an area on the floor plan: chosen by hand, else one of a palette in the panel's order
+  _areaColor(pid) {
+    const p = this._p || {};
+    if (p.area_colors?.[pid]) return p.area_colors[pid];
+    const i = (p.partitions || []).findIndex((a) => a.partition_id === pid);
+    return AREA_PALETTE[(i < 0 ? pid : i) % AREA_PALETTE.length];
+  }
+
+  // the ring around a zone on the plan: a slice for each of its areas
+  _areaRing(z) {
+    const ids = z.areas || [];
+    if (!ids.length) return "";
+    const n = ids.length;
+    const stops = ids.map((pid, i) => `${this._areaColor(pid)} ${(i * 100 / n).toFixed(1)}% ${((i + 1) * 100 / n).toFixed(1)}%`).join(",");
+    return `--ring:conic-gradient(${stops});`;
+  }
+
+  // a zone left in the background by the area picked above the plan
+  _areaDim(z) {
+    const a = this._planArea;
+    return a != null && !(z.areas || []).includes(a);
+  }
+
   _zoneDot(z, x, y, edit) {
     const on = (id) => this._s(id)?.state === "on";
     const cls = on(z.bypass) ? "byp" : on(z.state) ? "open" : on(z.alarm_memory) ? "mem" : "ok";
-    return `<span class="pdot ${cls}" style="left:${x}%;top:${y}%" ${edit ? `data-pdrag="${esc(z.state)}"` : `data-more="${esc(z.state)}"`}>
+    const ring = this._areaRing(z);
+    return `<span class="pdot ${cls} ${ring ? "ring" : ""} ${this._areaDim(z) ? "dim" : ""}" style="left:${x}%;top:${y}%;${ring}" ${edit ? `data-pdrag="${esc(z.state)}"` : `data-more="${esc(z.state)}"`}>
       <ha-icon icon="${zoneIcon(this._zoneName(z), cls === "open")}"></ha-icon><span class="plab">${esc(this._zoneName(z))}</span></span>`;
   }
 
@@ -4225,7 +4309,7 @@ class InimAlarmPanel extends HTMLElement {
     if (plans.length < 2 && !["3d", "casa"].includes(layout)) layout = "single";
     if (edit && ["3d", "casa"].includes(layout)) layout = plans.length < 2 ? "single" : "main";
     const box = (pl, i, cls) => `<div class="plan ${cls} ${edit && cls !== "thumb" ? "editing" : ""} ${edit && layout === "grid" && i === this._planIdx ? "cur" : ""}" data-pi="${i}"${cls === "thumb" ? ` data-plan="${i}"` : ""}>
-      <img src="${this._img2d(pl)}" alt="" draggable="false">${dots(pl, edit && cls !== "thumb")}${cls === "thumb" ? `<span class="pname">${esc(pl.name)}</span>` : ""}</div>`;
+      <img src="${this._img2d(pl)}" alt="" draggable="false">${cls === "thumb" ? "" : this._fans2d(pl, i, edit)}${dots(pl, edit && cls !== "thumb")}${cls === "thumb" ? `<span class="pname">${esc(pl.name)}</span>` : ""}</div>`;
     const L = [["single", "mdi:square-outline", "Un piano alla volta"], ["main", "mdi:view-quilt-outline", "Un piano grande e gli altri piccoli"], ["grid", "mdi:view-grid-outline", "Tutti i piani insieme"], ["3d", "mdi:layers-triple-outline", "Vista 3D dei piani"], ["casa", "mdi:cube-outline", "Casa 3D"]];
     const switcher = plans.length ? `<span class="playout">${L.filter(([id]) => plans.length > 1 || ["single", "3d", "casa"].includes(id)).map(([id, icon, title]) =>
       `<button class="plb ${layout === id ? "sel" : ""}" data-playout="${id}" title="${t(title)}"><ha-icon icon="${icon}"></ha-icon></button>`).join("")}</span>` : "";
@@ -4360,7 +4444,14 @@ class InimAlarmPanel extends HTMLElement {
       `<button class="filter ${i === this._planIdx ? "sel" : ""}" data-plan="${i}">${esc(pl.name)}</button>`).join("") : "";
     const arrows = edit && plans.length > 1 ? `<span class="mvb" data-planact="left" title="${t("Sposta prima")}"><ha-icon icon="mdi:chevron-left"></ha-icon></span>
       <span class="mvb" data-planact="right" title="${t("Sposta dopo")}"><ha-icon icon="mdi:chevron-right"></ha-icon></span>` : "";
-    const bar = `<div class="pbar"><div class="filters pfloors">${floors}${arrows}</div><span class="grow"></span>${ctrl}</div>`;
+    const bar = `<div class="pbar"><div class="filters pfloors">${floors}${arrows}</div><span class="grow"></span>${ctrl}</div>${this._areaLegend(p, edit && admin)}`;
+    // while editing: the kind of each detector on this floor (its fan)
+    const curPlan = plans[this._planIdx];
+    const kindOpts = [["none", "Nessun fascio"], ["vol", "Volumetrico"], ["tenda", "A tenda"], ["est", "Esterno"]];
+    const onFloor = edit && curPlan ? zones.filter((z) => (curPlan.zones || {})[z.state]) : [];
+    const kindsBox = onFloor.length ? `<div class="muted">${t("Fasci dei sensori di questo piano: trascina il cerchio blu in punta al fascio per girarlo, allungarlo o accorciarlo.")}</div>
+        <div class="whotl wkinds">${onFloor.map((z) => `<label class="nrow"><span class="wkn" title="${esc(this._zoneName(z))}">${esc(this._zoneName(z))}</span>
+          <select data-fankind="${esc(z.state)}">${kindOpts.map(([v, l]) => `<option value="${v}" ${this._fanKind(z, curPlan.walls?.kinds) === v ? "selected" : ""}>${t(l)}</option>`).join("")}</select></label>`).join("")}</div>` : "";
     const tools = edit ? `
       <div class="card planedit">
         <div class="ptools">
@@ -4381,6 +4472,7 @@ class InimAlarmPanel extends HTMLElement {
         <div class="chips">${this._cameras().filter((c) => !placed.has(c)).map((c) =>
           `<span class="chip pchip" data-pdrag="${esc(c)}"><ha-icon icon="mdi:cctv"></ha-icon>${esc(this._name(c))}</span>`).join("")
           || `<span class="muted">${t("Tutte le telecamere sono sulla piantina.")}</span>`}</div>` : ""}
+        ${kindsBox}
       </div>` : "";
     if (this._houseCard) return body;
     return `${tools}${bar}${body}`;
@@ -5169,6 +5261,60 @@ class InimAlarmPanel extends HTMLElement {
       this._sig = ""; this._maybeRender();
     }));
     // drag a zone (from the list or already on the plan) with mouse or finger
+    // the area legend: a tap keeps that area's zones in front (again: all of them)
+    root.querySelectorAll("[data-parea]").forEach((el) => el.addEventListener("click", (e) => {
+      if (e.target.closest("input")) return;
+      const a = Number(el.dataset.parea);
+      this._planArea = this._planArea === a ? null : a;
+      this._sig = ""; this._maybeRender();
+    }));
+    root.querySelectorAll("[data-acolor]").forEach((el) => el.addEventListener("change", async () => {
+      const p = this._p;
+      p.area_colors = { ...(p.area_colors || {}), [el.dataset.acolor]: el.value };
+      this._sig = ""; this._maybeRender();
+      try {
+        await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_area_colors", entry_id: p.entry_id, colors: p.area_colors });
+      } catch (err) { this._toast(`${t("Scelta non salvata")}: ${err?.message || t("errore")}`); }
+    }));
+    // editing the 2D plan: the kind of each detector, and its fan turned by the handle at its tip
+    root.querySelectorAll("[data-fankind]").forEach((el) => el.addEventListener("change", () => {
+      const pl = this._planDraft?.[this._planIdx];
+      if (!pl) return;
+      pl.walls ||= {};
+      pl.walls.kinds = { ...(pl.walls.kinds || {}), [el.dataset.fankind]: el.value };
+      this._sig = ""; this._maybeRender();
+    }));
+    root.querySelectorAll("[data-fan2d]").forEach((el) => el.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const id = el.dataset.fan2d, pl = this._planDraft?.[Number(el.dataset.pi)], box = el.closest(".plan");
+      const g = pl && this._planGeo(pl);
+      if (!pl || !g || !box || !pl.zones?.[id]) return;
+      const [zx, zy] = pl.zones[id];
+      el.setPointerCapture(e.pointerId); this._dragging = true;
+      const move = (ev) => {
+        const r = box.getBoundingClientRect();
+        const px = (ev.clientX - r.left) / r.width * 100, py = (ev.clientY - r.top) / r.height * 100;
+        const dx = px - zx, dy = (py - zy) * g.aspect;
+        pl.walls ||= {};
+        pl.walls.dirs = { ...(pl.walls.dirs || {}), [id]: Math.round(Math.atan2(dy, dx) * 180 / Math.PI) };
+        pl.walls.ranges = { ...(pl.walls.ranges || {}), [id]: Math.max(1, Math.min(20, Math.round(Math.hypot(dx, dy) / 100 / g.metre * 2) / 2)) };
+        // redraw only this floor's fans while dragging
+        const svg = box.querySelector(".pfans");
+        if (svg) {
+          const tmp = document.createElement("div");
+          tmp.innerHTML = this._fans2d(pl, Number(el.dataset.pi), true);
+          svg.replaceWith(tmp.querySelector(".pfans"));
+          const f = tmp.querySelector(`[data-fan2d="${CSS.escape(id)}"]`);
+          if (f) { el.style.left = f.style.left; el.style.top = f.style.top; }
+        }
+        el.title = `${pl.walls.ranges[id]} m`;
+      };
+      const up = () => {
+        el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up);
+        this._dragging = false; this._sig = ""; this._maybeRender();
+      };
+      el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
+    }));
     root.querySelectorAll("[data-pdrag]").forEach((el) => el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -6909,6 +7055,23 @@ const STYLE = `
     background: rgba(0,0,0,.65); color: #fff; pointer-events: none; opacity: 0; transition: opacity .15s; }
   .pdot:hover .plab, .pdot.open .plab, .plan.editing .plab { opacity: 1; }
   .plan.editing .pdot { cursor: grab; }
+  /* the ring of a zone's areas, outside its white border */
+  .pdot.ring::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; background: var(--ring); pointer-events: none;
+    -webkit-mask: radial-gradient(circle closest-side, transparent 17.5px, #000 18px); mask: radial-gradient(circle closest-side, transparent 17.5px, #000 18px); }
+  .pdot.dim { opacity: .25; }
+  .pdot.dim .plab { display: none; }
+  .pfans { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .pfans path { fill: rgba(128,128,128,.22); stroke: rgba(128,128,128,.45); stroke-width: .15; }
+  .pfans path.on { fill: color-mix(in srgb, var(--inim-alarm, #db4437) 35%, transparent); stroke: var(--inim-alarm, #db4437); }
+  .pfans path.dim { opacity: .25; }
+  .pfh { position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%; background: var(--primary-color);
+    border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: grab; touch-action: none; z-index: 1; }
+  .alegend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+  .achip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 16px; font-size: 13px; cursor: pointer;
+    border: 1px solid var(--divider-color); background: var(--card-background-color); user-select: none; }
+  .achip i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .achip.sel { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) inset; font-weight: 500; }
+  .achip input[type=color] { width: 22px; height: 22px; padding: 0; border: none; background: none; cursor: pointer; }
   .pchip { cursor: grab; touch-action: none; user-select: none; }
   .ghost { position: fixed; z-index: 20; pointer-events: none; transform: translate(-50%, -50%); opacity: .9; }
   .planempty { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 32px; }

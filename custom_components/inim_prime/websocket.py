@@ -76,6 +76,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_last_user)
     websocket_api.async_register_command(hass, ws_set_cameras)
     websocket_api.async_register_command(hass, ws_set_hold)
+    websocket_api.async_register_command(hass, ws_set_area_colors)
     websocket_api.async_register_command(hass, ws_set_zone_cameras)
     websocket_api.async_register_command(hass, ws_set_hidden_tabs)
     websocket_api.async_register_command(hass, ws_floorplans_get)
@@ -240,8 +241,16 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
             firmware, model = adapter.panel_firmware_and_model
     except Exception:  # noqa: BLE001 - informative only
         pass
-    # native: where each zone and output is (panel, expansion, keypad... and clamp)
     gateway = getattr(getattr(entry, "runtime_data", None), "gateway", None)
+    # the areas of each zone (the floor plan rings each zone with their colours)
+    try:
+        for zid, zone in zones.items():
+            unified = gateway.get_zone(zid) if gateway is not None else None
+            if unified is not None and unified.partitions:
+                zone["areas"] = sorted(unified.partitions)
+    except Exception:  # noqa: BLE001 - informative only
+        pass
+    # native: where each zone and output is (panel, expansion, keypad... and clamp)
     if getattr(gateway, "terminal_ids_are_physical", False):
         for items, key, where in ((zones, "zone_id", terminal_position), (outputs, "output_id", output_position)):
             for item in items.values():
@@ -303,6 +312,8 @@ async def ws_dashboard_entities(hass: HomeAssistant, connection, msg: dict) -> N
         panel["zone_cameras"] = favorites.get(f"{entry.entry_id}:zone_cameras", {})
         # panel tabs each HA user does not see: {user_id: [tab, ...]}
         panel["hidden_tabs"] = favorites.get(f"{entry.entry_id}:hidden_tabs", {})
+        # the colour of each area on the floor plan, chosen by hand: {partition id: "#rrggbb"}
+        panel["area_colors"] = favorites.get(f"{entry.entry_id}:area_colors", {})
         panels.append(panel)
     connection.send_result(msg["id"], {"panels": panels})
 
@@ -533,6 +544,21 @@ async def ws_set_hold(hass: HomeAssistant, connection, msg: dict) -> None:
     fav["data"][f"{msg['entry_id']}:hold"] = list(dict.fromkeys(msg["entities"]))
     await fav["store"].async_save(fav["data"])
     connection.send_result(msg["id"], {"hold": fav["data"][f"{msg['entry_id']}:hold"]})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/set_area_colors",
+    vol.Required("entry_id"): str,
+    vol.Required("colors"): {str: vol.Match(r"^#[0-9a-fA-F]{6}$")},
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_area_colors(hass: HomeAssistant, connection, msg: dict) -> None:
+    """The areas' colours on the floor plan, shared by all users (admins only)."""
+    fav = await _favorites(hass)
+    fav["data"][f"{msg['entry_id']}:area_colors"] = dict(msg["colors"])
+    await fav["store"].async_save(fav["data"])
+    connection.send_result(msg["id"], {"colors": fav["data"][f"{msg['entry_id']}:area_colors"]})
 
 
 @websocket_api.websocket_command({
