@@ -7367,7 +7367,7 @@ const STYLE = `
 
   .pclamps { margin-top: 8px; font-size: 13px; }
   .wsub { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
-  .prow { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 12px; align-items: stretch; }
+  .prow { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 8px; align-items: stretch; }
   .pcol { display: flex; flex-direction: column; }
   .pcol > h2.gh { margin-bottom: 10px; }
   .pcol > h2.ghide { visibility: hidden; }
