@@ -3,8 +3,11 @@ from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
 from homeassistant.components.switch import SwitchEntity, SwitchDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
+from ..helpers.zone_changes import ZoneChanges, async_get_zone_changes, async_seed_from_recorder
 from ..models.terminal_map import terminal_position
 from ..const import INIM_PRIME_DEVICE_MANUFACTURER, DOMAIN
 from ..coordinators import InimPrimeZonesUpdateCoordinator
@@ -53,7 +56,35 @@ class ZoneStateBinarySensor(
         self._attr_device_info = create_zone_device_info(
             serial_number = self.coordinator.serial_number,
         )
+        self._changes: ZoneChanges | None = None
 
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        changes = await async_get_zone_changes(self.hass, self.platform.config_entry.entry_id)
+        if changes.get(self.zone_id) is None:
+            # first time: the last open/close in the recorder's history
+            when, state = await async_seed_from_recorder(self.hass, self.entity_id)
+            if state and changes.get(self.zone_id) is None:
+                changes.set(self.zone_id, state, when)
+        self._changes = changes
+        self._track_change()
+        self.async_write_ha_state()
+
+    def _track_change(self) -> None:
+        on = self.is_on
+        if on is None or self._changes is None:
+            return
+        state = "on" if on else "off"
+        saved = self._changes.get(self.zone_id)
+        if saved is None:
+            self._changes.set(self.zone_id, state, None)            # since when: unknown
+        elif saved[1] != state:
+            self._changes.set(self.zone_id, state, dt_util.utcnow())
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._track_change()
+        super()._handle_coordinator_update()
 
     @property
     def is_on(self) -> bool | None:
@@ -76,6 +107,10 @@ class ZoneStateBinarySensor(
         attrs = {"zone_id": self.zone_id, "stato": _ZONE_STATE_LABELS.get(state)}
         if self.coordinator.gateway.terminal_ids_are_physical and (pos := terminal_position(self.zone_id)):
             attrs["posizione"] = pos.label
+        if self._changes is not None:
+            # the last open/close, kept across restarts (None: not known yet)
+            saved = self._changes.get(self.zone_id)
+            attrs["ultimo_cambio"] = saved[0] if saved else None
         return attrs
 
 

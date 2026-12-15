@@ -2972,20 +2972,37 @@ class InimAlarmPanel extends HTMLElement {
     clearInterval(this._camTimer);
     window.removeEventListener("resize", this._onResize);
     clearInterval(this._tick);
+    clearTimeout(this._secT); this._secT = null;
     clearInterval(this._idle);
     this._beep(false);
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => this.removeEventListener(t, this._onTouch));
   }
 
-  // " da 5 min" / " dalle 07:12" / " dal 02/12": since the zone's last change
+  // when the zone last opened or closed: kept by the integration across restarts
+  // (ultimo_cambio, null while not known), else Home Assistant's last_changed
+  _zoneChangedAt(id) {
+    const st = this._s(id);
+    if (!st) return NaN;
+    const a = st.attributes || {};
+    const ts = "ultimo_cambio" in a ? a.ultimo_cambio : st.last_changed;
+    return ts ? Date.parse(ts) : NaN;
+  }
+
+  // " da 35 s" / " da 12 min" / " da 3 h" (today) / " dal lun 07/12 18:32"
   _changed(id) {
-    const ts = this._s(id)?.last_changed;
-    if (!ts) return "";
-    const d = new Date(ts), min = (Date.now() - d.getTime()) / 60000;
-    if (Number.isNaN(min) || min < 0) return "";
-    if (min < 60) return ` ${t("da")} ${Math.max(1, Math.floor(min))} min`;
-    if (min < 1440) return ` ${t("dalle")} ${d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}`;
-    return ` ${t("dal")} ${d.toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit" })}`;
+    const at = this._zoneChangedAt(id);
+    const sec = (Date.now() - at) / 1000;
+    if (Number.isNaN(sec)) return "";
+    if (sec < 60) {
+      // the seconds count: redraw in a second
+      if (!this._secT) this._secT = setTimeout(() => { this._secT = null; this._sig = ""; this._maybeRender(); }, 1000);
+      return ` ${t("da")} ${Math.max(0, Math.floor(sec))} s`;
+    }
+    if (sec < 3600) return ` ${t("da")} ${Math.floor(sec / 60)} min`;
+    const d = new Date(at);
+    if (d.toDateString() === new Date().toDateString()) return ` ${t("da")} ${Math.floor(sec / 3600)} h`;
+    const day = d.toLocaleDateString(LOCALE(), { weekday: "short", day: "2-digit", month: "2-digit" }).replace(",", "");
+    return ` ${t("dal")} ${day} ${d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}`;
   }
 
   _ago(ts) {
@@ -3692,7 +3709,6 @@ class InimAlarmPanel extends HTMLElement {
     if ((p.timers || []).length) tabs.push({ id: "timer", label: "Timer", icon: "mdi:timer-outline" });
     if (this._allCameras().length) tabs.push({ id: "camere", label: "Telecamere", icon: "mdi:cctv" });
     if ((p.radio || []).length) tabs.push({ id: "radio", label: "Radio", icon: "mdi:access-point", badge: radioBadge, badgeCls: "orange" });
-    if ((p.terminals || []).length) tabs.push({ id: "terminali", label: "Terminali", icon: "mdi:sine-wave", badge: termBadge });
     // the panel itself (native): tampers, jumper, programming, faults, battery, power supply
     const flags = Object.values(p.system?.flags || {});
     if (flags.length) {
@@ -3704,6 +3720,7 @@ class InimAlarmPanel extends HTMLElement {
       const perBad = this._per?.entry === p.entry_id ? (this._per.items || []).filter((x) => x.fault).length : 0;
       tabs.push({ id: "periferiche", label: "Periferiche", icon: "mdi:lan", badge: perBad });
     }
+    if ((p.terminals || []).length) tabs.push({ id: "terminali", label: "Terminali", icon: "mdi:sine-wave", badge: termBadge });
     // the panel's icons (native), to redraw them: admins only
     if (flags.length && this._hass.user?.is_admin) tabs.push({ id: "icone", label: "Icone", icon: "mdi:image-edit-outline" });
     // settings: everyone (the sound of this device); notifications and tabs only for admins
@@ -3723,7 +3740,7 @@ class InimAlarmPanel extends HTMLElement {
       bypass: [t("Escluse"), zones.filter((z) => on(z.bypass))],
       memory: [t("Memorie"), zones.filter((z) => on(z.alarm_memory))],
       recent: [t("Recenti"), zones.slice().sort((a, b) =>
-        new Date(this._s(b.state)?.last_changed || 0) - new Date(this._s(a.state)?.last_changed || 0)).slice(0, 12)],
+        (this._zoneChangedAt(b.state) || 0) - (this._zoneChangedAt(a.state) || 0)).slice(0, 12)],
     };
     const list = (groups[this._zoneFilter] || groups.all)[1];
     const rows = list.map((z) => {
