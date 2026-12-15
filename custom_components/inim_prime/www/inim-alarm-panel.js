@@ -412,7 +412,7 @@ const EN = {
   "Morsettiera": "Wiring", "Modulo domotico": "Home automation module",
   "Terminali virtuali": "Virtual terminals", "Pulsante 1": "Button 1", "Pulsante 2": "Button 2", "allarme": "alarm", "riposo": "rest",
   "Uscita programmata nella centrale ma non in Home Assistant": "Output programmed in the panel but not in Home Assistant",
-  "non in HA": "not in HA", "Altri": "Others",
+  "non in HA": "not in HA", "Altri": "Others", "Scomparsa": "Missing",
   "Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.": "Output programmed in the panel but not in Home Assistant: the user chosen in «Output user» cannot operate it.", "Uscite della centrale": "Panel outputs", "Blocco": "Block",
   "Nessun problema": "No problems",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
@@ -6147,13 +6147,17 @@ class InimAlarmPanel extends HTMLElement {
       btns.push(`<button class="small" data-perinfo="${key}:sms"><ha-icon icon="mdi:message-text-outline"></ha-icon>${t("Comandi SMS")} (${x.sms_commands.length})</button>`);
     }
     const sms = btns.length ? `<div class="pbtns">${btns.join("")}</div>` : "";
+    // tamper and missing, from the panel's status masks (status = [missing, tamper]); red when on
+    const tamper = Array.isArray(x.status) && kind !== "isolator"
+      ? `<div class="pstates">${[[1, "Sabotaggio"], [0, "Scomparsa"]].map(([i, label]) =>
+        `<span class="pstate ${x.status[i] ? "bad" : ""}"><i></i>${t(label)}</span>`).join("")}</div>` : "";
     // home automation modules: [FUNCTION] mode, on one line
     const fun = x.function ? `<div class="pfun"><span class="ptag">${t({ shutter: "Avvolgibile", light: "Luce", generic: "Generica" }[x.function] || x.function)}</span>${
       x.mode ? esc(t({ smart_shutter: "Tapparella Smart", light_1_button_1_relay: "1 pulsante e 1 relè", light_2_buttons_2_relays: "2 pulsanti e 2 relè" }[x.mode] || x.mode)) : ""}</div>` : "";
     return `<div class="pcard ${x.fault ? "bad" : ""} ${x.states?.led ? "lit" : ""}">${mv}
       <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
         <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span>${star}</div>
-      ${states}${fun}${rows ? `<div class="pkv">${rows}</div>` : ""}${clamps}${sms}</div>`;
+      ${tamper}${states}${fun}${rows ? `<div class="pkv">${rows}</div>` : ""}${clamps}${sms}</div>`;
   }
 
   _climateTab(p) {
