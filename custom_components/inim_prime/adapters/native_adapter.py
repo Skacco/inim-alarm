@@ -43,6 +43,11 @@ from inim.prime.native.models.line_resistances import (
     panel_resistances_address,
     terminal_location,
 )
+try:  # keypad terminals too (inim-prime-native 0.3.5)
+    from inim.prime.native.models.line_resistances import is_wired_terminal
+except ImportError:  # pragma: no cover - older library: panel and expansions
+    def is_wired_terminal(terminal_id: int) -> bool:
+        return terminal_location(terminal_id) is not None
 from inim.prime.native.models.thermostats import Thermostat as UnifiedThermostat, thermostat_name
 from inim.prime.native.operations.terminals.get_terminal_resistances import (
     get_line_settings,
@@ -914,7 +919,7 @@ class NativeAdapter:
         """
         zone_ids_by_terminal: dict[int, list[int]] = {}
         for zone in sorted(self._zones.values(), key = lambda z: z.zone_id):
-            if terminal_location(zone.terminal_id) is None:
+            if not is_wired_terminal(zone.terminal_id):
                 continue
             zone_ids_by_terminal.setdefault(zone.terminal_id, []).append(zone.zone_id)
         # wireless devices sit on expansion terminals too: no line to read there
