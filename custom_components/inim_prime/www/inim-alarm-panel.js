@@ -6202,14 +6202,14 @@ class InimAlarmPanel extends HTMLElement {
       const sorted = [...groups.values()].sort((a, b) => (KINDS[a.k]?.[0] ?? 9) - (KINDS[b.k]?.[0] ?? 9) || a.dev - b.dev);
       let keypadsDone = false;
       const html = sorted.map((g) => {
-        // the keypads: one section, side by side (one column each, two clamps at most)
+        // the keypads: one section, all their clamps side by side (each card already says
+        // "Tastiera 01 T01")
         if (g.k === "tastiera") {
           if (keypadsDone) return "";
           keypadsDone = true;
-          const pads = sorted.filter((x) => x.k === "tastiera");
-          const n = pads.reduce((s, x) => s + x.items.length, 0);
-          return header("tastiere", t("Tastiere"), n) + (closed.includes("tastiere") ? "" : `<div class="tpads">${pads.map((x) =>
-            `<div class="tpad"><div class="wsub">${t("Tastiera")} ${String(x.dev).padStart(2, "0")}</div><div class="tpadcards">${byClamp(x.items).map(slot).join("")}</div></div>`).join("")}</div>`);
+          const pads = sorted.filter((x) => x.k === "tastiera").flatMap((x) => byClamp(x.items));
+          return header("tastiere", t("Tastiere"), pads.length)
+            + (closed.includes("tastiere") ? "" : `<div class="cgrid ${kind}">${pads.map(slot).join("")}</div>`);
         }
         const key = `${g.k}:${g.dev}`;
         const title = g.k === "centrale" ? t("Centrale") : g.k === "altro" ? t("Altri")
@@ -7646,10 +7646,6 @@ const STYLE = `
   .pgrid.top { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
   .wcard { padding: 10px 12px; }
-  .tpads { display: flex; flex-wrap: wrap; gap: 12px; }
-  .tpad { flex: 1 1 220px; max-width: 460px; min-width: 0; }
-  .tpadcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-  .tpadcards > * { min-width: 0; overflow: hidden; }
   .tgh { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; }
   .tgh ha-icon { --mdc-icon-size: 20px; transition: transform .15s; }
   .tgh.shut ha-icon { transform: rotate(-90deg); }
