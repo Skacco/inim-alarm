@@ -3120,6 +3120,9 @@ class InimAlarmPanel extends HTMLElement {
     const root = this.shadowRoot;
     const p = this._p;
     const css = `<style>${STYLE}</style>`;
+    // camera pictures already on screen: put back as they are after the redraw (a new
+    // <img>, even from the cache, shows a black frame while it decodes)
+    this._oldCams = [...(root?.querySelectorAll("img[data-cam].ok") || [])];
     if (this._popup) {
       // shown over a dashboard with Inim cards, unless the panel or the alarm card is there (they have their own)
       const on = p && this._s(this._alarmId(p))?.state === "triggered" && ![...FULL_VIEWS].some((v) => v.isConnected);
@@ -5507,6 +5510,15 @@ class InimAlarmPanel extends HTMLElement {
 
   // first picture of each camera: hide its spinner when it arrives
   _camWire(root) {
+    const old = this._oldCams || [];
+    this._oldCams = null;
+    root.querySelectorAll("img[data-cam]").forEach((img) => {
+      const i = old.findIndex((o) => o.dataset.cam === img.dataset.cam);
+      if (i < 0) return;
+      const [o] = old.splice(i, 1);
+      o.className = `${img.className} ok`;
+      img.replaceWith(o);
+    });
     root.querySelectorAll("img[data-cam]").forEach((img) => {
       const done = () => {
         img.classList.add("ok");
