@@ -7317,6 +7317,7 @@ const STYLE = `
   .wsub { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
   .prow { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 12px; align-items: stretch; }
   .pcol { display: flex; flex-direction: column; }
+  .pcol > h2.gh { margin-bottom: 10px; }
   .pcolcards { flex: 1; display: grid; gap: 8px; grid-auto-rows: 1fr; }
   .pgrid.top { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
