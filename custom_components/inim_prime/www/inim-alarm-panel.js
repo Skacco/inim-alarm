@@ -6197,17 +6197,25 @@ class InimAlarmPanel extends HTMLElement {
         groups.get(key).items.push(it);
       }
       const closed = this._termClosed();
-      const html = [...groups.values()]
-        .sort((a, b) => (KINDS[a.k]?.[0] ?? 9) - (KINDS[b.k]?.[0] ?? 9) || a.dev - b.dev)
-        .map((g) => {
-          const key = `${g.k}:${g.dev}`;
-          const title = g.k === "centrale" ? t("Centrale") : g.k === "altro" ? t("Altri")
-            : g.k === "virtuale" ? `${t(KINDS[g.k][1])} ${g.dev}` : `${t(KINDS[g.k]?.[1] || g.k)} ${String(g.dev).padStart(2, "0")}`;
-          const sorted = g.items.slice().sort((a, b) => (a.pos?.[2] ?? 0) - (b.pos?.[2] ?? 0) || (a.pos?.[3] ? 1 : 0) - (b.pos?.[3] ? 1 : 0));
-          const shut = closed.includes(key);
-          return `<h2 class="gh tgh ${shut ? "shut" : ""}" data-tgroup="${esc(key)}"><ha-icon icon="mdi:chevron-down"></ha-icon><span>${esc(title)}</span><span class="n">${g.items.length}</span></h2>
-            ${shut ? "" : `<div class="cgrid ${kind}">${sorted.map(slot).join("")}</div>`}`;
-        }).join("");
+      const byClamp = (list) => list.slice().sort((a, b) => (a.pos?.[2] ?? 0) - (b.pos?.[2] ?? 0) || (a.pos?.[3] ? 1 : 0) - (b.pos?.[3] ? 1 : 0));
+      const header = (key, title, n) => `<h2 class="gh tgh ${closed.includes(key) ? "shut" : ""}" data-tgroup="${esc(key)}"><ha-icon icon="mdi:chevron-down"></ha-icon><span>${esc(title)}</span><span class="n">${n}</span></h2>`;
+      const sorted = [...groups.values()].sort((a, b) => (KINDS[a.k]?.[0] ?? 9) - (KINDS[b.k]?.[0] ?? 9) || a.dev - b.dev);
+      let keypadsDone = false;
+      const html = sorted.map((g) => {
+        // the keypads: one section, side by side (one column each, two clamps at most)
+        if (g.k === "tastiera") {
+          if (keypadsDone) return "";
+          keypadsDone = true;
+          const pads = sorted.filter((x) => x.k === "tastiera");
+          const n = pads.reduce((s, x) => s + x.items.length, 0);
+          return header("tastiere", t("Tastiere"), n) + (closed.includes("tastiere") ? "" : `<div class="tpads">${pads.map((x) =>
+            `<div class="tpad"><div class="wsub">${t("Tastiera")} ${String(x.dev).padStart(2, "0")}</div><div class="tpadcards">${byClamp(x.items).map(slot).join("")}</div></div>`).join("")}</div>`);
+        }
+        const key = `${g.k}:${g.dev}`;
+        const title = g.k === "centrale" ? t("Centrale") : g.k === "altro" ? t("Altri")
+          : g.k === "virtuale" ? `${t(KINDS[g.k][1])} ${g.dev}` : `${t(KINDS[g.k]?.[1] || g.k)} ${String(g.dev).padStart(2, "0")}`;
+        return header(key, title, g.items.length) + (closed.includes(key) ? "" : `<div class="cgrid ${kind}">${byClamp(g.items).map(slot).join("")}</div>`);
+      }).join("");
       return `${intro}${html}`;
     }
     return `${intro}<div class="cgrid ${kind}">${items.map(slot).join("")}</div>`;
@@ -6909,7 +6917,7 @@ const STYLE = `
     cursor: pointer; color: var(--secondary-text-color); }
   .star ha-icon { --mdc-icon-size: 20px !important; margin: 0 !important; color: inherit !important; }
   .star.on { color: var(--inim-partial); }
-  .slot.fs { position: relative; } .slot.fs > .star { left: auto; right: 6px; z-index: 2; }
+  .slot.fs { position: relative; --inim-head-pad: 28px; } .slot.fs > .star { left: auto; right: 6px; z-index: 2; }
   .slot.fs > .mv { position: absolute; top: 6px; right: 6px; z-index: 2; }
   .srow .star { position: static; flex: none; margin-right: -4px; }
   .otile .star ~ ha-icon:not(.hicon) { align-self: flex-end; }   /* the star on the left, the icon on the right */
@@ -7638,6 +7646,10 @@ const STYLE = `
   .pgrid.top { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
   .wcard { padding: 10px 12px; }
+  .tpads { display: flex; flex-wrap: wrap; gap: 12px; }
+  .tpad { flex: 1 1 220px; max-width: 460px; min-width: 0; }
+  .tpadcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .tpadcards > * { min-width: 0; overflow: hidden; }
   .tgh { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; }
   .tgh ha-icon { --mdc-icon-size: 20px; transition: transform .15s; }
   .tgh.shut ha-icon { transform: rotate(-90deg); }

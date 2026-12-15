@@ -210,6 +210,7 @@ class InimZoneGauge extends HTMLElement {
     return `<style>
       ha-card { padding: 12px 16px 14px; cursor: pointer; height: 100%; box-sizing: border-box; }
       ha-card.compact { padding: 8px 10px 10px; }
+      .head { padding-right: var(--inim-head-pad, 0px); }   /* room for the panel's star */
       .head .name { font-size: 1.05em; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .compact .head .name { font-size: 0.95em; }
       .head .sub { color: var(--secondary-text-color); font-size: 0.8em; margin-top: 2px; }
