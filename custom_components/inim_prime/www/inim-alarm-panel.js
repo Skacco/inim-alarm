@@ -412,7 +412,8 @@ const EN = {
   "Terminali virtuali": "Virtual terminals", "Pulsante 1": "Button 1", "Pulsante 2": "Button 2", "allarme": "alarm", "riposo": "rest",
   "— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant": "— = free terminal; greyed: outputs programmed in the panel but not in Home Assistant",
   "Uscita programmata nella centrale ma non in Home Assistant": "Output programmed in the panel but not in Home Assistant",
-  "non in HA": "not in HA", "Uscite della centrale": "Panel outputs", "Blocco": "Block",
+  "non in HA": "not in HA",
+  "Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.": "Output programmed in the panel but not in Home Assistant: the user chosen in «Output user» cannot operate it.", "Uscite della centrale": "Panel outputs", "Blocco": "Block",
   "Nessun problema": "No problems",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sonde di temperatura": "Temperature probes", "Sonda": "Probe", "Sirene": "Sirens", "Sirena": "Siren",
@@ -5579,9 +5580,10 @@ class InimAlarmPanel extends HTMLElement {
     const out = new Map();
     if (!devs.size) return out;
     const per = this._per?.entry === p.entry_id ? this._per.items || [] : [];
-    const hiddenRow = (label, name) => `<div class="wrow free" title="${t("Uscita programmata nella centrale ma non in Home Assistant")}">
+    const hiddenRow = (label, name) => `<div class="wrow free hid" data-hidrow>
       <span class="wt">${label}</span><ha-icon class="wi" icon="mdi:lightbulb-off-outline"></ha-icon>
-      <span class="wn">${esc(name)}</span><span class="ws">${t("non in HA")}</span></div>`;
+      <span class="wn">${esc(name)}<span class="wnote">${t("Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.")}</span></span>
+      <span class="ws">${t("non in HA")}</span></div>`;
     const BOARD = ["Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2"];
     let kindNow = "";
     const clamp = (term, dbl = false) => kindNow === "scheda" ? BOARD[term - 1] : `T${String(term).padStart(2, "0")}${dbl ? "D" : ""}`;
@@ -5830,9 +5832,12 @@ class InimAlarmPanel extends HTMLElement {
     const wiring = this._wiring(p);
     const WKIND = { expansion: "espansione", keypad: "tastiera", domotic: "modulo" };
     const clamps = (key) => wiring.has(key) ? `<div class="pclamps">${wiring.get(key).rows}</div>` : "";
-    const board = wiring.has("centrale:1") || wiring.has("scheda:1") ? `<h2 class="gh"><span>${t("Centrale")}</span></h2>
-      <div class="pgrid wide"><div class="pcard"><div class="phd"><ha-icon icon="mdi:shield-home-outline"></ha-icon><span class="pn">${esc(p.model || t("Centrale"))}</span></div>
-        ${clamps("centrale:1")}${wiring.has("scheda:1") ? `<div class="wsub">${t("Uscite della centrale")}</div>${clamps("scheda:1")}` : ""}</div></div>` : "";
+    const virt = [1, 2].filter((n) => wiring.has(`virtuale:${n}`));
+    const virtCards = virt.map((n) => `<div class="pcard"><div class="phd"><ha-icon icon="mdi:cloud-outline"></ha-icon>
+      <span class="pn">${t("Terminali virtuali")} ${n}</span></div>${clamps(`virtuale:${n}`)}</div>`).join("");
+    const board = wiring.has("centrale:1") || wiring.has("scheda:1") || virt.length ? `<h2 class="gh"><span>${t("Centrale")}</span></h2>
+      <div class="pgrid top">${wiring.has("centrale:1") || wiring.has("scheda:1") ? `<div class="pcard"><div class="phd"><ha-icon icon="mdi:shield-home-outline"></ha-icon><span class="pn">${esc(p.model || t("Centrale"))}</span></div>
+        ${clamps("centrale:1")}${wiring.has("scheda:1") ? `<div class="wsub">${t("Uscite della centrale")}</div>${clamps("scheda:1")}` : ""}</div>` : ""}${virtCards}</div>` : "";
     const groups = PERIPH_KINDS.map(([kind, title]) => {
       const list = items.filter((x) => x.kind === kind);
       if (!list.length) return "";
@@ -5840,11 +5845,8 @@ class InimAlarmPanel extends HTMLElement {
         WKIND[kind] ? clamps(`${WKIND[kind]}:${x.index}`) : "")).join("");
       return `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2><div class="pgrid">${cards}</div>`;
     }).join("");
-    const virt = [1, 2].filter((n) => wiring.has(`virtuale:${n}`));
-    const virtual = virt.length ? `<h2 class="gh"><span>${t("Terminali virtuali")}</span></h2><div class="pgrid">${virt.map((n) =>
-      `<div class="pcard"><div class="phd"><ha-icon icon="mdi:cloud-outline"></ha-icon><span class="pn">${t("Blocco")} ${n}</span></div>${clamps(`virtuale:${n}`)}</div>`).join("")}</div>` : "";
     const legend = wiring.size ? `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("— = morsetto libero; in grigio le uscite programmate nella centrale ma non in Home Assistant")}</span></div>` : "";
-    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + legend + board + groups + virtual;
+    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + legend + board + groups;
   }
 
   // one peripheral: drawing, name, state, then firmware, voltage and the rest
@@ -6017,6 +6019,7 @@ class InimAlarmPanel extends HTMLElement {
       e.stopPropagation();
       this._refreshStatus();
     });
+    root.querySelectorAll("[data-hidrow]").forEach((el) => el.addEventListener("click", () => el.classList.toggle("open")));
     root.querySelector("[data-perrefresh]")?.addEventListener("click", (e) => {
       e.stopPropagation();
       if (this._p) this._loadPeripherals(this._p, true);
@@ -7307,7 +7310,7 @@ const STYLE = `
 
   .pclamps { margin-top: 8px; font-size: 13px; }
   .wsub { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
-  .pgrid.wide { grid-template-columns: minmax(0, 560px); }
+  .pgrid.top { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
   .wcard { padding: 10px 12px; }
   .wh { font-weight: 600; margin-bottom: 6px; }
@@ -7316,7 +7319,10 @@ const STYLE = `
   .wrow.free.btn { opacity: .85; }
   .wt { font-family: var(--code-font-family, monospace); font-size: 12px; min-width: 34px; flex: none; color: var(--secondary-text-color); }
   .wi { --mdc-icon-size: 18px; flex: none; color: var(--secondary-text-color); }
-  .wn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wn { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+  .wrow.hid { cursor: pointer; }
+  .wnote { display: none; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; }
+  .wrow.hid.open .wnote { display: block; }
   .ws { font-size: 12px; flex: none; color: var(--secondary-text-color); }
   .wi.ok, .ws.ok { color: var(--success-color, #43a047); }
   .wi.bad, .ws.bad { color: var(--error-color, #db4437); }
