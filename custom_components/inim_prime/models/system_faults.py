@@ -40,7 +40,7 @@ UNIFIED_EXPOSED_SYSTEM_FAULTS: FrozenSet[UnifiedSystemFault] = frozenset({
 # Panel flags read on the native link only (keys of UnifiedSystemFaults.flags)
 PANEL_FLAGS: tuple[str, ...] = (
     "panel_dislodged", "panel_open", "tamper_readers", "tamper_keypads",
-    "tamper_expansions", "service_jumper", "programming",
+    "tamper_expansions", "tamper_nexus", "service_jumper", "programming",
 )
 
 

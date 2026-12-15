@@ -401,6 +401,7 @@ PANEL_FLAG_INFO: dict[str, tuple[str, str, BinarySensorDeviceClass | None]] = {
     "tamper_readers": ("Sabotaggio lettori", "mdi:nfc-variant", BinarySensorDeviceClass.TAMPER),
     "tamper_keypads": ("Sabotaggio tastiere", "mdi:dialpad", BinarySensorDeviceClass.TAMPER),
     "tamper_expansions": ("Sabotaggio espansioni", "mdi:expansion-card", BinarySensorDeviceClass.TAMPER),
+    "tamper_nexus": ("Sabotaggio Nexus", "mdi:cellphone-wireless", BinarySensorDeviceClass.TAMPER),
     "service_jumper": ("Ponticello di servizio", "mdi:wrench", BinarySensorDeviceClass.PROBLEM),
     "programming": ("Centrale in programmazione", "mdi:cog", BinarySensorDeviceClass.PROBLEM),
     # from the power supply page (read with the status)

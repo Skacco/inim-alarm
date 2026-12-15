@@ -5722,7 +5722,7 @@ class InimAlarmPanel extends HTMLElement {
     };
     // status: the panel's flags, then its faults (red when on)
     const FLAG_ICONS = { panel_open: "mdi:package-variant", panel_dislodged: "mdi:wall", tamper_readers: "mdi:nfc-variant",
-      tamper_keypads: "mdi:dialpad", tamper_expansions: "mdi:expansion-card", service_jumper: "mdi:wrench", programming: "mdi:cog",
+      tamper_keypads: "mdi:dialpad", tamper_expansions: "mdi:expansion-card", tamper_nexus: "mdi:cellphone-wireless", service_jumper: "mdi:wrench", programming: "mdi:cog",
       battery_disconnected: "mdi:battery-off-outline", battery_inefficient: "mdi:battery-alert-variant-outline" };
     const item = (id, icon) => {
       const bad = on(id);
