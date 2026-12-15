@@ -5596,7 +5596,7 @@ class InimAlarmPanel extends HTMLElement {
       const cls = na ? "" : r.zone ? (on ? "bad" : "ok") : (on ? "on" : "");
       return `<div class="wrow" data-more="${esc(r.id)}"><span class="wt">${clamp(term, dbl)}</span>
         <ha-icon class="wi ${cls}" icon="${icon}"></ha-icon><span class="wn">${esc(this._short(r.id))}</span>
-        <span class="ws ${cls}">${label}</span></div>`;
+        <span class="ws ${cls} ${r.zone ? "" : "pill"}">${label}</span></div>`;
     };
     [...devs.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.dev - b.dev).forEach((d) => {
       const [title, size, perKind] = KINDS[d.kind];
@@ -7322,6 +7322,9 @@ const STYLE = `
   .wnote { display: none; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; }
   .wrow.hid.open .wnote { display: block; }
   .ws { font-size: 12px; flex: none; color: var(--secondary-text-color); }
+  .ws.pill { font-weight: 600; min-width: 34px; text-align: center; padding: 2px 8px; border-radius: 10px;
+    background: rgba(127, 127, 127, .18); }
+  .ws.pill.on { background: var(--warning-color, #ffa000); color: #000; }
   .wi.ok, .ws.ok { color: var(--success-color, #43a047); }
   .wi.bad, .ws.bad { color: var(--error-color, #db4437); }
   .wi.on, .ws.on { color: var(--warning-color, #ffa000); }
