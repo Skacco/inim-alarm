@@ -303,10 +303,11 @@ async def test_sensors_created_on_terminali(hass):
     found = entities_for_entry(hass, entry)
     assert [z["zone_id"] for z in found["zones"]] == [] or found["zones"][0]["state"].startswith("binary_sensor.")
     assert found["terminals"] == [
-        {"terminal_id": 0, "resistance": garage, "configuration": ent.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_line_0_config")},
-        {"terminal_id": 15, "resistance": casetta, "configuration": config},
+        {"terminal_id": 0, "resistance": garage, "configuration": ent.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_line_0_config"),
+         "pos": ["centrale", 1, 1, False]},
+        {"terminal_id": 15, "resistance": casetta, "configuration": config, "pos": ["espansione", 2, 1, False]},
         {"terminal_id": 38, "resistance": ent.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_line_38"),
-         "configuration": ent.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_line_38_config")},
+         "configuration": ent.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_line_38_config"), "pos": ["espansione", 6, 4, False]},
     ]
     assert hass.states.get(garage).attributes["aperto"] is False
 

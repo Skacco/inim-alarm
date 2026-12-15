@@ -412,7 +412,7 @@ const EN = {
   "Morsettiera": "Wiring", "Modulo domotico": "Home automation module",
   "Terminali virtuali": "Virtual terminals", "Pulsante 1": "Button 1", "Pulsante 2": "Button 2", "allarme": "alarm", "riposo": "rest",
   "Uscita programmata nella centrale ma non in Home Assistant": "Output programmed in the panel but not in Home Assistant",
-  "non in HA": "not in HA",
+  "non in HA": "not in HA", "Altri": "Others",
   "Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.": "Output programmed in the panel but not in Home Assistant: the user chosen in «Output user» cannot operate it.", "Uscite della centrale": "Panel outputs", "Blocco": "Block",
   "Nessun problema": "No problems",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
@@ -6178,11 +6178,40 @@ class InimAlarmPanel extends HTMLElement {
         : `<ha-icon icon="mdi:check-circle"></ha-icon><div class="okt"><b>${t("Nessun sabotaggio sui terminali")}</b>${open
             ? `<span>${open} ${t(open === 1 ? "terminale con la zona aperta" : "terminali con la zona aperta")}</span>` : ""}</div>`}</div>`;
     }
-    const slots = items.map((it) => {
+    const slot = (it) => {
       const key = kind === "radio" ? `radio:${it.field}` : `term:${it.resistance}`;
       return `<div class="slot fs" data-card="${esc(key)}">${this._star(p, key)}</div>`;   // the ⭐: also on the Dashboard
-    }).join("");
-    return `${intro}<div class="cgrid ${kind}">${slots}</div>`;
+    };
+    // native terminals: one group per device (panel, expansion, keypad...), as in Periferiche
+    if (kind === "terminali" && items.some((it) => it.pos)) {
+      const KINDS = { centrale: [0, "Centrale"], espansione: [1, "Espansione"], tastiera: [2, "Tastiera"], modulo: [3, "Modulo domotico"], virtuale: [4, "Terminali virtuali"] };
+      const groups = new Map();
+      for (const it of items) {
+        const [k, dev] = it.pos || ["altro", 0];
+        const key = `${k}:${dev}`;
+        if (!groups.has(key)) groups.set(key, { k, dev, items: [] });
+        groups.get(key).items.push(it);
+      }
+      const closed = this._termClosed();
+      const html = [...groups.values()]
+        .sort((a, b) => (KINDS[a.k]?.[0] ?? 9) - (KINDS[b.k]?.[0] ?? 9) || a.dev - b.dev)
+        .map((g) => {
+          const key = `${g.k}:${g.dev}`;
+          const title = g.k === "centrale" ? t("Centrale") : g.k === "altro" ? t("Altri")
+            : g.k === "virtuale" ? `${t(KINDS[g.k][1])} ${g.dev}` : `${t(KINDS[g.k]?.[1] || g.k)} ${String(g.dev).padStart(2, "0")}`;
+          const sorted = g.items.slice().sort((a, b) => (a.pos?.[2] ?? 0) - (b.pos?.[2] ?? 0) || (a.pos?.[3] ? 1 : 0) - (b.pos?.[3] ? 1 : 0));
+          const shut = closed.includes(key);
+          return `<h2 class="gh tgh ${shut ? "shut" : ""}" data-tgroup="${esc(key)}"><ha-icon icon="mdi:chevron-down"></ha-icon><span>${esc(title)}</span><span class="n">${g.items.length}</span></h2>
+            ${shut ? "" : `<div class="cgrid ${kind}">${sorted.map(slot).join("")}</div>`}`;
+        }).join("");
+      return `${intro}${html}`;
+    }
+    return `${intro}<div class="cgrid ${kind}">${items.map(slot).join("")}</div>`;
+  }
+
+  // the Terminali groups closed in this browser
+  _termClosed() {
+    try { return JSON.parse(localStorage.getItem("inim-term-closed") || "[]"); } catch (e) { return []; }
   }
 
   // HA's own history graph of all the thermostats (as on the dashboard)
@@ -6280,6 +6309,13 @@ class InimAlarmPanel extends HTMLElement {
       this._refreshStatus();
     });
     root.querySelectorAll("[data-hidrow]").forEach((el) => el.addEventListener("click", () => el.classList.toggle("open")));
+    // Terminali: a group's title opens or closes it (remembered in this browser)
+    root.querySelectorAll("[data-tgroup]").forEach((el) => el.addEventListener("click", () => {
+      const key = el.dataset.tgroup, closed = this._termClosed();
+      const next = closed.includes(key) ? closed.filter((k) => k !== key) : [...closed, key];
+      try { localStorage.setItem("inim-term-closed", JSON.stringify(next)); } catch (e) { /* only for this view */ }
+      this._sig = ""; this._maybeRender();
+    }));
     root.querySelector("[data-perrefresh]")?.addEventListener("click", (e) => {
       e.stopPropagation();
       if (this._p) this._loadPeripherals(this._p, true);
@@ -7598,6 +7634,10 @@ const STYLE = `
   .pgrid.top { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
   .wcard { padding: 10px 12px; }
+  .tgh { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; }
+  .tgh ha-icon { --mdc-icon-size: 20px; transition: transform .15s; }
+  .tgh.shut ha-icon { transform: rotate(-90deg); }
+  .tgh .n { font-size: 12px; padding: 0 7px; border-radius: 9px; background: rgba(127,127,127,.2); font-weight: 500; }
   .wh { font-weight: 600; margin-bottom: 6px; }
   .wrow { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--divider-color); cursor: pointer; min-width: 0; }
   .wrow.free { cursor: default; color: var(--secondary-text-color); opacity: .6; }

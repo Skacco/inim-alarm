@@ -252,7 +252,8 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
         pass
     # native: where each zone and output is (panel, expansion, keypad... and clamp)
     if getattr(gateway, "terminal_ids_are_physical", False):
-        for items, key, where in ((zones, "zone_id", terminal_position), (outputs, "output_id", output_position)):
+        for items, key, where in ((zones, "zone_id", terminal_position), (outputs, "output_id", output_position),
+                                  (lines, "terminal_id", terminal_position)):
             for item in items.values():
                 if pos := where(item[key]):
                     item["pos"] = [pos.kind, pos.device, pos.terminal, pos.double]
