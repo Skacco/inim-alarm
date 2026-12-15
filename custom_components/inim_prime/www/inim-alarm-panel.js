@@ -5837,13 +5837,20 @@ class InimAlarmPanel extends HTMLElement {
     const board = wiring.has("centrale:1") || wiring.has("scheda:1") || virt.length ? `<h2 class="gh"><span>${t("Centrale")}</span></h2>
       <div class="pgrid top">${wiring.has("centrale:1") || wiring.has("scheda:1") ? `<div class="pcard"><div class="phd"><ha-icon icon="mdi:shield-home-outline"></ha-icon><span class="pn">${esc(p.model || t("Centrale"))}</span></div>
         ${clamps("centrale:1")}${wiring.has("scheda:1") ? `<div class="wsub">${t("Uscite della centrale")}</div>${clamps("scheda:1")}` : ""}</div>` : ""}${virtCards}</div>` : "";
-    const groups = PERIPH_KINDS.map(([kind, title]) => {
+    // sirens, isolators and Nexus (one or two each) side by side, as columns
+    const SIDE = ["siren", "isolator", "nexus"];
+    const group = ([kind, title]) => {
       const list = items.filter((x) => x.kind === kind);
       if (!list.length) return "";
       const cards = list.map((x) => this._periphCard(x, this._star(p, `per:${x.kind}:${x.index}`), "",
         WKIND[kind] ? clamps(`${WKIND[kind]}:${x.index}`) : "")).join("");
-      return `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2><div class="pgrid">${cards}</div>`;
-    }).join("");
+      const head = `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2>`;
+      return SIDE.includes(kind) ? `<div class="pcol">${head}<div class="pcolcards">${cards}</div></div>`
+        : `${head}<div class="pgrid">${cards}</div>`;
+    };
+    const side = PERIPH_KINDS.filter(([kind]) => SIDE.includes(kind)).map(group).join("");
+    const groups = PERIPH_KINDS.filter(([kind]) => !SIDE.includes(kind)).map(group).join("")
+      + (side ? `<div class="prow">${side}</div>` : "");
     return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + board + groups;
   }
 
@@ -7308,6 +7315,8 @@ const STYLE = `
 
   .pclamps { margin-top: 8px; font-size: 13px; }
   .wsub { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
+  .prow { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 12px; align-items: start; }
+  .pcolcards { display: grid; gap: 8px; }
   .pgrid.top { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
   .wcard { padding: 10px 12px; }
