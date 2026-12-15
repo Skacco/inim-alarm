@@ -5801,8 +5801,7 @@ class InimAlarmPanel extends HTMLElement {
     const per = this._per?.entry === p.entry_id ? this._per.items || [] : [];
     const hiddenRow = (label, name) => `<div class="wrow free hid" data-hidrow>
       <span class="wt">${label}</span><ha-icon class="wi" icon="mdi:lightbulb-off-outline"></ha-icon>
-      <span class="wn">${esc(name)}<span class="wnote">${t("Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.")}</span></span>
-      <span class="ws">${t("non in HA")}</span></div>`;
+      <span class="wn" title="${esc(name)}">${esc(name)}<span class="wnote">${t("Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.")}</span></span></div>`;
     const BOARD = ["Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2"];
     let kindNow = "";
     const clamp = (term, dbl = false) => kindNow === "scheda" ? BOARD[term - 1] : `T${String(term).padStart(2, "0")}${dbl ? "D" : ""}`;
@@ -5812,11 +5811,13 @@ class InimAlarmPanel extends HTMLElement {
       const na = !st || st === "unavailable" || st === "unknown";
       const on = st === "on";
       const icon = r.zone ? (on ? "mdi:alert-circle" : "mdi:shield-check-outline") : (on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline");
-      const label = na ? "—" : r.zone ? t(on ? "allarme" : "riposo") : (on ? "ON" : "OFF");
+      // a zone at rest says it with its green shield: words only for what needs a look
+      const label = na ? "—" : r.zone ? (on ? t("allarme") : "") : (on ? "ON" : "OFF");
       const cls = na ? "" : r.zone ? (on ? "bad" : "ok") : (on ? "on" : "");
+      const name = this._short(r.id);
       return `<div class="wrow" data-more="${esc(r.id)}"><span class="wt">${clamp(term, dbl)}</span>
-        <ha-icon class="wi ${cls}" icon="${icon}"></ha-icon><span class="wn">${esc(this._short(r.id))}</span>
-        <span class="ws ${cls} ${r.zone ? "" : "pill"}">${label}</span></div>`;
+        <ha-icon class="wi ${cls}" icon="${icon}"></ha-icon><span class="wn" title="${esc(name)}">${esc(name)}</span>
+        ${label ? `<span class="ws ${cls} ${r.zone ? "" : "pill"}">${label}</span>` : ""}</div>`;
     };
     [...devs.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.dev - b.dev).forEach((d) => {
       const [title, size, perKind] = KINDS[d.kind];
@@ -7603,7 +7604,9 @@ const STYLE = `
   .wrow.free.btn { opacity: .85; }
   .wt { font-family: var(--code-font-family, monospace); font-size: 12px; min-width: 34px; flex: none; color: var(--secondary-text-color); }
   .wi { --mdc-icon-size: 18px; flex: none; color: var(--secondary-text-color); }
-  .wn { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+  /* one line, dots when it does not fit (the whole name: hover, or a tap) */
+  .wn { flex: 1; min-width: 0; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wrow.hid.open .wn { white-space: normal; overflow-wrap: anywhere; }
   .wrow.hid { cursor: pointer; }
   .wnote { display: none; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; }
   .wrow.hid.open .wnote { display: block; }
