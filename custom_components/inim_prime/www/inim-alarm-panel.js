@@ -395,7 +395,7 @@ const EN = {
   "Stato": "Status",
   "Batteria": "Battery",
   "Alimentatore": "Power supply",
-  "Su batteria": "On battery",
+  "Su batteria": "On battery", "Batteria non presente": "No battery",
   "In carica": "Charging",
   "A riposo": "Idle",
   "Tensione": "Voltage",
@@ -5722,7 +5722,8 @@ class InimAlarmPanel extends HTMLElement {
     };
     // status: the panel's flags, then its faults (red when on)
     const FLAG_ICONS = { panel_open: "mdi:package-variant", panel_dislodged: "mdi:wall", tamper_readers: "mdi:nfc-variant",
-      tamper_keypads: "mdi:dialpad", tamper_expansions: "mdi:expansion-card", service_jumper: "mdi:wrench", programming: "mdi:cog" };
+      tamper_keypads: "mdi:dialpad", tamper_expansions: "mdi:expansion-card", service_jumper: "mdi:wrench", programming: "mdi:cog",
+      battery_disconnected: "mdi:battery-off-outline", battery_inefficient: "mdi:battery-alert-variant-outline" };
     const item = (id, icon) => {
       const bad = on(id);
       const now = bad ? this._s(id)?.attributes?.in_corso : undefined;
@@ -5734,7 +5735,9 @@ class InimAlarmPanel extends HTMLElement {
     const faultItems = (p.faults || []).map((id) => item(id, "mdi:check-circle-outline"));
     // battery: charging, resting or running on battery
     const out = num("battery_current_out"), chg = num("battery_charge_current");
-    const [bState, bIcon, bCls] = out > 0 ? ["Su batteria", "mdi:battery-arrow-down", "warn"]
+    const noBattery = on(flags.battery_disconnected);
+    const [bState, bIcon, bCls] = noBattery ? ["Batteria non presente", "mdi:battery-off-outline", "bad"]
+      : out > 0 ? ["Su batteria", "mdi:battery-arrow-down", "warn"]
       : chg > 0 ? ["In carica", "mdi:battery-charging", "ok"] : ["A riposo", "mdi:battery", "ok"];
     const current = out > 0 ? fmt("battery_current_out", "mA") : chg > 0 ? fmt("battery_charge_current", "mA") : `0<span>mA</span>`;
     const tile = (label, key, unit, digits) => vals[key] ? `<div class="svalue" data-more="${esc(vals[key])}"><span class="sl">${t(label)}</span><span class="sv">${fmt(key, unit, digits)}</span></div>` : "";
@@ -7278,6 +7281,7 @@ const STYLE = `
   .sflag span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sbstate { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; font-size: 14px; font-weight: 500;
     background: color-mix(in srgb, var(--inim-ok) 16%, transparent); color: var(--inim-ok); margin-bottom: 12px; }
+  .sbstate.bad { background: color-mix(in srgb, var(--inim-alarm, #db4437) 18%, transparent); color: var(--inim-alarm, #db4437); }
   .sbstate.warn { background: color-mix(in srgb, var(--inim-warn, #ff9800) 18%, transparent); color: var(--inim-warn, #ff9800); }
   .sbstate ha-icon { --mdc-icon-size: 18px; }
   .svals { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 16px; }

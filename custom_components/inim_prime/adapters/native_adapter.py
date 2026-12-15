@@ -343,6 +343,7 @@ class NativeAdapter:
         "_power_values",
         "_power_at",
         "_power_fails",
+        "_power_flags",
         "_event_types",
         "_commanded_scenario",
         "_commanded_mask",
@@ -412,6 +413,7 @@ class NativeAdapter:
         # read every 5 minutes: they change slowly
         self._power_values: dict | None = None
         self._power_at: float = 0.0
+        self._power_flags: dict[str, bool] = {}
         self._power_fails: int = 0
         self._event_types: list | None = None
         self._commanded_scenario: int | None = None
@@ -1404,6 +1406,9 @@ class NativeAdapter:
                         extras.command_payload(extras.POWER_VALUES_OPERATION), extras.POWER_VALUES_LENGTH,
                     )
                     self._power_values = extras.parse_power_values(power)
+                    # battery lights (inim-prime-native 0.3.5)
+                    parse_flags = getattr(extras, "parse_power_flags", None)
+                    self._power_flags = parse_flags(power) if parse_flags else {}
                     self._power_at = time.monotonic()
                     self._power_supported = True
                 except Exception as err:  # noqa: BLE001 - optional page
@@ -1416,12 +1421,21 @@ class NativeAdapter:
                     _LOGGER.debug("Power supply values not read (%d/3): %r", self._power_fails, err)
                     if self._power_fails >= 3:
                         self._power_supported = False
-            power = self._power_values or {}
+            power = dict(self._power_values or {})
+            power_flags = self._power_flags or {}
+            if flags is not None and power_flags:
+                flags = {**flags, **power_flags}
+            if power_flags.get("battery_disconnected"):
+                # no battery: what reads as its voltage is the charger's, and
+                # its temperature and resistance are not measured
+                battery_voltage = None
+                for key in ("battery_voltage", "battery_temperature", "battery_resistance"):
+                    power.pop(key, None)
             self._system_faults = UnifiedSystemFaults(
                 supply_voltage = voltage, faults = faults, battery_voltage = battery_voltage, flags = flags,
                 battery_temperature = power.get("battery_temperature"),
                 battery_resistance = power.get("battery_resistance"),
-                power = self._power_values,
+                power = power or None,
             )
             return self._system_faults
         return await self._call_with_reconnect(_do, kind = "system_faults")

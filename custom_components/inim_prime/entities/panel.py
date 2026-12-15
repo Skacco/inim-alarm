@@ -403,6 +403,9 @@ PANEL_FLAG_INFO: dict[str, tuple[str, str, BinarySensorDeviceClass | None]] = {
     "tamper_expansions": ("Sabotaggio espansioni", "mdi:expansion-card", BinarySensorDeviceClass.TAMPER),
     "service_jumper": ("Ponticello di servizio", "mdi:wrench", BinarySensorDeviceClass.PROBLEM),
     "programming": ("Centrale in programmazione", "mdi:cog", BinarySensorDeviceClass.PROBLEM),
+    # from the power supply page (read with the status)
+    "battery_disconnected": ("Batteria non presente", "mdi:battery-off-outline", BinarySensorDeviceClass.PROBLEM),
+    "battery_inefficient": ("Batteria inefficiente", "mdi:battery-alert-variant-outline", BinarySensorDeviceClass.PROBLEM),
 }
 
 
