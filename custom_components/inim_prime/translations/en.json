@@ -803,7 +803,7 @@
     },
     "primelan_dropped": {
       "title": "PrimeLAN is no longer used together with Native",
-      "description": "The panel «{title}» was set up with both Native and PrimeLAN. The two connections are now exclusive: the integration uses Native only, which already reads everything (zones, areas, scenarios, outputs, faults, event log).\n\nWhat changes: the outputs are no longer filtered by PrimeLAN, so all the ones programmed in the panel appear (or only those of the user chosen in «Output user», in the options). The outputs you had stay the same. Nothing to do: you can dismiss this notice."
+      "description": "The panel «{title}» was set up with both Native and PrimeLAN. The two connections are now exclusive: the integration uses Native only, which already reads everything (zones, areas, scenarios, outputs, faults, event log).\n\nWhat changes: the outputs are no longer filtered by PrimeLAN, so all the ones programmed in the panel appear (or only those of the user chosen in «Output user», in the options). The outputs you had stay the same. The PrimeLAN API key stays saved: to go back to PrimeLAN, Reconfigure → PrimeLAN only finds it already filled in. Nothing to do: you can dismiss this notice."
     }
   },
   "exceptions": {

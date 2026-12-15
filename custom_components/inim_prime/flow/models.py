@@ -52,6 +52,8 @@ class ConfigData:
     use_primelan: bool = False
     native: NativeConfig | None = None
     primelan: PrimelanConfig | None = None
+    # PrimeLAN settings of an entry now on Native: kept to switch back
+    primelan_unused: PrimelanConfig | None = None
 
     def to_entry_data(self) -> InimPrimeConfigData:
         assert self.serial_number is not None
@@ -64,6 +66,8 @@ class ConfigData:
             data["native"] = self.native.to_dict()
         if self.primelan is not None:
             data["primelan"] = self.primelan.to_dict()
+        elif self.primelan_unused is not None:
+            data["primelan_unused"] = self.primelan_unused.to_dict()  # type: ignore[typeddict-unknown-key]
         return data
 
 

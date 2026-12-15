@@ -156,6 +156,7 @@ async def test_old_primelan_defaults_move_to_the_native_ones(hass):
 
     assert entry.minor_version == 3
     assert "primelan" not in entry.data            # 2.3: Native only
+    assert entry.data["primelan_unused"] == {"api_key": "k"}
     assert entry.options["scan_intervals"] == {
         "gsm": 60000.0,                 # still PrimeLAN
         "system_faults": 10000,         # old default -> Native default
@@ -249,6 +250,7 @@ async def test_native_and_primelan_become_native_only(hass):
         assert entry.minor_version == 3
 
     assert "primelan" not in both.data and both.data["native"] == {"port": 6004}
+    assert both.data["primelan_unused"] == {"api_key": "k"}      # kept aside
     assert both.options == {"output_user": 0}
     assert ir.async_get(hass).async_get_issue("inim_prime", f"primelan_dropped_{both.entry_id}")
     assert only.data["primelan"] == {"api_key": "k"}        # PrimeLAN only: untouched

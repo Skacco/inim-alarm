@@ -1093,12 +1093,13 @@ async def async_migrate_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) 
     if entry.version == 2 and entry.minor_version < 3:
         # 2.3: Native and PrimeLAN no longer run together. With Native,
         # PrimeLAN only filtered and named the outputs: entries with both keep
-        # Native, drop PrimeLAN, and the outputs are all of the panel's (or the
-        # chosen user's).
+        # Native; the PrimeLAN settings are kept aside ("primelan_unused", read
+        # by nothing but Reconfigure, to switch back without retyping the key).
+        # The outputs are all of the panel's (or the chosen user's).
         data = dict(entry.data)
         options = dict(entry.options)
         if data.get("native") and data.get("primelan"):
-            data.pop("primelan")
+            data["primelan_unused"] = data.pop("primelan")
             options.pop("show_hidden_outputs", None)
             ir.async_create_issue(
                 hass, DOMAIN, f"primelan_dropped_{entry.entry_id}",

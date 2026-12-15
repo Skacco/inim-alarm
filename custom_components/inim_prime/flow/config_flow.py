@@ -522,6 +522,10 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
                 api_key = primelan_conf["api_key"],
                 use_https = primelan_conf["use_https"],
             )
+        elif unused := data.get("primelan_unused"):
+            self._data.primelan_unused = PrimelanConfig(
+                api_key = unused["api_key"], use_https = unused["use_https"],
+            )
 
     def _init_options_from_entry(self, entry: ConfigEntry) -> None:
         """Pre-fill self._options with the entry's current options."""
@@ -666,6 +670,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
     async def async_step_reconfigure_native_only(self, user_input: dict[str, Any] | None = None):
         self._data.use_native = True
         self._data.use_primelan = False
+        self._data.primelan_unused = self._data.primelan or self._data.primelan_unused
         self._data.primelan = None
         return await self.async_step_reconfigure_connection()
 
@@ -673,6 +678,9 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
         self._data.use_native = False
         self._data.use_primelan = True
         self._data.native = None
+        # back to PrimeLAN: the key kept aside fills the form
+        if self._data.primelan is None:
+            self._data.primelan = self._data.primelan_unused
         return await self.async_step_reconfigure_connection()
 
     async def async_step_reconfigure_connection(self, user_input: dict[str, Any] | None = None):

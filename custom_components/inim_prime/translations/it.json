@@ -803,7 +803,7 @@
     },
     "primelan_dropped": {
       "title": "PrimeLAN non viene più usata insieme a Native",
-      "description": "La centrale «{title}» era configurata con Native e PrimeLAN insieme. Ora le due connessioni si escludono: l'integrazione usa solo Native, che legge già tutto (zone, aree, scenari, uscite, guasti, registro eventi).\n\nCosa cambia: le uscite non sono più filtrate da PrimeLAN, quindi compaiono tutte quelle programmate nella centrale (o solo quelle dell'utente scelto in «Utente per le uscite», nelle opzioni). Le uscite che c'erano restano uguali. Non devi fare niente: puoi chiudere questo avviso."
+      "description": "La centrale «{title}» era configurata con Native e PrimeLAN insieme. Ora le due connessioni si escludono: l'integrazione usa solo Native, che legge già tutto (zone, aree, scenari, uscite, guasti, registro eventi).\n\nCosa cambia: le uscite non sono più filtrate da PrimeLAN, quindi compaiono tutte quelle programmate nella centrale (o solo quelle dell'utente scelto in «Utente per le uscite», nelle opzioni). Le uscite che c'erano restano uguali. La chiave API di PrimeLAN resta salvata: se vuoi tornare a PrimeLAN, Riconfigura → Solo PrimeLAN la ritrova già compilata. Non devi fare niente: puoi chiudere questo avviso."
     }
   },
   "exceptions": {
