@@ -177,7 +177,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
     from self._data means resubmitting or coming back doesn't lose data).
     """
     VERSION = 2
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     def __init__(self):
         self._options: ConfigOptions = ConfigOptions()
@@ -204,7 +204,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
     async def async_step_prime(self, user_input: dict[str, Any] | None = None):
         return self.async_show_menu(
             step_id = "prime",
-            menu_options = ["native_only", "primelan_only", "both"],
+            menu_options = ["native_only", "primelan_only"],
         )
 
     # ------------------------------------------------------------------
@@ -349,11 +349,6 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
     async def async_step_primelan_only(self, user_input: dict[str, Any] | None = None):
         self._data.use_primelan = True
         return await self.async_step_serial_number()
-
-    async def async_step_both(self, user_input: dict[str, Any] | None = None):
-        self._data.use_native = True
-        self._data.use_primelan = True
-        return await self.async_step_connection()
 
     # ------------------------------------------------------------------
     # Step 2 (PrimeLAN-only path): manual serial number
@@ -650,19 +645,18 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
         )
 
     async def _reconfigure_menu(self) -> dict[str, str]:
-        """The three modes: a full dot on the one in use, an empty one on the others."""
+        """The two modes: a full dot on the one in use, an empty one on the other."""
         from homeassistant.helpers.translation import async_get_translations
         entry_data = self._get_reconfigure_entry().data
         current = {
             (True, False): "reconfigure_native_only",
             (False, True): "reconfigure_primelan_only",
-            (True, True): "reconfigure_both",
         }.get((bool(entry_data.get("native")), bool(entry_data.get("primelan"))))
         texts = await async_get_translations(
             self.hass, self.hass.config.language, "config", [DOMAIN],
         )
         menu: dict[str, str] = {}
-        for step in ("reconfigure_native_only", "reconfigure_primelan_only", "reconfigure_both"):
+        for step in ("reconfigure_native_only", "reconfigure_primelan_only"):
             label = texts.get(
                 f"component.{DOMAIN}.config.step.reconfigure.menu_options.{step}", step,
             )
@@ -679,11 +673,6 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
         self._data.use_native = False
         self._data.use_primelan = True
         self._data.native = None
-        return await self.async_step_reconfigure_connection()
-
-    async def async_step_reconfigure_both(self, user_input: dict[str, Any] | None = None):
-        self._data.use_native = True
-        self._data.use_primelan = True
         return await self.async_step_reconfigure_connection()
 
     async def async_step_reconfigure_connection(self, user_input: dict[str, Any] | None = None):

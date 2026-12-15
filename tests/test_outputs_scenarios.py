@@ -933,9 +933,8 @@ async def test_reconfigure_keeps_all_options(hass: HomeAssistant):
         assert result["step_id"] == "reconfigure"
         # the mode in use (PrimeLAN only here) is the one marked with a dot
         menu = result["menu_options"]
-        assert list(menu) == ["reconfigure_native_only", "reconfigure_primelan_only", "reconfigure_both"]
+        assert list(menu) == ["reconfigure_native_only", "reconfigure_primelan_only"]
         assert [step for step, label in menu.items() if label.startswith("● ")] == ["reconfigure_primelan_only"]
-        assert menu["reconfigure_both"] == "○ Native + PrimeLAN"
         assert menu["reconfigure_primelan_only"] == "● PrimeLAN only"
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"next_step_id": "reconfigure_primelan_only"})

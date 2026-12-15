@@ -800,6 +800,10 @@
     "native_password_rejected": {
       "title": "The panel refuses the connection password",
       "description": "The INIM Prime panel closed the Native connection at its first request, without answering: this is how it reacts to a connection password it does not recognise.\n\nThe integration has stopped connecting, because every attempt with a refused password makes the panel drop all its network connections for about ten seconds, those of Prime/STUDIO included.\n\nTo resume: Settings → Devices & services → INIM Prime → ⋮ menu → **Reconfigure**, and enter the connection password set on the panel. If the password is correct, reloading the integration is enough."
+    },
+    "primelan_dropped": {
+      "title": "PrimeLAN is no longer used together with Native",
+      "description": "The panel «{title}» was set up with both Native and PrimeLAN. The two connections are now exclusive: the integration uses Native only, which already reads everything (zones, areas, scenarios, outputs, faults, event log).\n\nWhat changes: the outputs are no longer filtered by PrimeLAN, so all the ones programmed in the panel appear (or only those of the user chosen in «Output user», in the options). The outputs you had stay the same. Nothing to do: you can dismiss this notice."
     }
   },
   "exceptions": {

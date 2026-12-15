@@ -800,6 +800,10 @@
     "native_password_rejected": {
       "title": "La centrale rifiuta la password di connessione",
       "description": "La centrale INIM Prime ha chiuso la connessione Native alla prima richiesta, senza rispondere: è il modo in cui reagisce a una password di connessione che non riconosce.\n\nL'integrazione ha smesso di collegarsi, perché ogni tentativo con una password rifiutata fa cadere per circa dieci secondi tutte le connessioni di rete della centrale, comprese quelle di Prime/STUDIO.\n\nPer ripartire: Impostazioni → Dispositivi e servizi → INIM Prime → menu ⋮ → **Riconfigura**, e inserisci la password di connessione impostata sulla centrale. Se la password è corretta, basta ricaricare l'integrazione."
+    },
+    "primelan_dropped": {
+      "title": "PrimeLAN non viene più usata insieme a Native",
+      "description": "La centrale «{title}» era configurata con Native e PrimeLAN insieme. Ora le due connessioni si escludono: l'integrazione usa solo Native, che legge già tutto (zone, aree, scenari, uscite, guasti, registro eventi).\n\nCosa cambia: le uscite non sono più filtrate da PrimeLAN, quindi compaiono tutte quelle programmate nella centrale (o solo quelle dell'utente scelto in «Utente per le uscite», nelle opzioni). Le uscite che c'erano restano uguali. Non devi fare niente: puoi chiudere questo avviso."
     }
   },
   "exceptions": {

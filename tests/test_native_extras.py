@@ -154,7 +154,8 @@ async def test_old_primelan_defaults_move_to_the_native_ones(hass):
 
     assert await async_migrate_entry(hass, entry)
 
-    assert entry.minor_version == 2
+    assert entry.minor_version == 3
+    assert "primelan" not in entry.data            # 2.3: Native only
     assert entry.options["scan_intervals"] == {
         "gsm": 60000.0,                 # still PrimeLAN
         "system_faults": 10000,         # old default -> Native default
@@ -226,3 +227,29 @@ async def test_without_a_command_the_strongest_mode_wins():
     assert current_scenario(await gateway.update_scenarios(), preference).scenario_id == 8
     _, gateway = _gateway(_mask(2, 3))
     assert current_scenario(await gateway.update_scenarios(), preference).scenario_id == 2
+
+
+async def test_native_and_primelan_become_native_only(hass):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from homeassistant.helpers import issue_registry as ir
+    from custom_components.inim_prime import async_migrate_entry
+
+    both = MockConfigEntry(
+        domain = "inim_prime", version = 2, minor_version = 2, title = "Casa",
+        data = {"serial_number": "1", "host": "h", "native": {"port": 6004}, "primelan": {"api_key": "k"}},
+        options = {"show_hidden_outputs": False, "output_user": 0},
+    )
+    only = MockConfigEntry(
+        domain = "inim_prime", version = 2, minor_version = 2,
+        data = {"serial_number": "2", "host": "h", "primelan": {"api_key": "k"}}, options = {},
+    )
+    for entry in (both, only):
+        entry.add_to_hass(hass)
+        assert await async_migrate_entry(hass, entry)
+        assert entry.minor_version == 3
+
+    assert "primelan" not in both.data and both.data["native"] == {"port": 6004}
+    assert both.options == {"output_user": 0}
+    assert ir.async_get(hass).async_get_issue("inim_prime", f"primelan_dropped_{both.entry_id}")
+    assert only.data["primelan"] == {"api_key": "k"}        # PrimeLAN only: untouched
+    assert ir.async_get(hass).async_get_issue("inim_prime", f"primelan_dropped_{only.entry_id}") is None

@@ -144,7 +144,8 @@ def _build_gateway(data: InimPrimeConfigData) -> InimPrimeGateway:
             native_adapter = NativeAdapter(native_client)
 
 
-    if primelan_conf:
+    # Native and PrimeLAN don't run together: with Native, PrimeLAN is not used
+    if primelan_conf and not native_conf:
         primelan_client = PrimelanClient(
             host = host,
             api_key = primelan_conf["api_key"],
@@ -1088,5 +1089,23 @@ async def async_migrate_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) 
                     intervals[key] = new
             options["scan_intervals"] = intervals
         hass.config_entries.async_update_entry(entry, options = options, minor_version = 2)
+
+    if entry.version == 2 and entry.minor_version < 3:
+        # 2.3: Native and PrimeLAN no longer run together. With Native,
+        # PrimeLAN only filtered and named the outputs: entries with both keep
+        # Native, drop PrimeLAN, and the outputs are all of the panel's (or the
+        # chosen user's).
+        data = dict(entry.data)
+        options = dict(entry.options)
+        if data.get("native") and data.get("primelan"):
+            data.pop("primelan")
+            options.pop("show_hidden_outputs", None)
+            ir.async_create_issue(
+                hass, DOMAIN, f"primelan_dropped_{entry.entry_id}",
+                is_fixable = False, severity = ir.IssueSeverity.WARNING,
+                translation_key = "primelan_dropped",
+                translation_placeholders = {"title": entry.title},
+            )
+        hass.config_entries.async_update_entry(entry, data = data, options = options, minor_version = 3)
 
     return True
