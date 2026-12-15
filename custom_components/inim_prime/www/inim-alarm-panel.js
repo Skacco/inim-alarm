@@ -5583,7 +5583,6 @@ class InimAlarmPanel extends HTMLElement {
       <span class="wt">${label}</span><ha-icon class="wi" icon="mdi:lightbulb-off-outline"></ha-icon>
       <span class="wn">${esc(name)}<span class="wnote">${t("Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.")}</span></span>
       <span class="ws">${t("non in HA")}</span></div>`;
-    const hold = new Set(p.hold || []);
     const BOARD = ["Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2"];
     let kindNow = "";
     const clamp = (term, dbl = false) => kindNow === "scheda" ? BOARD[term - 1] : `T${String(term).padStart(2, "0")}${dbl ? "D" : ""}`;
@@ -5595,15 +5594,9 @@ class InimAlarmPanel extends HTMLElement {
       const icon = r.zone ? (on ? "mdi:alert-circle" : "mdi:shield-check-outline") : (on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline");
       const label = na ? "—" : r.zone ? t(on ? "allarme" : "riposo") : (on ? "ON" : "OFF");
       const cls = na ? "" : r.zone ? (on ? "bad" : "ok") : (on ? "on" : "");
-      // outputs: a switch to command them (long press for the ones set so)
-      const name = this._short(r.id);
-      const busy = this._busy.has(r.id);
-      const sw = r.zone ? `<span class="ws ${cls}">${label}</span>`
-        : `<button class="tmsw ${on ? "on" : ""}" ${na || busy ? "disabled" : ""} onclick="event.stopPropagation()"
-            ${hold.has(r.id) ? "data-holdtoggle" : "data-toggle"}="${esc(r.id)}" data-what="${t(on ? "spegni" : "accendi")} ${esc(name)}">
-            ${busy ? `<span class="spin"></span>` : `<span class="knob"></span>`}</button>`;
       return `<div class="wrow" data-more="${esc(r.id)}"><span class="wt">${clamp(term, dbl)}</span>
-        <ha-icon class="wi ${cls}" icon="${icon}"></ha-icon><span class="wn">${esc(name)}</span>${sw}</div>`;
+        <ha-icon class="wi ${cls}" icon="${icon}"></ha-icon><span class="wn">${esc(this._short(r.id))}</span>
+        <span class="ws ${cls}">${label}</span></div>`;
     };
     [...devs.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.dev - b.dev).forEach((d) => {
       const [title, size, perKind] = KINDS[d.kind];
