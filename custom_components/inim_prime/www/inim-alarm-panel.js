@@ -5837,8 +5837,9 @@ class InimAlarmPanel extends HTMLElement {
     const board = wiring.has("centrale:1") || wiring.has("scheda:1") || virt.length ? `<h2 class="gh"><span>${t("Centrale")}</span></h2>
       <div class="pgrid top">${wiring.has("centrale:1") || wiring.has("scheda:1") ? `<div class="pcard"><div class="phd"><ha-icon icon="mdi:shield-home-outline"></ha-icon><span class="pn">${esc(p.model || t("Centrale"))}</span></div>
         ${clamps("centrale:1")}${wiring.has("scheda:1") ? `<div class="wsub">${t("Uscite della centrale")}</div>${clamps("scheda:1")}` : ""}</div>` : ""}${virtCards}</div>` : "";
-    // sirens, isolators and Nexus (one or two each) side by side, as columns
-    const SIDE = ["siren", "isolator", "nexus"];
+    // the kinds with one or two devices (sirens, isolators, readers, probes,
+    // Nexus) side by side, as columns
+    const SIDE = ["probe", "siren", "isolator", "reader", "nexus"];
     const group = ([kind, title]) => {
       const list = items.filter((x) => x.kind === kind);
       if (!list.length) return "";
