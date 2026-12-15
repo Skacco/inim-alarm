@@ -1559,6 +1559,41 @@ function w3dWalls(base, edits) {
   return { ...base, m, aspect: h / w, boxes: boxes.map((b) => [b.x0 / w, b.y0 / h, b.x1 / w, b.y1 / h]) };
 }
 
+// how far a detector sees along one direction before a wall stops it, in world units (the plan is
+// 1 wide). With a project: its walls, where only an open passage lets it through (not windows nor
+// closed doors); else the walls found in the picture. `skip`: walls nearer than this are the one
+// the detector hangs on (it is drawn on its wall line or just behind it)
+function fanReach(d, cx, cz, ang, R, skip = 0) {
+  const dx = Math.cos(ang), dz = Math.sin(ang);
+  let best = R;
+  const walls = d?.world?.walls;
+  if (walls?.length) {
+    for (const wl of walls) {
+      if (wl.hidden) continue;
+      const ex = wl.b[0] - wl.a[0], ez = wl.b[1] - wl.a[1], den = dx * ez - dz * ex;
+      if (Math.abs(den) < 1e-9) continue;
+      const wx = wl.a[0] - cx, wz = wl.a[1] - cz;
+      const tt = (wx * ez - wz * ex) / den, u = (wx * dz - wz * dx) / den;
+      if (tt <= skip || u < -0.02 || u > 1.02) continue;
+      if ((wl.holes || []).some((h) => h.kind === -1 && u >= h.s0 && u <= h.s1)) continue;
+      const sin = Math.abs(den) / (Math.hypot(ex, ez) || 1), stop = tt - wl.t / 2 / Math.max(0.2, sin);
+      if (stop < best) best = Math.max(0, stop);
+    }
+    return best;
+  }
+  if (!d?.m) return best;
+  // the picture: walk the ray over the wall cells; the cells it starts on are its own wall
+  const { m, w, h, aspect } = d, step = 0.5 / w;
+  let free = false;
+  for (let t = 0; t < best; t += step) {
+    const px = Math.floor((cx + dx * t + 0.5) * w), py = Math.floor(((cz + dz * t) / aspect + 0.5) * h);
+    if (px < 0 || py < 0 || px >= w || py >= h) break;
+    if (!m[py * w + px]) free = true;
+    else if (free || t > skip) return Math.max(0, t - step);
+  }
+  return best;
+}
+
 async function w3dAnalyse(plan) {
   const base = await w3dAuto(plan.image, plan.walls || {});
   const d = w3dWalls(base, plan.walls?.edits ? rleDec(plan.walls.edits, base.w * base.h) : null);
@@ -2188,22 +2223,8 @@ class Walls3D {
       const lens = [cx + Math.cos(b0) * s * 0.5, tp - s * 0.95, cz + Math.sin(b0) * s * 0.5];
       // a detector does not see through walls, windows or closed doors: each ray stops at the
       // first one it meets (an open passage lets it through)
-      const blockers = (this.data.world?.walls || []).filter((wl) => !wl.hidden);
-      const reach = (ang) => {
-        const dx = Math.cos(ang), dz = Math.sin(ang);
-        let best = R;
-        for (const wl of blockers) {
-          const ex = wl.b[0] - wl.a[0], ez = wl.b[1] - wl.a[1], den = dx * ez - dz * ex;
-          if (Math.abs(den) < 1e-9) continue;
-          const wx = wl.a[0] - cx, wz = wl.a[1] - cz;
-          const tt = (wx * ez - wz * ex) / den, u = (wx * dz - wz * dx) / den;
-          if (tt <= 0 || u < -0.02 || u > 1.02) continue;
-          if ((wl.holes || []).some((h) => h.kind === -1 && u >= h.s0 && u <= h.s1)) continue;
-          const sin = Math.abs(den) / (Math.hypot(ex, ez) || 1), stop = tt - wl.t / 2 / Math.max(0.2, sin);
-          if (stop < best) best = Math.max(0, stop);
-        }
-        return best;
-      };
+      // (with a project it was moved onto its wall above; on a picture its own wall is skipped)
+      const reach = (ang) => fanReach(this.data, cx, cz, ang, R, this.data.world?.walls?.length ? 0 : M * 0.4);
       const NR = 36, ray = [];
       if (curtain) {   // a curtain: one wide upright sheet, from the lens out to where it stops and down to the floor
         const r = reach(a0), fx = cx + Math.cos(a0) * r, fz = cz + Math.sin(a0) * r, c2 = col.map((c) => c * 0.9 + 0.1);
@@ -4082,19 +4103,17 @@ class InimAlarmPanel extends HTMLElement {
   // the scale of a floor's picture, for the fans in 2D: its height / width and a metre in units of
   // its width (real with a project, else about 30 m across, as the Casa 3D guesses). Once per floor
   _planGeo(pl) {
-    const key = JSON.stringify([pl.image, pl.walls?.sens, pl.walls?.color, pl.walls?.tol, pl.walls?.fit || "", pl.walls?.model?.walls?.length || 0]);
+    const wl = pl.walls || {}, model = wl.model;
+    const key = JSON.stringify([pl.image.length, pl.image.slice(-64), wl.sens, wl.color, wl.tol, wl.fit || "", wl.edits?.length || 0, wl.edits?.slice(0, 64),
+      model?.walls?.length || 0, model?.hidden || "", model?.glass || "", model?.holes?.length || 0]);
     const c = (this._geo ||= new Map()).get(key);
     if (c) return c.geo;
     const job = { geo: null };
     this._geo.set(key, job);
-    w3dAuto(pl.image, pl.walls || {}).then((base) => {
-      const model = pl.walls?.model;
-      let metre = 1 / 30;
-      if (model?.walls?.length) {
-        const fit = pl.walls.fit || afFit(model, base);
-        metre = (fit.kx + fit.ky) / 2 / base.w * 1000;
-      }
-      job.geo = { aspect: base.h / base.w, metre };
+    // the walls as the Casa 3D sees them: a fan stops at them
+    w3dAnalyse(pl).then((d) => {
+      const metre = d.world ? d.world.k * 1000 : 1 / 30;
+      job.geo = { aspect: d.h / d.w, metre, d };
       this._sig = ""; this._maybeRender();
     }).catch(() => {});
     return null;
@@ -4112,9 +4131,15 @@ class InimAlarmPanel extends HTMLElement {
     const paths = [], handles = [];
     fans.forEach((f) => {
       const cx = f.x, cy = f.y * g.aspect, R = f.r * g.metre * 100, a = f.dir * Math.PI / 180, h = f.ang / 2 * Math.PI / 180;
-      const P = (t) => `${(cx + R * Math.cos(t)).toFixed(2)},${(cy + R * Math.sin(t)).toFixed(2)}`;
+      // about a ray per degree, each one stopped by the first wall (world units: the plan is 1 wide)
+      const wx = f.x / 100 - 0.5, wz = (f.y / 100 - 0.5) * g.aspect, n = Math.max(6, Math.round(f.ang));
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const an = a - h + 2 * h * i / n, r = fanReach(g.d, wx, wz, an, f.r * g.metre, g.metre * 0.4) * 100;
+        pts.push(`${(cx + r * Math.cos(an)).toFixed(2)},${(cy + r * Math.sin(an)).toFixed(2)}`);
+      }
       const dim = this._areaDim(byId[f.id] || {});
-      paths.push(`<path class="${f.on ? "on" : ""} ${dim ? "dim" : ""}" d="M${cx.toFixed(2)},${cy.toFixed(2)} L${P(a - h)} A${R.toFixed(2)},${R.toFixed(2)} 0 0 1 ${P(a + h)} Z"/>`);
+      paths.push(`<path class="${f.on ? "on" : ""} ${dim ? "dim" : ""}" d="M${cx.toFixed(2)},${cy.toFixed(2)} L${pts.join(" L")} Z"/>`);
       if (edit) {
         const tx = cx + R * Math.cos(a), ty = (cy + R * Math.sin(a)) / g.aspect;
         handles.push(`<span class="pfh" data-fan2d="${esc(f.id)}" data-pi="${pi}" style="left:${tx.toFixed(2)}%;top:${ty.toFixed(2)}%" title="${f.r} m"></span>`);
