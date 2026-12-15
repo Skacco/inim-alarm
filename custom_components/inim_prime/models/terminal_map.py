@@ -10,12 +10,16 @@ Prime120 4.07 against Prime/STUDIO's "Terminale fisico" column):
   585-984   home-automation modules, 4 terminals each (T01-T02 inputs, T03-T04 outputs)
   985-999   virtual terminals, block 2 (15)
 The second zone of a double zone ("T01D") is its terminal + 1005.
+
+Outputs 0-4 are not terminals: they are the panel board's own outputs, in
+Prime/STUDIO's order (Relè, Uscita1, Uscita2, +Aux1, +Aux2); see output_position.
 """
 from __future__ import annotations
 
 from typing import NamedTuple
 
 DOUBLE_ZONE_OFFSET = 1005
+BOARD_OUTPUTS = ("Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2")
 
 # (kind, first id, terminals per device, devices)
 _RANGES = (
@@ -29,7 +33,7 @@ _RANGES = (
 
 
 class TerminalPosition(NamedTuple):
-    kind: str        # centrale, espansione, tastiera, modulo, virtuale (block 1 or 2)
+    kind: str        # centrale, scheda (board outputs), espansione, tastiera, modulo, virtuale
     device: int      # 1-based device (expansion, keypad, module; virtual block)
     terminal: int    # 1-based clamp
     double: bool     # second zone of a double zone
@@ -39,6 +43,8 @@ class TerminalPosition(NamedTuple):
         t = f"T{self.terminal:02}{'D' if self.double else ''}"
         if self.kind == "centrale":
             return f"Centrale {t}"
+        if self.kind == "scheda":
+            return BOARD_OUTPUTS[self.terminal - 1]
         if self.kind == "espansione":
             return f"Espans. {self.device:02} {t}"
         if self.kind == "tastiera":
@@ -62,3 +68,10 @@ def terminal_position(terminal_id: int) -> TerminalPosition | None:
                 return TerminalPosition("virtuale", 2 if kind == "virtuale2" else 1, index + 1, double)
             return TerminalPosition(kind, index // size + 1, index % size + 1, double)
     return None
+
+
+def output_position(output_id: int) -> TerminalPosition | None:
+    """Like terminal_position, but outputs 0-4 are the board's own outputs."""
+    if 0 <= output_id < len(BOARD_OUTPUTS):
+        return TerminalPosition("scheda", 1, output_id + 1, False)
+    return terminal_position(output_id)

@@ -5560,7 +5560,7 @@ class InimAlarmPanel extends HTMLElement {
 
   // the panel's wiring (native): each device with its clamps and what is on them
   _wiringView(p) {
-    const KINDS = { centrale: ["Centrale", 10], espansione: ["Espansione", 5, "expansion"], tastiera: ["Tastiera", 2, "keypad"],
+    const KINDS = { centrale: ["Centrale", 10], scheda: ["Uscite della centrale", 5], espansione: ["Espansione", 5, "expansion"], tastiera: ["Tastiera", 2, "keypad"],
       modulo: ["Modulo domotico", 4, "domotic"], virtuale: ["Terminali virtuali", 15] };
     const ORDER = Object.keys(KINDS);
     const devs = new Map();
@@ -5574,12 +5574,7 @@ class InimAlarmPanel extends HTMLElement {
     for (const z of p.zones || []) if (z.pos && z.state) add(z.pos, { zone: true, id: z.state });
     for (const o of p.outputs || []) if (o.pos && o.entity) add(o.pos, { zone: false, id: o.entity });
     // outputs programmed in the panel but not in Home Assistant (not on PrimeLAN, other user)
-    const special = [];
-    for (const o of p.hidden_outputs || []) {
-      if (o.pos) add(o.pos, { zone: false, hidden: true, name: o.name });
-      else special.push(o);
-    }
-    if (special.length) devs.set("centrale:special", { kind: "centrale", dev: 1.5, special, rows: new Map() });
+    for (const o of p.hidden_outputs || []) if (o.pos) add(o.pos, { zone: false, hidden: true, name: o.name });
     if (!devs.size) return "";
     this._loadPeripherals(p);
     const per = this._per?.entry === p.entry_id ? this._per.items || [] : [];
@@ -5587,8 +5582,11 @@ class InimAlarmPanel extends HTMLElement {
     const hiddenRow = (label, name) => `<div class="wrow free" title="${t("Uscita programmata nella centrale ma non in Home Assistant")}">
       <span class="wt">${label}</span><ha-icon class="wi" icon="mdi:lightbulb-off-outline"></ha-icon>
       <span class="wn">${esc(name)}</span><span class="ws">${t("non in HA")}</span></div>`;
+    const BOARD = ["Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2"];
+    let kindNow = "";
+    const clamp = (term, dbl = false) => kindNow === "scheda" ? BOARD[term - 1] : `T${String(term).padStart(2, "0")}${dbl ? "D" : ""}`;
     const line = (term, r, dbl) => {
-      if (r.hidden) return hiddenRow(`T${String(term).padStart(2, "0")}`, r.name);
+      if (r.hidden) return hiddenRow(clamp(term), r.name);
       used += 1;
       const st = this._s(r.id)?.state;
       const na = !st || st === "unavailable" || st === "unknown";
@@ -5596,16 +5594,15 @@ class InimAlarmPanel extends HTMLElement {
       const icon = r.zone ? (on ? "mdi:alert-circle" : "mdi:shield-check-outline") : (on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline");
       const label = na ? "—" : r.zone ? t(on ? "allarme" : "riposo") : (on ? "ON" : "OFF");
       const cls = na ? "" : r.zone ? (on ? "bad" : "ok") : (on ? "on" : "");
-      return `<div class="wrow" data-more="${esc(r.id)}"><span class="wt">T${String(term).padStart(2, "0")}${dbl ? "D" : ""}</span>
+      return `<div class="wrow" data-more="${esc(r.id)}"><span class="wt">${clamp(term, dbl)}</span>
         <ha-icon class="wi ${cls}" icon="${icon}"></ha-icon><span class="wn">${esc(this._short(r.id))}</span>
         <span class="ws ${cls}">${label}</span></div>`;
     };
     const cards = [...devs.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.dev - b.dev).map((d) => {
-      if (d.special) return `<div class="card wcard"><div class="wh">${t("Uscite della centrale")}</div>${
-        d.special.map((o) => hiddenRow("", o.name)).join("")}</div>`;
       const [title, size, perKind] = KINDS[d.kind];
+      kindNow = d.kind;
       const pname = perKind ? (per.find((x) => x.kind === perKind && x.index === d.dev)?.name || "") : "";
-      const head = d.kind === "centrale" ? t(title) : d.kind === "virtuale" ? `${t(title)} ${d.dev}`
+      const head = d.kind === "centrale" || d.kind === "scheda" ? t(title) : d.kind === "virtuale" ? `${t(title)} ${d.dev}`
         : `${t(title)} ${String(d.dev).padStart(2, "0")}${pname ? ` <span class="muted">${esc(pname)}</span>` : ""}`;
       // home automation modules: the inputs are the module's buttons
       const mode = d.kind === "modulo" ? per.find((x) => x.kind === "domotic" && x.index === d.dev)?.mode : "";
@@ -5621,7 +5618,7 @@ class InimAlarmPanel extends HTMLElement {
           continue;
         }
         if (!a && !b) {
-          if (d.kind !== "virtuale") rows += `<div class="wrow free"><span class="wt">T${String(term).padStart(2, "0")}</span><span class="wn">—</span></div>`;
+          if (d.kind !== "virtuale") rows += `<div class="wrow free"><span class="wt">${clamp(term)}</span><span class="wn">—</span></div>`;
           continue;
         }
         if (a) rows += line(term, a, false);
@@ -7305,7 +7302,7 @@ const STYLE = `
   .wrow { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--divider-color); cursor: pointer; min-width: 0; }
   .wrow.free { cursor: default; color: var(--secondary-text-color); opacity: .6; }
   .wrow.free.btn { opacity: .85; }
-  .wt { font-family: var(--code-font-family, monospace); font-size: 12px; width: 34px; flex: none; color: var(--secondary-text-color); }
+  .wt { font-family: var(--code-font-family, monospace); font-size: 12px; min-width: 34px; flex: none; color: var(--secondary-text-color); }
   .wi { --mdc-icon-size: 18px; flex: none; color: var(--secondary-text-color); }
   .wn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ws { font-size: 12px; flex: none; color: var(--secondary-text-color); }

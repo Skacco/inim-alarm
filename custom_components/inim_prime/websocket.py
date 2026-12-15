@@ -14,7 +14,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
-from .models.terminal_map import terminal_position
+from .models.terminal_map import output_position, terminal_position
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -243,14 +243,14 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
     # native: where each zone and output is (panel, expansion, keypad... and clamp)
     gateway = getattr(getattr(entry, "runtime_data", None), "gateway", None)
     if getattr(gateway, "terminal_ids_are_physical", False):
-        for items, key in ((zones, "zone_id"), (outputs, "output_id")):
+        for items, key, where in ((zones, "zone_id", terminal_position), (outputs, "output_id", output_position)):
             for item in items.values():
-                if pos := terminal_position(item[key]):
+                if pos := where(item[key]):
                     item["pos"] = [pos.kind, pos.device, pos.terminal, pos.double]
         # outputs not created as entities (not on PrimeLAN, other user): greyed
         hidden = [
             {"output_id": oid, "name": name,
-             "pos": [pos.kind, pos.device, pos.terminal, pos.double] if (pos := terminal_position(oid)) else None}
+             "pos": [pos.kind, pos.device, pos.terminal, pos.double] if (pos := output_position(oid)) else None}
             for oid, name in sorted(gateway.hidden_outputs.items())
         ]
     else:

@@ -32,3 +32,11 @@ def test_positions():
     assert label(985) == "TermVirt2 01"
     assert label(999) == "TermVirt2 15"
     assert label(1600) is None
+
+
+def test_board_outputs():
+    assert tm.output_position(0).label == "Relè"        # SIRENA RELE'
+    assert tm.output_position(1).label == "Uscita1"     # GARAGEAPERTO
+    assert tm.output_position(4).label == "+Aux2"       # USCITA AUX 002
+    assert tm.output_position(8).label == "Centrale T09"  # USCITA PEDONALE
+    assert tm.output_position(30).label == "Espans. 05 T01"  # APERTURA NIOZEN
