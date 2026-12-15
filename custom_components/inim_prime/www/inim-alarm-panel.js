@@ -409,7 +409,7 @@ const EN = {
   "Diodo": "Diode",
   "Ancora pochi dati": "Not enough data yet",
   "Morsettiera": "Wiring", "Modulo domotico": "Home automation module",
-  "Terminali virtuali": "Virtual terminals", "Pulsante": "Button", "allarme": "alarm", "riposo": "rest",
+  "Terminali virtuali": "Virtual terminals", "Pulsante 1": "Button 1", "Pulsante 2": "Button 2", "allarme": "alarm", "riposo": "rest",
   "— = morsetto non usato in Home Assistant (libero, oppure uscita non abilitata per il tuo utente)": "— = terminal not used in Home Assistant (free, or an output not enabled for your user)",
   "Nessun problema": "No problems",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
@@ -5594,13 +5594,15 @@ class InimAlarmPanel extends HTMLElement {
         : `${t(title)} ${String(d.dev).padStart(2, "0")}${pname ? ` <span class="muted">${esc(pname)}</span>` : ""}`;
       // home automation modules: the inputs are the module's buttons
       const mode = d.kind === "modulo" ? per.find((x) => x.kind === "domotic" && x.index === d.dev)?.mode : "";
-      const buttons = { light_2_buttons_2_relays: 2, light_1_button_1_relay: 1 }[mode] || 0;
+      const buttons = { light_2_buttons_2_relays: ["Pulsante 1", "Pulsante 2"], light_1_button_1_relay: ["Pulsante 1"],
+        smart_shutter: ["Salita", "Discesa"] }[mode] || [];
       let rows = "";
       for (let term = 1; term <= size; term++) {
         const [a, b] = d.rows.get(term) || [];
-        if (!a && !b && term <= buttons) {
+        if (!a && !b && term <= buttons.length) {
           rows += `<div class="wrow free btn"><span class="wt">T${String(term).padStart(2, "0")}</span>
-            <ha-icon class="wi" icon="mdi:gesture-tap-button"></ha-icon><span class="wn">${t("Pulsante")} ${term}</span></div>`;
+            <ha-icon class="wi" icon="${mode === "smart_shutter" ? (term === 1 ? "mdi:arrow-up-bold-box-outline" : "mdi:arrow-down-bold-box-outline") : "mdi:gesture-tap-button"}"></ha-icon>
+            <span class="wn">${t(buttons[term - 1])}</span></div>`;
           continue;
         }
         if (!a && !b) {
