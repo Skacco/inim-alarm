@@ -409,7 +409,7 @@ const EN = {
   "Diodo": "Diode",
   "Ancora pochi dati": "Not enough data yet",
   "Morsettiera": "Wiring", "Modulo domotico": "Home automation module",
-  "Terminali virtuali": "Virtual terminals", "allarme": "alarm", "riposo": "rest",
+  "Terminali virtuali": "Virtual terminals", "Pulsante": "Button", "allarme": "alarm", "riposo": "rest",
   "— = morsetto non usato in Home Assistant (libero, oppure uscita non abilitata per il tuo utente)": "— = terminal not used in Home Assistant (free, or an output not enabled for your user)",
   "Nessun problema": "No problems",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
@@ -3156,7 +3156,7 @@ class InimAlarmPanel extends HTMLElement {
     if (this._card || !this._tabs(p).some((t) => t.id === this._tab)) this._tab = "allarme";
     if (this._tab !== "allarme") {
       const body = { zone: () => this._zonesTab(p), uscite: () => this._outputsTab(p, true), clima: () => this._climateTab(p), timer: () => this._timersTab(p), camere: () => this._camerasTab(p), piantina: () => this._planTab(p), notifiche: () => this._notifyTab(p),
-        radio: () => this._cardsTab(p, "radio"), terminali: () => this._wiringView(p) + ((p.terminals || []).length ? this._cardsTab(p, "terminali") : ""), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p) }[this._tab]();
+        radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p) }[this._tab]();
       root.innerHTML = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}">${this._suspendBanner(p)}${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
       this._fitLog();
       this._placeCards();
@@ -3677,8 +3677,7 @@ class InimAlarmPanel extends HTMLElement {
     if ((p.timers || []).length) tabs.push({ id: "timer", label: "Timer", icon: "mdi:timer-outline" });
     if (this._allCameras().length) tabs.push({ id: "camere", label: "Telecamere", icon: "mdi:cctv" });
     if ((p.radio || []).length) tabs.push({ id: "radio", label: "Radio", icon: "mdi:access-point", badge: radioBadge, badgeCls: "orange" });
-    if ((p.terminals || []).length || [...(p.zones || []), ...(p.outputs || [])].some((x) => x.pos))
-      tabs.push({ id: "terminali", label: "Terminali", icon: "mdi:sine-wave", badge: termBadge });
+    if ((p.terminals || []).length) tabs.push({ id: "terminali", label: "Terminali", icon: "mdi:sine-wave", badge: termBadge });
     // the panel itself (native): tampers, jumper, programming, faults, battery, power supply
     const flags = Object.values(p.system?.flags || {});
     if (flags.length) {
@@ -5593,9 +5592,17 @@ class InimAlarmPanel extends HTMLElement {
       const pname = perKind ? (per.find((x) => x.kind === perKind && x.index === d.dev)?.name || "") : "";
       const head = d.kind === "centrale" ? t(title) : d.kind === "virtuale" ? `${t(title)} ${d.dev}`
         : `${t(title)} ${String(d.dev).padStart(2, "0")}${pname ? ` <span class="muted">${esc(pname)}</span>` : ""}`;
+      // home automation modules: the inputs are the module's buttons
+      const mode = d.kind === "modulo" ? per.find((x) => x.kind === "domotic" && x.index === d.dev)?.mode : "";
+      const buttons = { light_2_buttons_2_relays: 2, light_1_button_1_relay: 1 }[mode] || 0;
       let rows = "";
       for (let term = 1; term <= size; term++) {
         const [a, b] = d.rows.get(term) || [];
+        if (!a && !b && term <= buttons) {
+          rows += `<div class="wrow free btn"><span class="wt">T${String(term).padStart(2, "0")}</span>
+            <ha-icon class="wi" icon="mdi:gesture-tap-button"></ha-icon><span class="wn">${t("Pulsante")} ${term}</span></div>`;
+          continue;
+        }
         if (!a && !b) {
           if (d.kind !== "virtuale") rows += `<div class="wrow free"><span class="wt">T${String(term).padStart(2, "0")}</span><span class="wn">—</span></div>`;
           continue;
@@ -5814,7 +5821,7 @@ class InimAlarmPanel extends HTMLElement {
       const cards = list.map((x) => this._periphCard(x, this._star(p, `per:${x.kind}:${x.index}`))).join("");
       return `<h2 class="gh"><span>${t(title)}</span><span class="n">${list.length}</span></h2><div class="pgrid">${cards}</div>`;
     }).join("");
-    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + groups;
+    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + groups + this._wiringView(p);
   }
 
   // one peripheral: drawing, name, state, then firmware, voltage and the rest
@@ -5861,20 +5868,7 @@ class InimAlarmPanel extends HTMLElement {
     return `<div class="pcard ${x.fault ? "bad" : ""} ${x.states?.led ? "lit" : ""}">${mv}
       <div class="phd">${periphSvg(kind)}<span class="pn">${esc(name)}</span>
         <span class="pst ${x.fault ? "bad" : "ok"}">${state}</span>${star}</div>
-      ${states}${fun}${rows ? `<div class="pkv">${rows}</div>` : ""}${this._periphClamps(x)}${sms}</div>`;
-  }
-
-  // what is on an expansion's, keypad's or module's clamps (native)
-  _periphClamps(x) {
-    const kind = { expansion: "espansione", keypad: "tastiera", domotic: "modulo" }[x.kind];
-    const p = this._p;
-    if (!kind || !p) return "";
-    const items = [...(p.zones || []).map((z) => [z.pos, z.state]), ...(p.outputs || []).map((o) => [o.pos, o.entity])]
-      .filter(([pos, id]) => id && pos && pos[0] === kind && pos[1] === x.index)
-      .sort((a, b) => a[0][2] - b[0][2] || a[0][3] - b[0][3]);
-    if (!items.length) return "";
-    return `<div class="pclamps">${items.map(([pos, id]) => `<div class="wrow" data-more="${esc(id)}">
-      <span class="wt">T${String(pos[2]).padStart(2, "0")}${pos[3] ? "D" : ""}</span><span class="wn">${esc(this._short(id))}</span></div>`).join("")}</div>`;
+      ${states}${fun}${rows ? `<div class="pkv">${rows}</div>` : ""}${sms}</div>`;
   }
 
   _climateTab(p) {
@@ -7288,12 +7282,12 @@ const STYLE = `
   .spark path { fill: none; stroke: var(--primary-color); stroke-width: 2; stroke-linejoin: round; }
   .spark span { font-size: 11px; color: var(--secondary-text-color); }
 
-  .pclamps { margin-top: 6px; font-size: 13px; }
   .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 16px; }
   .wcard { padding: 10px 12px; }
   .wh { font-weight: 600; margin-bottom: 6px; }
   .wrow { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--divider-color); cursor: pointer; min-width: 0; }
   .wrow.free { cursor: default; color: var(--secondary-text-color); opacity: .6; }
+  .wrow.free.btn { opacity: .85; }
   .wt { font-family: var(--code-font-family, monospace); font-size: 12px; width: 34px; flex: none; color: var(--secondary-text-color); }
   .wi { --mdc-icon-size: 18px; flex: none; color: var(--secondary-text-color); }
   .wn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
