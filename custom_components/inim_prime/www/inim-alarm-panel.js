@@ -5798,8 +5798,22 @@ class InimAlarmPanel extends HTMLElement {
     this._per = { ...(cur?.entry === p.entry_id ? cur : {}), entry: p.entry_id, loading: true, at: Date.now() };
     this._hass.connection.sendMessagePromise({ type: "inim_prime/peripherals", entry_id: p.entry_id, refresh })
       .then((res) => { this._per = { entry: p.entry_id, at: Date.now(), items: res.peripherals || [] }; })
-      .catch((err) => { this._per = { ...this._per, loading: false, error: err?.message || String(err), at: Date.now() }; })
+      .catch((err) => {
+        this._per = { ...this._per, loading: false, error: err?.message || String(err), at: Date.now() };
+        this._retryRead("per", () => this._tab === "periferiche" && this._loadPeripherals(this._p || p));
+      })
       .finally(() => { this._sig = ""; this._maybeRender(); });
+  }
+
+  // a read that failed (panel not reachable): try again in 15 s by itself, even
+  // if nothing on the page changes meanwhile (no redraw would ask again)
+  _retryRead(key, read) {
+    this._retryTimers = this._retryTimers || {};
+    clearTimeout(this._retryTimers[key]);
+    this._retryTimers[key] = setTimeout(() => {
+      delete this._retryTimers[key];
+      if (this.isConnected && !document.hidden) read();
+    }, 15000);
   }
 
   // the panel's 80 icons: read once (on opening the tab), redrawn one by one
@@ -5809,7 +5823,10 @@ class InimAlarmPanel extends HTMLElement {
     this._icons = { entry: p.entry_id, loading: true };
     this._hass.connection.sendMessagePromise({ type: "inim_prime/icons", entry_id: p.entry_id })
       .then((res) => { this._icons = { entry: p.entry_id, items: res.icons || {}, users: res.users || {} }; })
-      .catch((err) => { this._icons = { entry: p.entry_id, error: err?.message || String(err), at: Date.now() }; })
+      .catch((err) => {
+        this._icons = { entry: p.entry_id, error: err?.message || String(err), at: Date.now() };
+        this._retryRead("icons", () => this._tab === "icone" && this._loadIcons(this._p || p));
+      })
       .finally(() => { this._sig = ""; this._maybeRender(); });
   }
 
