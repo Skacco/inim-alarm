@@ -6188,7 +6188,7 @@ class InimAlarmPanel extends HTMLElement {
     };
     // native terminals: one group per device (panel, expansion, keypad...), as in Periferiche
     if (kind === "terminali" && items.some((it) => it.pos)) {
-      const KINDS = { centrale: [0, "Centrale"], espansione: [1, "Espansione"], tastiera: [2, "Tastiera"], modulo: [3, "Modulo domotico"], virtuale: [4, "Terminali virtuali"] };
+      const KINDS = { centrale: [0, "Centrale"], tastiera: [1, "Tastiera"], espansione: [2, "Espansione"], modulo: [3, "Modulo domotico"], virtuale: [4, "Terminali virtuali"] };
       const groups = new Map();
       for (const it of items) {
         const [k, dev] = it.pos || ["altro", 0];
