@@ -11,8 +11,8 @@ Prime120 4.07 against Prime/STUDIO's "Terminale fisico" column):
   985-999   virtual terminals, block 2 (15)
 The second zone of a double zone ("T01D") is its terminal + 1005.
 
-Outputs 0-4 are not terminals: they are the panel board's own outputs, in
-Prime/STUDIO's order (Relè, Uscita1, Uscita2, +Aux1, +Aux2); see output_position.
+Outputs 1005-1009 are not terminals: they are the panel board's own outputs,
+in Prime/STUDIO's order (Relè, Uscita1, Uscita2, +Aux1, +Aux2); see output_position.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from typing import NamedTuple
 
 DOUBLE_ZONE_OFFSET = 1005
 BOARD_OUTPUTS = ("Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2")
+BOARD_OUTPUTS_FIRST = 1005
 
 # (kind, first id, terminals per device, devices)
 _RANGES = (
@@ -71,7 +72,10 @@ def terminal_position(terminal_id: int) -> TerminalPosition | None:
 
 
 def output_position(output_id: int) -> TerminalPosition | None:
-    """Like terminal_position, but outputs 0-4 are the board's own outputs."""
-    if 0 <= output_id < len(BOARD_OUTPUTS):
-        return TerminalPosition("scheda", 1, output_id + 1, False)
+    """Like terminal_position, but outputs 1005-1009 are the board's own
+    outputs (an output has no double zone)."""
+    if BOARD_OUTPUTS_FIRST <= output_id < BOARD_OUTPUTS_FIRST + len(BOARD_OUTPUTS):
+        return TerminalPosition("scheda", 1, output_id - BOARD_OUTPUTS_FIRST + 1, False)
+    if output_id >= DOUBLE_ZONE_OFFSET:
+        return None
     return terminal_position(output_id)

@@ -35,8 +35,11 @@ def test_positions():
 
 
 def test_board_outputs():
-    assert tm.output_position(0).label == "Relè"        # SIRENA RELE'
-    assert tm.output_position(1).label == "Uscita1"     # GARAGEAPERTO
-    assert tm.output_position(4).label == "+Aux2"       # USCITA AUX 002
+    # ids read from a PR120 4.07 (native), names as in Prime/STUDIO's Uscite table
+    assert tm.output_position(1005).label == "Relè"       # SIRENA RELE'
+    assert tm.output_position(1006).label == "Uscita1"    # GARAGEAPERTO
+    assert tm.output_position(1009).label == "+Aux2"      # USCITA AUX 002
+    assert tm.output_position(1010) is None
+    assert tm.output_position(6).label == "Centrale T07"  # *CARRAIO TIMER*
     assert tm.output_position(8).label == "Centrale T09"  # USCITA PEDONALE
     assert tm.output_position(30).label == "Espans. 05 T01"  # APERTURA NIOZEN
