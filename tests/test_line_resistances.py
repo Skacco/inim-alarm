@@ -49,6 +49,7 @@ def test_one_read_per_device():
         0: (0x10089E44, 8),                           # T01..T04
         2: (expansion_resistances_address(2), 10),
         6: (expansion_resistances_address(6), 10),
+        -1: (0x0101_000004C4, 4),                     # 510: Tastiera 01 T01
     }
 
 
