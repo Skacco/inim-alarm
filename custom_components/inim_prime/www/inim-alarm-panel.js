@@ -6550,7 +6550,7 @@ const STYLE = `
   }
   .toolbar { display: flex; align-items: center; height: var(--header-height, 56px);
     padding: 0 12px; gap: 8px; background: var(--app-header-background-color, var(--primary-color));
-    color: var(--app-header-text-color, #fff); position: sticky; top: 0; z-index: 2; }
+    color: var(--app-header-text-color, #fff); position: sticky; top: 0; z-index: 5; }   /* above the stars and buttons of the cards (2–3) */
   .title { font-size: 20px; flex: 1; }
   select.entry { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 8px; padding: 4px 8px; }
   .content { max-width: none; margin: 0; padding: 16px 24px; display: flex; flex-direction: column; gap: 16px; }
