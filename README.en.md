@@ -15,7 +15,7 @@
 This custom integration lets Home Assistant communicate with **Inim Prime** and **Inim SmartLiving** alarm panels.
 
 ## Inim Prime — integration modes
-With Prime panels you can use two integration modes, **separately or together**. You choose during the integration setup.
+With Prime panels you use **one of the two** integration modes. You choose during the integration setup.
 
 ### Native — local protocol (TCP)
 Talks **directly to the panel** on the local protocol port (TCP, default **6004**), with AES encryption. It is the **fast, fully local** channel: it does not go through the cloud or the Web API.
@@ -33,14 +33,16 @@ It exposes:
 It only needs the local protocol port to be reachable and its password. It does **not** need the PrimeLAN board.
 
 ### PrimeLAN — official Inim Web API
-Uses the **official Inim Web API** exposed by the **PrimeLAN** network board. On its own it covers zones, partitions, outputs, scenarios, faults and the event log; together with Native it adds what the local protocol does not expose:
+Uses the **official Inim Web API** exposed by the **PrimeLAN** network board. It covers zones, partitions, outputs, scenarios, faults and the event log, plus:
 - **GSM status** (operator, signal strength, credit)
 - **realtime push** (webhook, optional)
 
 It requires the **PrimeLAN network board** installed in the panel.
 
-### Both (recommended)
-You enable the two integration modes together: **Native** does all the fast local work (zones, partitions, outputs, shutters, thermostats, timers, scenarios, faults and the log), **PrimeLAN** adds GSM and realtime push. The Home Assistant **alarm panel** combines scenarios and partitions: for each command you pick a scenario or a set of partitions.
+### Which one to choose
+**Native** is the recommended one: local, fast and complete (zones, partitions, outputs, shutters, thermostats, timers, scenarios, faults and the log). Choose **PrimeLAN** if you cannot use the local protocol, or if you need realtime push or dimming of dimmable outputs.
+
+The two modes are no longer used together: if you had Native + PrimeLAN, from 1.6.0 Native is kept (see the release notes).
 
 ## Inim SmartLiving
 **Inim SmartLiving** panels with a **SmartLAN/SI** or **SmartLAN/G** board, locally (TCP port **5004**): zones, partitions with arm and disarm, zone bypass, outputs, scenarios with the active one and the event log. Pick **SmartLiving** at the start of the setup. The SmartLAN protocol is **not encrypted**: do not expose its port on the Internet (setup and options have "🌐 Check SmartLAN port").
@@ -83,7 +85,7 @@ Or open the **Marketplace**, search for `Inim` (you'll find **Inim Prime & Smart
 Or go to `Settings` → `Devices & services` → `Add integration`, search for `Inim`.
 
 ### Choosing the integration mode
-At the start you choose which integration mode to use: **Native only**, **PrimeLAN only** or **Native + PrimeLAN**.
+At the start you choose which integration mode to use: **Native only** or **PrimeLAN only**.
 
 ### Initial setup
 - **Serial number** — paste it (the one copied from Prime/STUDIO). It is not verified by the integration and **cannot be changed later**: it identifies the installation and determines where data is stored. If you don't have it, an alternative is the network MAC.
@@ -122,17 +124,15 @@ Maximum number of events downloaded when new logs are detected. The default valu
 ## Scan intervals
 How often Home Assistant polls the panel (lower values = more traffic). The screen only shows the fields of the configured modes:
 
-| Field | Native only | PrimeLAN only | Both |
-|---|---|---|---|
-| Zones, partitions, outputs | ✅ | ✅ | ✅ |
-| Scenarios, faults, events | ✅ | ✅ | ✅ |
-| GSM | — | ✅ | ✅ |
+| Field | Native only | PrimeLAN only |
+|---|---|---|
+| Zones, partitions, outputs | ✅ | ✅ |
+| Scenarios, faults, events | ✅ | ✅ |
+| GSM | — | ✅ |
 
-With Native configured, zones, partitions, outputs, scenarios, faults and events come from Native; GSM always comes from PrimeLAN. Values are in milliseconds; scenarios, faults, events and GSM have a 1000 ms minimum.
+Values are in milliseconds; scenarios, faults, events and GSM have a 1000 ms minimum.
 
 ⚠️ The **Native** mode supports much lower intervals than PrimeLAN for zones, partitions and outputs (local polling).
-
-ℹ️ When you use **both** integration modes, **GSM** starts with a **slower default (60s)** to reduce PrimeLAN traffic. You can still change every value in the options.
 
 ## Alarm panel
 The integration creates an `alarm_control_panel` entity to arm/disarm the system. A command can be executed in **two ways**, which differ in one important thing: what happens with **open zones/windows**.
@@ -149,13 +149,11 @@ In *Alarm panel* (with scenarios available: Native or PrimeLAN) there is **one s
 
 You immediately see what is set for all commands and do everything on one screen. Press **“Next”** to go back to the menu, where you save with **💾 Save and exit**. A partition has **one single mode** per command (a double state is impossible). Note: Home Assistant does not allow naming a form button “Save”, which is why the forms use “Next”.
 
-Typical example (both modes):
+Typical example:
 - **Away** → scenario *Day armed* (keep the open-windows warning for daily use)
 - **Night** → scenario *Night armed*
 - **Vacation** → *Custom partitions…*, then in the section below, the mode for each partition (e.g. perimeter *Total*, indoor motion *Instant*, the others *Disarmed*) — it forces arming with a mix scenarios can't replicate
 - **Disarmed** → *➜ All partitions disarmed* (recommended: it is the fastest command) or the scenario *Off*
-
-> **Tip for disarming.** With both modes active, for **Disarmed** pick **“➜ All partitions disarmed”** rather than the scenario *Off*: the command goes through the Native protocol instead of PrimeLAN and is noticeably faster (about 2 seconds versus 4.5–6 in testing). The scenario *Off* is only needed if you tied other actions to it on the panel.
 
 > PrimeLAN only → the dropdowns contain scenarios only (custom partitions need Native).
 
@@ -166,8 +164,8 @@ Partitions not listed stay disarmed. The **state** shown in HA: a partition in a
 **Auto-bypassable zones.** A scenario is not activated if an auto-bypassable zone is open. If you use auto-bypassable zones, configure that command with *Custom partitions…* (requires the Native mode): with PrimeLAN alone there is no alternative.
 
 ### Which panel is created
-- **PrimeLAN only** → **scenario** mapping (you pick the scenario per command from a dropdown with the names; without a disarm scenario the panel is not created).
-- **Native only** or **both integration modes** → **one single hybrid panel**: for each command you choose scenario or partitions with the rule above.
+- **Native only** → for each command you choose a scenario or the partitions.
+- **PrimeLAN only** → scenarios only (without a disarm scenario the panel is not created).
 
 ### Alarm panel with PIN (optional, for a wall tablet)
 If you keep an always-on tablet in a free-access room, you can add a **second PIN-protected panel**, leaving the original one without a PIN for phone use.
@@ -194,9 +192,6 @@ It helps to give these outputs recognisable names (e.g. "Open living room blind"
 **Configuration in the integration.** Options → **Roller shutters** (the entry appears only if the panel has shutter modules). Each shutter's name is taken automatically from its Mod.dom module (it is the section title, not editable here). For each one choose the command output for every position: **Open** and **Closed** are required, **1/4 · 1/2 · 3/4** are optional and, if set, enable the position slider. The dropdown lists command outputs only: the raw motor terminals (`Mod.dom XX T03/T04`), used only to detect the shutters, cannot be selected. A shutter without the Open/Closed commands is not created.
 
 **Movement.** The module doesn't report its position: after each command Home Assistant simulates the travel (17 s up, 16.5 s down, proportional for 1/4 · 1/2 · 3/4), so the shutter shows *Opening / Closing* and its position moves until it gets there. After a restart the position is unknown until the first command.
-
-## Show outputs not available via PrimeLAN
-When off it shows only the outputs PrimeLAN publishes to the connected user; when on it also shows internal/mainboard outputs (siren, aux…).
 
 ## Sidebar
 Two switches in *General parameters*: **Show the Alarm panel in the sidebar** (on by default) and **Also show the automatic dashboard in the sidebar** (off by default; the dashboard made of Home Assistant cards, `strategy: custom:inim-prime`, shown as *Alarm (dashboard)*). **Name in the sidebar** sets the panel entry's name (empty: *Alarm*).
@@ -239,7 +234,7 @@ The integration groups the entities into a few devices.
 ## Inim Prime panel
 Represents the panel.
 - **Sensors:** Bypassed zones, Zones alarm memory, Partitions alarm memory, Active scenario.
-- **Diagnostics:** Supply voltage, the **fault** sensors (Low battery, Mains fault, Phone line missing, Radio jamming, Tamper, GSM fault, Internet fault, etc.) and the **connection** sensors per integration mode (**Native connection** and/or **PrimeLAN connection**, `connectivity`): on when the mode's last poll succeeded, with the `ultimo_ok` attribute. Next to them, the **Native/PrimeLAN connection last update** sensors (`timestamp`) expose the same time as a separate entity (handy in cards/graphs) and stay "frozen" on the last good moment when the link drops. One of these appears for each configured mode too — two if you use both.
+- **Diagnostics:** Supply voltage, the **fault** sensors (Low battery, Mains fault, Phone line missing, Radio jamming, Tamper, GSM fault, Internet fault, etc.) and the **connection** sensors per integration mode (**Native connection** or **PrimeLAN connection**, `connectivity`): on when the mode's last poll succeeded, with the `ultimo_ok` attribute. Next to them, the **Native/PrimeLAN connection last update** sensors (`timestamp`) expose the same time as a separate entity (handy in cards/graphs) and stay "frozen" on the last good moment when the link drops.
 - **Event log** (event entity): tracks the panel logs. It is not real time (see the section on the log card).
 - **Buttons:** Clear zone bypasses, Reset partition memories, and the **scenario** buttons.
 - **Alarm** (`alarm_control_panel`): scenario-driven arming/disarming (if configured in the options).

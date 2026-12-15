@@ -1,6 +1,6 @@
 ## Novità 1.6.0
 
-- **Pannello Allarme**: nuova voce **Allarme** nella barra laterale, una pagina fatta apposta per l'allarme che segue il tema di Home Assistant e va bene su computer, telefono e tablet a parete. Schede **Dashboard**, **Zone**, **Piantina**, **Uscite**, **Termostati**, **Timer**, **Periferiche**, **Telecamere**, **Radio**, **Terminali** e **Impostazioni**. Si nasconde o si rinomina in *Parametri generali*. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b10/README.md#pannello-allarme).
+- **Pannello Allarme**: nuova voce **Allarme** nella barra laterale, una pagina fatta apposta per l'allarme che segue il tema di Home Assistant e va bene su computer, telefono e tablet a parete. Schede **Dashboard**, **Zone**, **Piantina**, **Uscite**, **Termostati**, **Timer**, **Periferiche**, **Telecamere**, **Radio**, **Terminali** e **Impostazioni**. Si nasconde o si rinomina in *Parametri generali*. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b11/README.md#pannello-allarme).
 - **Dashboard**: stato con chi ha inserito e da quanto, pulsanti da tenere premuti (con tastierino se c'è il PIN), aree, zone aperte (quelle escluse in grigio), memorie, esclusioni e guasti in riquadri che si chiudono, la Casa 3D con le telecamere, i preferiti con la ⭐ (uscite, tapparelle, termostati, telecamere, rilevatori radio, terminali, periferiche, stato della centrale, batteria e alimentatore) da riordinare, il registro eventi e gli ultimi 7 giorni.
 - **Timer** (Prime): gli orari programmati si leggono e si modificano dalla scheda **Timer**: fasce per giorno, timer astronomici (scostamento da alba e tramonto) ed eccezioni, con i pulsanti per copiare un giorno da martedì a venerdì o su tutta la settimana. I timer sono nell'ordine della centrale.
 - **Periferiche** (Prime Native, firmware 4 e 5): nuova scheda con tastiere, espansioni, lettori, moduli domotici, sonde di temperatura, sirene, isolatori e Nexus, con firmware, tensione e stato come in Prime/STUDIO. Le sirene mostrano gli stati IN e LED, gli isolatori la corrente. Ogni periferica si può mettere in Dashboard con la ⭐.
@@ -13,13 +13,38 @@
 - **SmartLAN/SI con criptazione**: nuova casella *Criptazione dati* nel modulo della SmartLAN/SI, per le schede su cui è attiva in SmartLeague.
 - **Allarme in corso**: schermata rossa a tutto schermo con la zona, la telecamera dal vivo e la foto scattata nel momento dell'allarme; compare anche sopra le plance con una card Inim.
 - **Piantina**: un'immagine per piano con zone e telecamere colorate in tempo reale; impaginazioni un piano, uno grande e gli altri piccoli, tutti affiancati, piani impilati in 3D e **Casa 3D**.
-- **Casa 3D**: la casa in 3D, da girare e ingrandire, con le stanze che diventano rosse e i rilevatori con il loro fascio. Si modifica piano per piano: muri, finestre e porte di vari tipi, basculante, scale, terrazze, pompeiane, recinzioni con cancelli, colori e pavimenti. Si parte dalla piantina, da un progetto **ArchiFacile** o **Sweet Home 3D** (un piano per ogni livello, senza bisogno di immagini) o da un foglio bianco su cui disegnarla. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b10/README.md#casa-3d).
+- **Casa 3D**: la casa in 3D, da girare e ingrandire, con le stanze che diventano rosse e i rilevatori con il loro fascio. Si modifica piano per piano: muri, finestre e porte di vari tipi, basculante, scale, terrazze, pompeiane, recinzioni con cancelli, colori e pavimenti. Si parte dalla piantina, da un progetto **ArchiFacile** o **Sweet Home 3D** (un piano per ogni livello, senza bisogno di immagini) o da un foglio bianco su cui disegnarla. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b11/README.md#casa-3d).
 - **Dispositivi**: i modelli non contengono più "Prime" (es. *Inim Zone*, *Inim Aree*), così sono corretti anche per le SmartLiving.
 - **Debug**: le azioni di lettura della memoria aspettano la fine delle pause della connessione e si ricollegano da sole.
 - **Notifiche** per ogni telefono con l'app di Home Assistant: allarme scattato (notifica critica con zona e foto), inserito, disinserito con chi l'ha fatto, guasti e sabotaggi.
-- **Nuove card** per le plance: `inim-alarm-card`, `inim-output-card`, `inim-cover-card` e `inim-house-card` (la Casa 3D), anche in versione compatta. [Esempi nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b10/README.md#card-per-le-tue-plance).
+- **Nuove card** per le plance: `inim-alarm-card`, `inim-output-card`, `inim-cover-card` e `inim-house-card` (la Casa 3D), anche in versione compatta. [Esempi nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b11/README.md#card-per-le-tue-plance).
 
-È una beta (1.6.0b10): per installarla in HACS attiva *Mostra versioni beta* nell'integrazione.
+È una beta (1.6.0b11): per installarla in HACS attiva *Mostra versioni beta* nell'integrazione.
+
+### Da sapere prima di aggiornare alla 1.6.0b11
+
+- **Native o PrimeLAN, non più insieme.** Ogni centrale usa una sola modalità di integrazione.
+  - Se avevi Native + PrimeLAN, dopo l'aggiornamento resta il **Native**.
+  - I dati della PrimeLAN restano salvati e in **Riparazioni** compare un avviso.
+  - Per passare alla PrimeLAN: *Riconfigura* → *Solo PrimeLAN*, con i campi già compilati.
+- Con il Native spariscono:
+  - il sensore *Connessione PrimeLAN*;
+  - il push in tempo reale;
+  - l'opzione *Mostra uscite non disponibili via PrimeLAN*.
+
+  Operatore, segnale e credito si leggono comunque dal Nexus.
+- **Uscite:** senza il filtro della PrimeLAN possono comparire uscite in più. Per vedere solo quelle di un utente usa *Utente per le uscite*.
+- Il pannello allarme resta la stessa entità: automazioni e plance non cambiano.
+
+### Novità della 1.6.0b11
+
+- **Periferiche**: i morsetti di centrale, espansioni, tastiere e moduli domotici con la zona o l'uscita collegata, come in Prime/STUDIO. Sirene, isolatori, Nexus, lettori e sonde affiancati.
+- **Zone e uscite**: nuovo attributo `posizione` (es. *Espansione 02 T03*).
+- **Zone**: il "da quando" resta dopo un riavvio di Home Assistant (nuovo attributo `ultimo_cambio`).
+- **Piantina**: un anello col colore dell'area intorno a ogni zona e una legenda che filtra per area. I fasci dei volumetrici anche in 2D, fermati dai muri.
+- **Centrale**: pulsante *Aggiorna*, avviso se la centrale non risponde, nuovi controlli *Batteria non presente*, *Batteria inefficiente* e *Sabotaggio Nexus*.
+- **Pannello**: le letture fallite riprovano da sole; le telecamere non lampeggiano più.
+- Richiede **inim-prime-native 0.3.5**.
 
 ### Novità della 1.6.0b10
 

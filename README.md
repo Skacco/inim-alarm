@@ -15,7 +15,7 @@
 Questa integrazione personalizzata permette a Home Assistant di comunicare con le centrali di allarme **Inim Prime** e **Inim SmartLiving**.
 
 ## Inim Prime — modalità di integrazione
-Con le centrali Prime puoi usare due modalità di integrazione, **singolarmente o insieme**. La scelta si fa durante la configurazione dell'integrazione.
+Con le centrali Prime usi **una delle due** modalità di integrazione. La scelta si fa durante la configurazione dell'integrazione.
 
 ### Native — protocollo locale (TCP)
 Comunica **direttamente con la centrale** sulla porta del protocollo locale (TCP, default **6004**), con cifratura AES. È il canale **veloce e completamente locale**: non passa dal cloud né dalla Web API.
@@ -33,14 +33,16 @@ Espone:
 Richiede solo la raggiungibilità della porta del protocollo locale e la relativa password. **Non** richiede la scheda PrimeLAN.
 
 ### PrimeLAN — Web API ufficiale Inim
-Usa la **Web API ufficiale Inim** esposta dalla scheda di rete **PrimeLAN**. Da sola copre zone, aree, uscite, scenari, guasti e registro eventi; insieme al Native aggiunge ciò che il protocollo locale non espone:
+Usa la **Web API ufficiale Inim** esposta dalla scheda di rete **PrimeLAN**. Copre zone, aree, uscite, scenari, guasti e registro eventi, e in più:
 - **stato GSM** (operatore, potenza segnale, credito)
 - **push in tempo reale** (webhook, facoltativo)
 
 Richiede la **scheda di rete PrimeLAN** installata nella centrale.
 
-### Entrambi (consigliato)
-Attivi le due modalità di integrazione insieme: **Native** fa tutto il lavoro locale e veloce (zone, aree, uscite, tapparelle, termostati, timer, scenari, guasti e registro), **PrimeLAN** aggiunge GSM e push in tempo reale. Il **pannello di allarme** di Home Assistant unisce scenari e aree: per ogni comando scegli uno scenario o un insieme di aree.
+### Quale scegliere
+**Native** è quella consigliata: locale, veloce e completa (zone, aree, uscite, tapparelle, termostati, timer, scenari, guasti e registro). Scegli **PrimeLAN** se non puoi usare il protocollo locale, o se ti servono il push in tempo reale o la regolazione delle uscite dimmerabili.
+
+Le due modalità non si usano più insieme: se avevi Native + PrimeLAN, dalla 1.6.0 resta il Native (vedi le note di rilascio).
 
 ## Inim SmartLiving
 Centrali **Inim SmartLiving** con scheda **SmartLAN/SI** o **SmartLAN/G**, in locale (porta TCP **5004**): zone, aree con inserimento e disinserimento, esclusione zone, uscite, scenari con scenario attivo e registro eventi. Si sceglie **SmartLiving** all'inizio della configurazione. Il protocollo della SmartLAN/SI **non è cifrato**: non esporre la porta su Internet (in configurazione e nelle opzioni c'è «🌐 Controlla porta SmartLAN»).
@@ -88,7 +90,7 @@ Oppure apri il **Marketplace**, cerca `Inim` (trovi **Inim Prime & SmartLiving**
 Oppure vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim`.
 
 ### Scelta della modalità di integrazione
-All'inizio scegli quale modalità di integrazione usare: **Solo Native**, **Solo PrimeLAN** o **Native + PrimeLAN**.
+All'inizio scegli quale modalità di integrazione usare: **Solo Native** o **Solo PrimeLAN**.
 
 ### Configurazione iniziale
 - **Numero di serie** — incollalo (quello copiato da Prime/STUDIO). Non viene verificato dall'integrazione e **non è modificabile in seguito**: identifica l'installazione e determina dove vengono salvati i dati. Se non ce l'hai, un'alternativa è il MAC di rete.
@@ -127,17 +129,15 @@ Numero massimo di eventi scaricati quando vengono rilevati nuovi log. Consigliat
 ## Intervalli di scansione
 Ogni quanto Home Assistant interroga la centrale (valori più bassi = più traffico). La schermata mostra solo i campi delle modalità configurate:
 
-| Campo | Solo Native | Solo PrimeLAN | Entrambe |
-|---|---|---|---|
-| Zone, aree, uscite | ✅ | ✅ | ✅ |
-| Scenari, guasti, eventi | ✅ | ✅ | ✅ |
-| GSM | — | ✅ | ✅ |
+| Campo | Solo Native | Solo PrimeLAN |
+|---|---|---|
+| Zone, aree, uscite | ✅ | ✅ |
+| Scenari, guasti, eventi | ✅ | ✅ |
+| GSM | — | ✅ |
 
-Con il Native configurato, zone, aree, uscite, scenari, guasti ed eventi arrivano dal Native; il GSM arriva sempre dalla PrimeLAN. I valori sono in millisecondi; per scenari, guasti, eventi e GSM il minimo è 1000 ms.
+I valori sono in millisecondi; per scenari, guasti, eventi e GSM il minimo è 1000 ms.
 
 ⚠️ La modalità **Native** supporta intervalli molto più bassi di PrimeLAN per zone, aree e uscite (polling locale).
-
-ℹ️ Quando usi **entrambe** le modalità di integrazione, il **GSM** parte con un **default più lento (60s)** per ridurre il traffico PrimeLAN. Puoi comunque cambiare ogni valore nelle opzioni.
 
 ## Pannello allarme
 L'integrazione crea un'entità `alarm_control_panel` per inserire/disinserire l'impianto. Un comando può essere eseguito in **due modi**, che si differenziano per una cosa importante: cosa succede con **zone/finestre aperte**.
@@ -154,13 +154,11 @@ In *Pannello allarme* (con scenari disponibili: Native o PrimeLAN) c'è **una so
 
 Vedi subito cosa è impostato per tutti i comandi e fai tutto in una schermata. Premi **«Avanti»** per tornare al menù, dove salvi con **💾 Salva ed esci**. Un'area ha **una sola modalità** per comando (stato doppio impossibile). Nota: Home Assistant non consente di chiamare «Salva» il pulsante di un form, per questo i form usano «Avanti».
 
-Esempio tipico (entrambe le modalità):
+Esempio tipico:
 - **Fuori casa** → scenario *Acceso giorno* (mantieni l'avviso finestre aperte per l'uso quotidiano)
 - **Notte** → scenario *Acceso notte*
 - **Vacanza** → *Aree personalizzate…*, poi nella sezione sotto, su ogni area la modalità (es. perimetrali *Totale*, volumetrici interni *Istantaneo*, le altre *Disinserito*) — forza l'inserimento con un mix che gli scenari non replicano
 - **Disattivato** → *➜ Tutte le aree disinserite* (consigliato: è il comando più veloce) oppure lo scenario *Spento*
-
-> **Consiglio per il disinserimento.** Con entrambe le modalità attive, per **Disattivato** scegli **«➜ Tutte le aree disinserite»** invece dello scenario *Spento*: il comando passa dal protocollo Native anziché da PrimeLAN ed è sensibilmente più rapido (nelle prove circa 2 secondi contro 4,5–6). Lo scenario *Spento* serve solo se sulla centrale gli hai collegato altre azioni.
 
 > Solo PrimeLAN → le tendine contengono solo scenari (le aree personalizzate richiedono il Native).
 
@@ -171,8 +169,8 @@ Le aree non elencate restano disinserite. Lo **stato** mostrato in HA: un'area i
 **Zone autoescludibili.** L'attivazione di uno scenario non avviene se una zona autoescludibile è aperta. Se usi zone autoescludibili, configura quel comando con *Aree personalizzate…* (richiede la modalità Native): con la sola PrimeLAN non c'è alternativa.
 
 ### Quale pannello viene creato
-- **Solo PrimeLAN** → mappatura **a scenari** (si sceglie lo scenario per comando da una tendina con i nomi; senza scenario di disinserimento il pannello non viene creato).
-- **Solo Native** o **entrambe le modalità di integrazione** → **un unico pannello ibrido**: per ogni comando scegli scenario o aree con la regola sopra.
+- **Solo Native** → per ogni comando scegli uno scenario o le aree.
+- **Solo PrimeLAN** → solo scenari (senza scenario di disinserimento il pannello non viene creato).
 
 ### Pannello allarme con PIN (facoltativo, per un tablet a parete)
 Se tieni un tablet sempre acceso in una stanza ad accesso libero, puoi aggiungere un **secondo pannello protetto da PIN**, lasciando quello originale senza PIN per l'uso da telefono.
@@ -200,11 +198,8 @@ Conviene dare a queste uscite nomi riconoscibili (es. "Apri tenda sala", "Chiudi
 
 **Movimento.** Il modulo non comunica la posizione: dopo ogni comando Home Assistant simula la corsa (17 s in salita, 16,5 s in discesa, in proporzione per 1/4 · 1/2 · 3/4), quindi la tapparella risulta *In apertura / In chiusura* e la posizione scorre fino all'arrivo. Dopo un riavvio la posizione è sconosciuta fino al primo comando.
 
-## Mostra uscite non disponibili via PrimeLAN
-Se spento mostra solo le uscite che PrimeLAN pubblica all'utente collegato; se acceso mostra anche le uscite interne/scheda madre (sirena, aux…).
-
 ## Utente per le uscite
-Solo Prime Native, firmware 4 e 5. Scegli un utente della centrale: vengono mostrate solo le uscite che quell'utente può comandare, come fa PrimeLAN con il suo utente collegato. Con **Tutte le uscite** non si filtra per utente; in quel caso, se non c'è PrimeLAN, vengono nascoste le uscite che hanno ancora il nome predefinito della centrale.
+Solo Prime Native, firmware 4 e 5. Scegli un utente della centrale: vengono mostrate solo le uscite che quell'utente può comandare, come fa PrimeLAN con il suo utente collegato. Con **Tutte le uscite** non si filtra per utente; in quel caso vengono nascoste le uscite che hanno ancora il nome predefinito della centrale.
 
 ## Nascondi aree inutilizzate
 Nasconde le aree mai nominate nella centrale (col nome predefinito tipo `AREA 013`) e le loro entità.
@@ -249,7 +244,7 @@ L'integrazione raggruppa le entità in pochi dispositivi.
 ## Centrale Inim
 Rappresenta la centrale.
 - **Sensori:** Zone escluse, Memorie allarme zone, Memorie allarme aree, Scenario attivo.
-- **Diagnostica:** Tensione alimentazione, i sensori di **guasto** (Batteria scarica, Guasto rete, Linea telefonica assente, Disturbo radio, Sabotaggio, Guasto GSM, Guasto Internet, ecc.) e i sensori di **connessione** per modalità di integrazione (**Connessione Native** e/o **Connessione PrimeLAN**, `connectivity`): accesi quando l'ultimo polling della modalità è andato a buon fine, con l'attributo `ultimo_ok` (aggiornato al massimo una volta al minuto). Hanno anche due attributi a solo scopo diagnostico, `ultima_caduta` e `durata_ultima_caduta` (in secondi): è normale vederli aggiornati spesso, vedi la nota qui sotto. Ne compare uno per ogni modalità configurata — due se usi entrambi.
+- **Diagnostica:** Tensione alimentazione, i sensori di **guasto** (Batteria scarica, Guasto rete, Linea telefonica assente, Disturbo radio, Sabotaggio, Guasto GSM, Guasto Internet, ecc.) e i sensori di **connessione** per modalità di integrazione (**Connessione Native** o **Connessione PrimeLAN**, `connectivity`): accesi quando l'ultimo polling della modalità è andato a buon fine, con l'attributo `ultimo_ok` (aggiornato al massimo una volta al minuto). Hanno anche due attributi a solo scopo diagnostico, `ultima_caduta` e `durata_ultima_caduta` (in secondi): è normale vederli aggiornati spesso, vedi la nota qui sotto.
 - **Nota sulle cadute di connessione:** ogni ~71,6 minuti la centrale può riavviare le proprie connessioni di rete per circa 11 secondi, se in quel momento è aperta una connessione. L'integrazione chiude le sue connessioni (Native e, se configurata, PrimeLAN) per circa un secondo attorno a quegli istanti per evitarlo, mantenendo comunque stati e comandi.
 - **Registro eventi** (event entity): traccia i log della centrale. Non è in tempo reale (vedi sezione sulla card del registro).
 - **Pulsanti:** Annulla esclusioni zone, Cancella memorie aree, e i pulsanti degli **scenari**.
