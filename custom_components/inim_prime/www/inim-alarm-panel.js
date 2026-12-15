@@ -2788,6 +2788,14 @@ class InimAlarmPanel extends HTMLElement {
     LANG = String(hass.locale?.language || hass.language || "it").toLowerCase().startsWith("it") ? "it" : "en";
     if (!this._roles && !this._loading) this._load();
     if (!this._uiLoaded) this._loadUi();
+    // the panel answers again (Prime/STUDIO closed, link back): reread now what had failed
+    const p = this._p;
+    const down = Boolean(p) && hass.states[this._alarmId(p)]?.state === "unavailable";
+    if (this._wasDown && !down) {
+      if (this._per?.error && this._tab === "periferiche") this._loadPeripherals(p, true);
+      if (this._icons?.error && this._tab === "icone") this._loadIcons(p, true);
+    }
+    this._wasDown = down;
     this._maybeRender();
     InimCoverDialog.update(hass);
     InimThermoDialog.update(hass);
@@ -5794,7 +5802,7 @@ class InimAlarmPanel extends HTMLElement {
   _loadPeripherals(p, refresh = false) {
     const cur = this._per;
     if (cur?.loading) return;
-    if (!refresh && cur?.entry === p.entry_id && Date.now() - cur.at < (cur.error ? 15000 : 60000)) return;
+    if (!refresh && cur?.entry === p.entry_id && Date.now() - cur.at < (cur.error ? 5000 : 60000)) return;
     this._per = { ...(cur?.entry === p.entry_id ? cur : {}), entry: p.entry_id, loading: true, at: Date.now() };
     this._hass.connection.sendMessagePromise({ type: "inim_prime/peripherals", entry_id: p.entry_id, refresh })
       .then((res) => { this._per = { entry: p.entry_id, at: Date.now(), items: res.peripherals || [] }; })
@@ -5805,7 +5813,7 @@ class InimAlarmPanel extends HTMLElement {
       .finally(() => { this._sig = ""; this._maybeRender(); });
   }
 
-  // a read that failed (panel not reachable): try again in 15 s by itself, even
+  // a read that failed (panel not reachable): try again in 5 s by itself, even
   // if nothing on the page changes meanwhile (no redraw would ask again)
   _retryRead(key, read) {
     this._retryTimers = this._retryTimers || {};
@@ -5813,13 +5821,13 @@ class InimAlarmPanel extends HTMLElement {
     this._retryTimers[key] = setTimeout(() => {
       delete this._retryTimers[key];
       if (this.isConnected && !document.hidden) read();
-    }, 15000);
+    }, 5000);
   }
 
   // the panel's 80 icons: read once (on opening the tab), redrawn one by one
   _loadIcons(p, refresh = false) {
     const cur = this._icons;
-    if (cur?.loading || (!refresh && cur?.entry === p.entry_id && (cur.items || (cur.error && Date.now() - cur.at < 15000)))) return;
+    if (cur?.loading || (!refresh && cur?.entry === p.entry_id && (cur.items || (cur.error && Date.now() - cur.at < 5000)))) return;
     this._icons = { entry: p.entry_id, loading: true };
     this._hass.connection.sendMessagePromise({ type: "inim_prime/icons", entry_id: p.entry_id })
       .then((res) => { this._icons = { entry: p.entry_id, items: res.icons || {}, users: res.users || {} }; })
