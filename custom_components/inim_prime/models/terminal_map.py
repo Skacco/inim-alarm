@@ -71,6 +71,27 @@ def terminal_position(terminal_id: int) -> TerminalPosition | None:
     return None
 
 
+def zone_positions(zones) -> dict[int, TerminalPosition]:
+    """{zone id: position} from the zones' own terminals ((zone id, terminal id) pairs).
+
+    A zone's id is not always its terminal (a PR060 numbers double zones and keypad
+    zones differently from a PR120), so the terminal the panel gives each zone is
+    used. Two zones on one terminal: the higher zone id is the double one ("T01D").
+    """
+    by_terminal: dict[int, list[int]] = {}
+    for zone_id, terminal_id in zones:
+        if terminal_id is not None:
+            by_terminal.setdefault(terminal_id, []).append(zone_id)
+    out: dict[int, TerminalPosition] = {}
+    for terminal_id, ids in by_terminal.items():
+        pos = terminal_position(terminal_id)
+        if pos is None or pos.double:
+            continue
+        for i, zone_id in enumerate(sorted(ids)):
+            out[zone_id] = pos._replace(double = i > 0)
+    return out
+
+
 def output_position(output_id: int) -> TerminalPosition | None:
     """Like terminal_position, but outputs 1005-1009 are the board's own
     outputs (an output has no double zone)."""

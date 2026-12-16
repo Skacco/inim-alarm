@@ -14,7 +14,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
-from .models.terminal_map import output_position, terminal_position
+from .models.terminal_map import output_position, terminal_position, zone_positions
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -252,8 +252,12 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
         pass
     # native: where each zone and output is (panel, expansion, keypad... and clamp)
     if getattr(gateway, "terminal_ids_are_physical", False):
-        for items, key, where in ((zones, "zone_id", terminal_position), (outputs, "output_id", output_position),
-                                  (lines, "terminal_id", terminal_position)):
+        # zones by the terminal the panel gives each one (not by their id)
+        zone_pos = zone_positions((z.zone_id, z.terminal_id) for z in gateway.zones.values())
+        for zid, item in zones.items():
+            if pos := zone_pos.get(zid):
+                item["pos"] = [pos.kind, pos.device, pos.terminal, pos.double]
+        for items, key, where in ((outputs, "output_id", output_position), (lines, "terminal_id", terminal_position)):
             for item in items.values():
                 if pos := where(item[key]):
                     item["pos"] = [pos.kind, pos.device, pos.terminal, pos.double]

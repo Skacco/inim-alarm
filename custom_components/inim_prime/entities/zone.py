@@ -8,7 +8,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from ..helpers.zone_changes import ZoneChanges, async_get_zone_changes, async_seed_from_recorder
-from ..models.terminal_map import terminal_position
+from ..models.terminal_map import zone_positions
 from ..const import INIM_PRIME_DEVICE_MANUFACTURER, DOMAIN
 from ..coordinators import InimPrimeZonesUpdateCoordinator
 from ..models.zones import UnifiedZone, UnifiedZoneState
@@ -105,7 +105,9 @@ class ZoneStateBinarySensor(
         zone = self.coordinator.gateway.get_zone(self.zone_id)
         state = zone.state if zone else None
         attrs = {"zone_id": self.zone_id, "stato": _ZONE_STATE_LABELS.get(state)}
-        if self.coordinator.gateway.terminal_ids_are_physical and (pos := terminal_position(self.zone_id)):
+        gateway = self.coordinator.gateway
+        if gateway.terminal_ids_are_physical and (pos := zone_positions(
+                (z.zone_id, z.terminal_id) for z in gateway.zones.values()).get(self.zone_id)):
             attrs["posizione"] = pos.label
         if self._changes is not None:
             # the last open/close, kept across restarts (None: not known yet)

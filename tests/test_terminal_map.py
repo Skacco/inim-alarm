@@ -43,3 +43,13 @@ def test_board_outputs():
     assert tm.output_position(6).label == "Centrale T07"  # *CARRAIO TIMER*
     assert tm.output_position(8).label == "Centrale T09"  # USCITA PEDONALE
     assert tm.output_position(30).label == "Espans. 05 T01"  # APERTURA NIOZEN
+
+
+def test_zone_positions_follow_the_panel_terminals():
+    from custom_components.inim_prime.models.terminal_map import zone_positions
+    # a PR060 numbers keypad and double zones its own way: the terminal decides
+    pos = zone_positions([(3, 10), (40, 10), (61, 510), (7, 11)])
+    assert pos[3].label == "Espans. 01 T01"
+    assert pos[40].label == "Espans. 01 T01D"
+    assert pos[61].label == "Tastiera 01 T01"
+    assert pos[7].label == "Espans. 01 T02"
