@@ -4055,7 +4055,7 @@ class InimAlarmPanel extends HTMLElement {
         segs.push(`<span class="wseg" style="left:${((a - d0) / DAY * 100).toFixed(2)}%;width:${((b - a) / DAY * 100).toFixed(2)}%;background:${info}" title="${esc(tip)}" data-tip="${esc(tip)}"></span>`);
       });
       const label = new Date(d0).toLocaleDateString(LOCALE(), { weekday: "short", day: "numeric" });
-      days.push(`<div class="wrow"><span class="wday">${esc(label)}</span><span class="wbar">${segs.join("")}${d === 0 ? `<span class="wnow" style="left:${((now - d0) / DAY * 100).toFixed(2)}%"></span>` : ""}</span></div>`);
+      days.push(`<div class="wkrow"><span class="wday">${esc(label)}</span><span class="wbar">${segs.join("")}${d === 0 ? `<span class="wnow" style="left:${((now - d0) / DAY * 100).toFixed(2)}%"></span>` : ""}</span></div>`);
     }
     const legend = [["armed_away", "Fuori casa"], ["armed_home", "In casa"], ["armed_night", "Notte"], ["armed_vacation", "Vacanza"], ["disarmed", "Disinserito"]]
       .map(([k, l]) => `<span><i style="background:${WEEK_COLORS[k]}"></i>${t(l)}</span>`).join("");
@@ -7252,7 +7252,7 @@ const STYLE = `
   .ov-shot img { display: block; width: 100%; }
   .ov-shot .ov-lab { font-size: 11px; left: 0; right: 0; bottom: 0; padding: 3px 6px; background: rgba(0,0,0,.6); text-shadow: none; }
   .week { display: flex; flex-direction: column; gap: 6px; }
-  .wrow, .wscale { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
+  .wkrow, .wscale { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
   .wscale { grid-template-columns: 64px repeat(4, 1fr) 0; font-size: 11px; color: var(--secondary-text-color); }
   .wday { font-size: 13px; color: var(--secondary-text-color); text-transform: capitalize; }
   .wbar { position: relative; height: 18px; border-radius: 4px; background: var(--inim-hover); overflow: hidden; }
