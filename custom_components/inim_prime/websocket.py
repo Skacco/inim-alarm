@@ -242,11 +242,14 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
     except Exception:  # noqa: BLE001 - informative only
         pass
     gateway = getattr(getattr(entry, "runtime_data", None), "gateway", None)
-    # the areas of each zone (the floor plan rings each zone with their colours)
+    # the areas of each zone (the floor plan rings each zone with their colours). Only
+    # when every one of them is an area of this panel: a zone "in" areas that do not
+    # exist means its settings were not read right (firmware 5 keeps them elsewhere)
     try:
+        known = set(partitions)
         for zid, zone in zones.items():
             unified = gateway.get_zone(zid) if gateway is not None else None
-            if unified is not None and unified.partitions:
+            if unified is not None and unified.partitions and set(unified.partitions) <= known:
                 zone["areas"] = sorted(unified.partitions)
     except Exception:  # noqa: BLE001 - informative only
         pass
