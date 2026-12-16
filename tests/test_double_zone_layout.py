@@ -38,7 +38,7 @@ async def _initialize(description: str):
                  1523: "UPS.GUASTO", 1524: "ALLAGAMENTO"}
         return _Default(table)
 
-    async def settings(protocol, interval = None, **k):
+    async def settings(protocol, interval = None, base = None, **k):
         seen["settings_interval"] = interval
         return _Default({})
 
