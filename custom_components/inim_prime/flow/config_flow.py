@@ -776,11 +776,16 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
             intervals.setdefault("scenarios", SCENARIOS_SCAN_INTERVAL_PRIMELAN_DEFAULT)
             options.setdefault("panel_log_events_fetch_limit", PANEL_LOG_EVENTS_FETCH_LIMIT_DEFAULT)
         else:
-            for key in ("gsm", "system_faults", "panel_log_events", "scenarios"):
-                intervals.pop(key, None)
-            for key in ("panel_log_events_fetch_limit", "alarm_panel", "realtime_push",
-                        "webhook_allow_remote"):
+            # without PrimeLAN only its own things go: Native (and SmartLiving) has
+            # scenarios, faults and the event log too, and its alarm panel runs the
+            # scenarios chosen for each command ("alarm_panel")
+            intervals.pop("gsm", None)
+            for key in ("realtime_push", "webhook_allow_remote"):
                 options.pop(key, None)
+            if not native:
+                for key in ("system_faults", "panel_log_events", "scenarios"):
+                    intervals.pop(key, None)
+                options.pop("panel_log_events_fetch_limit", None)
         if not native:
             options.pop("alarm_panel_native", None)
             for key in ("native_cycle_pause", "native_cycle_pause_before",
