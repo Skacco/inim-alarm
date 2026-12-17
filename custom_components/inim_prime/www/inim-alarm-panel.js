@@ -7713,15 +7713,17 @@ const STYLE = `
   .zw-day { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); margin: 12px 0 4px; }
   .zw-row { display: flex; align-items: center; gap: 10px; padding: 6px; margin: 0 -6px; border-radius: 10px; cursor: pointer; }
   .zw-row:hover { background: var(--inim-hover, rgba(127,127,127,.1)); }
+  /* history: closed is the quiet, normal state (grey); open/movement stands out in amber; red stays
+     for alarms */
   .zw-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-    color: var(--inim-ok); background: color-mix(in srgb, var(--inim-ok) 16%, transparent); }
+    color: var(--secondary-text-color); background: color-mix(in srgb, var(--secondary-text-color) 14%, transparent); }
   .zw-ic ha-icon { --mdc-icon-size: 17px; }
-  .zw-row.on .zw-ic { color: var(--inim-alarm); background: color-mix(in srgb, var(--inim-alarm) 18%, transparent); }
+  .zw-row.on .zw-ic { color: var(--inim-partial); background: color-mix(in srgb, var(--inim-partial) 18%, transparent); }
   .zw-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .zw-z { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .zw-s { font-size: 12px; color: var(--secondary-text-color); }
   .zw-s b { font-weight: 400; }
-  .zw-row.on .zw-s b { color: var(--inim-alarm); }
+  .zw-row.on .zw-s b { color: var(--inim-partial); }
   .zw-a { margin-left: 6px; color: var(--ac); }
   .zw-t { flex: none; font-size: 12px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
   @media (max-width: 1100px) { .zgrid .zlist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
