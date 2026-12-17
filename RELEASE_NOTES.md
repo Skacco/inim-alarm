@@ -39,7 +39,7 @@
 ### Novità della 1.6.0b15
 
 - **Zone**: nuova colonna **Cronologia** a destra con aperture e chiusure delle ultime 24 ore, divise per giorno, con le aree della zona tra quadre.
-- **Walk test** (scheda Zone): si aprono le zone una alla volta e compaiono in ordine con l'ora; sotto restano quelle mancanti. Resta attivo anche nelle altre schede (la scheda Zone mostra quante ne mancano) finché premi *Termina* o per 30 minuti non si apre nessuna zona; poi il riepilogo da copiare. Non invia niente alla centrale.
+- **Walk test** (scheda Zone): si aprono le zone una alla volta e compaiono in ordine con l'ora; sotto restano quelle mancanti. Resta attivo anche nelle altre schede (sulla scheda Zone il conteggio, es. 5/43) finché premi *Termina* o per 30 minuti non si apre nessuna zona; poi il riepilogo da copiare. Non invia niente alla centrale.
 
 ### Novità della 1.6.0b14
 
