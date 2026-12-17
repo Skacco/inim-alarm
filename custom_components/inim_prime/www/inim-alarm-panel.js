@@ -3173,8 +3173,11 @@ class InimAlarmPanel extends HTMLElement {
       for (const [id, list] of Object.entries(r || {})) {
         let prev = null;
         for (const it of list || []) {
+          // only real openings and closings: a zone unavailable for a while (integration
+          // reloaded, panel offline) and back as it was is no change
           const st = it.s ?? it.state, ts = (it.lc ?? it.lu ?? 0) * 1000 || Date.parse(it.last_changed);
-          if ((st === "on" || st === "off") && prev !== null && st !== prev) ev.push([ts, id, st === "on" ? 1 : 0]);
+          if (st !== "on" && st !== "off") continue;
+          if (prev !== null && st !== prev) ev.push([ts, id, st === "on" ? 1 : 0]);
           prev = st;
         }
       }
@@ -3191,8 +3194,10 @@ class InimAlarmPanel extends HTMLElement {
     for (const z of p.zones || []) {
       const st = this._s(z.state);
       if (!st) continue;
+      // the last open/closed seen: unavailable in between (a reload) is skipped
+      if (st.state !== "on" && st.state !== "off") continue;
       const before = this._zhPrev[z.state];
-      if (!first && before !== st.state && (st.state === "on" || st.state === "off") && (before === "on" || before === "off")) {
+      if (!first && before !== undefined && before !== st.state) {
         this._zh.push([Date.parse(st.last_changed) || Date.now(), z.state, st.state === "on" ? 1 : 0]);
         if (this._zh.length > 2000) this._zh.splice(0, this._zh.length - 2000);
       }
