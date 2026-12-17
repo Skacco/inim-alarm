@@ -230,7 +230,7 @@ const EN = {
   "Copiato": "Copied",
   "Walk test": "Walk test", "Walk test in corso": "Walk test running",
   "Termina": "End", "Scattate": "Tripped", "Mancanti": "Missing", "Provate": "Tested", "su": "of",
-  "Tutte le zone sono state provate": "Every zone has been tested", "Cronologia": "History", "Apri le zone una alla volta": "Open the zones one at a time", "Nessun movimento nelle ultime 24 ore": "No changes in the last 24 hours", "ultime 24 ore": "last 24 hours", "dal via del test": "since the test started", "Oggi": "Today", "Ieri": "Yesterday", "aperta": "open", "chiusa": "closed", "Copia": "Copy", "Copia non riuscita": "Copy failed",
+  "Tutte le zone sono state provate": "Every zone has been tested", "Cronologia": "History", "Apri le zone una alla volta": "Open the zones one at a time", "Nessun movimento nelle ultime 24 ore": "No changes in the last 24 hours", "ultime 24 ore": "last 24 hours", "dal via del test": "since the test started", "Oggi": "Today", "Ieri": "Yesterday", "Conferma": "Confirm", "aperta": "open", "chiusa": "closed", "Copia": "Copy", "Copia non riuscita": "Copy failed",
   "Programma salvato": "Program saved",
   "Disinserito": "Disarmed",
   "Inserito fuori casa": "Armed away",
@@ -3867,7 +3867,9 @@ class InimAlarmPanel extends HTMLElement {
             </div>
             ${!z.bypass ? "" : this._busy.has(z.bypass)
               ? `<button class="pill busy" disabled><span class="spin"></span>${t("Invio…")}</button>`
-              : `<button class="pill ${byp ? "on" : ""}" data-toggle="${esc(z.bypass)}" data-what="${t(byp ? "includi" : "escludi")} ${esc(this._zoneName(z))}">${t(byp ? "Includi" : "Escludi")}</button>`}
+              : this._toggleAsk === z.bypass && Date.now() < this._toggleAskUntil
+              ? `<button class="pill confirm" data-toggle="${esc(z.bypass)}" data-what="${t(byp ? "includi" : "escludi")} ${esc(this._zoneName(z))}" data-confirm="1" data-label="${t(byp ? "Includi" : "Escludi")}">${t("Conferma")}</button>`
+              : `<button class="pill ${byp ? "on" : ""}" data-toggle="${esc(z.bypass)}" data-what="${t(byp ? "includi" : "escludi")} ${esc(this._zoneName(z))}" data-confirm="1">${t(byp ? "Includi" : "Escludi")}</button>`}
           </div>`;
       }).join("");
       main = `
@@ -6855,6 +6857,24 @@ class InimAlarmPanel extends HTMLElement {
     root.querySelectorAll("[data-toggle]").forEach((el) => el.addEventListener("click", (e) => {
       e.stopPropagation();
       if (this._reorder) return;
+      // excluding / including a zone changes the protection: the first tap asks ("Conferma"),
+      // a second one within 4 s sends it, as for clearing memories
+      if (el.dataset.confirm) {
+        const id = el.dataset.toggle;
+        if (!(this._toggleAsk === id && Date.now() < this._toggleAskUntil)) {
+          this._toggleAsk = id; this._toggleAskUntil = Date.now() + 4000;
+          el.dataset.label ??= el.textContent.trim();
+          el.classList.add("confirm"); el.textContent = t("Conferma");
+          clearTimeout(this._toggleAskT);
+          this._toggleAskT = setTimeout(() => {
+            this._toggleAsk = null;
+            el.classList.remove("confirm"); el.textContent = el.dataset.label;
+            this._sig = ""; this._maybeRender();   // (the button may have been drawn again meanwhile)
+          }, 4000);
+          return;
+        }
+        this._toggleAsk = null; clearTimeout(this._toggleAskT);
+      }
       this._send(el.dataset.toggle, el.dataset.what || "", "homeassistant", "toggle", el.classList.contains("otile"));
     }));
     root.querySelectorAll("[data-timeredit]").forEach((el) => el.addEventListener("click", (e) => {
@@ -7611,6 +7631,7 @@ const STYLE = `
     background: color-mix(in srgb, var(--primary-color) 8%, transparent); color: var(--primary-color); font-size: 13px; font-weight: 500;
     display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
   .small ha-icon { --mdc-icon-size: 16px; }
+  .pill.confirm { background: color-mix(in srgb, var(--inim-alarm) 16%, transparent); border-color: var(--inim-alarm); color: var(--inim-alarm); }
   .small.confirm { background: color-mix(in srgb, var(--inim-alarm) 16%, transparent); border-color: var(--inim-alarm); color: var(--inim-alarm); }
 
   .events { display: flex; flex-direction: column; }
