@@ -4266,11 +4266,12 @@ class InimAlarmPanel extends HTMLElement {
       <ha-icon icon="mdi:cctv"></ha-icon><span class="plab">${esc(this._name(id))}</span></span>`;
   }
 
-  // the Casa 3D on the dashboard: only once the house is drawn in 3D, and not folded away
+  // the house on the dashboard: once there is a floor plan (in 3D where it is drawn in 3D, else the
+  // 2D plan), and not folded away
   _houseReady(p) {
     this._loadPlans(p);
     try { this._houseHidden ??= localStorage.getItem("inim-panel-house-hidden") === "1"; } catch (e) { this._houseHidden ??= false; }
-    return !this._houseHidden && (this._plans || []).some((pl) => pl.walls?.model?.walls?.length);
+    return !this._houseHidden && (this._plans || []).some((pl) => pl.image || pl.walls?.model?.walls?.length);
   }
 
   // one floor in 3D (the one picked here or in Piantina), the floors as buttons on it; beside it the
@@ -4278,7 +4279,7 @@ class InimAlarmPanel extends HTMLElement {
   _houseBox(p, camIds = []) {
     this._loadPlans(p);
     const plans = this._plans || [];
-    if (!plans.some((pl) => pl.walls?.model?.walls?.length)) return "";
+    if (!plans.some((pl) => pl.image || pl.walls?.model?.walls?.length)) return "";
     const head = `<h2 class="fold" data-fold="house"><span>${t("Casa")}</span><ha-icon icon="${this._houseHidden ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon></h2>`;
     if (this._houseHidden) return head;
     this._planIdx = Math.min(this._planIdx || 0, plans.length - 1);
@@ -4292,7 +4293,10 @@ class InimAlarmPanel extends HTMLElement {
         ${dotsOf(q)}<span class="pname">${esc(q.name || "")}</span></div>`).join("")}</div>` : "";
     const camsHtml = cams ? `<div class="dcams">${camIds.map((id) => this._camTile(p, id, false)).join("")}</div>` : "";
     const cls = thumbs && camsHtml ? "three" : thumbs || camsHtml ? "two" : "";
-    return `${head}<div class="dhouse ${cls}"><div class="dmain"><div class="planwrap pl-w3 dash">${dotsOf(pl)}</div>${thumbs ? "" : floors}</div>${thumbs}${camsHtml}</div>`;
+    // the floor in 3D when it is drawn in 3D, else its 2D plan
+    const main = pl.walls?.model?.walls?.length ? `<div class="planwrap pl-w3 dash">${dotsOf(pl)}</div>`
+      : `<div class="planwrap dash d2"><div class="plan"><img src="${this._img2d(pl)}" alt="" draggable="false">${dotsOf(pl)}</div></div>`;
+    return `${head}<div class="dhouse ${cls}"><div class="dmain">${main}${thumbs ? "" : floors}</div>${thumbs}${camsHtml}</div>`;
   }
 
   _planTab(p) {
@@ -7050,6 +7054,8 @@ const STYLE = `
   .dhouse.two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; }
   .dmain { position: relative; }
   .dhouse .pl-w3 { height: 320px; min-height: 0; }
+  .dhouse .d2 { height: 320px; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .dhouse .d2 .plan { --ph: 320px; }
   .dfloors { position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 2; max-width: calc(100% - 16px); }
   .dfloors button { all: unset; cursor: pointer; padding: 3px 10px; border-radius: 12px; font-size: 12px; color: #1c2533; background: rgba(255, 255, 255, .75); }
   .dfloors button.sel { background: var(--primary-color); color: #fff; }
