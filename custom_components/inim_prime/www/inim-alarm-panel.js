@@ -230,7 +230,7 @@ const EN = {
   "Copiato": "Copied",
   "Walk test": "Walk test", "Walk test in corso": "Walk test running", "Apri le zone una alla volta: compaiono qui in ordine": "Open the zones one at a time: they show up here in order",
   "Termina": "End", "Scattate": "Tripped", "Mancanti": "Missing", "Provate": "Tested", "su": "of",
-  "Tutte le zone sono state provate": "Every zone has been tested", "Copia": "Copy", "Copia non riuscita": "Copy failed",
+  "Tutte le zone sono state provate": "Every zone has been tested", "Cronologia": "History", "Ancora niente": "Nothing yet", "aperta": "open", "chiusa": "closed", "Copia": "Copy", "Copia non riuscita": "Copy failed",
   "Programma salvato": "Program saved",
   "Disinserito": "Disarmed",
   "Inserito fuori casa": "Armed away",
@@ -3846,7 +3846,14 @@ class InimAlarmPanel extends HTMLElement {
       } else if (now === "off" && before !== "on" && at >= w.start && !w.hits[z.state]) {
         w.hits[z.state] = { first: at, n: 1, last: at }; changed = true;   // opened and closed while the page was closed
       }
-      if (before !== now) { w.prev[z.state] = now; changed = true; }
+      if (before !== now) {
+        // the history on the right: every opening and closing seen during the test
+        if (before !== undefined && (now === "on" || now === "off")) {
+          (w.log ||= []).push([Number.isFinite(at) && at >= w.start ? at : Date.now(), z.state, now === "on" ? 1 : 0]);
+          if (w.log.length > 500) w.log.splice(0, w.log.length - 500);
+        }
+        w.prev[z.state] = now; changed = true;
+      }
     }
     if (changed) this._walkSave(p);
     return w;
@@ -3874,6 +3881,9 @@ class InimAlarmPanel extends HTMLElement {
     ];
     if (miss.length) lines.push("", `${t("Mancanti")} (${miss.length}):`, ...miss.map((z) => `- ${this._zoneName(z)}`));
     if (byp.length) lines.push("", `${t("Escluse")} (${byp.length}):`, ...byp.map((z) => `- ${this._zoneName(z)}`));
+    const byId = Object.fromEntries((p.zones || []).map((z) => [z.state, z]));
+    const log = (w.log || []).filter(([, id]) => byId[id]);
+    if (log.length) lines.push("", `${t("Cronologia")}:`, ...log.map(([ts, id, o]) => `${hm(ts)} ${this._zoneName(byId[id])} ${t(o ? "aperta" : "chiusa")}`));
     this._walkDone = lines.join("\n");
     this._walk = null; this._walkSave(p);
   }
@@ -3895,7 +3905,10 @@ class InimAlarmPanel extends HTMLElement {
       return row(z, on(z.state) ? "red" : "ok", on(z.state) ? zoneIcon(this._zoneName(z), true) : "mdi:check-circle",
         `<b class="wn">${i}</b>${hm(h.first)}${h.n > 1 ? ` <span class="wx">×${h.n}</span>` : ""} · `);
     }).join("");
-    return `
+    const byId = Object.fromEntries((p.zones || []).map((z) => [z.state, z]));
+    const log = (w.log || []).filter(([, id]) => byId[id]).slice().reverse().map(([ts, id, o]) => `<div class="wlrow ${o ? "on" : ""}" data-more="${esc(id)}">
+      <span class="wlt">${hm(ts)}</span><span class="wlz">${esc(this._zoneName(byId[id]))}</span><span class="wls">${t(o ? "aperta" : "chiusa")}</span></div>`).join("");
+    return `<div class="wgrid"><div class="wmain">
       <div class="card walkbar"><ha-icon icon="mdi:walk"></ha-icon>
         <div class="zmain"><div class="zname">${t("Walk test in corso")} · ${hit.length} ${t("su")} ${tested.length}</div>
         <div class="zsub">${t("Apri le zone una alla volta: compaiono qui in ordine")}</div></div>
@@ -3903,7 +3916,8 @@ class InimAlarmPanel extends HTMLElement {
       ${chips}
       ${hits ? `<h3 class="wh">${t("Scattate")} <span>${hit.length}</span></h3><div class="zlist">${hits}</div>` : ""}
       ${miss.length ? `<h3 class="wh">${t("Mancanti")} <span>${miss.length}</span></h3><div class="zlist">${miss.map((z) => row(z, "wmiss", zoneIcon(this._zoneName(z), false), "")).join("")}</div>` : `<div class="card muted">${t("Tutte le zone sono state provate")}</div>`}
-      ${byp.length ? `<h3 class="wh">${t("Escluse")} <span>${byp.length}</span></h3><div class="zlist">${byp.map((z) => row(z, "grey", "mdi:minus-circle-outline", "")).join("")}</div>` : ""}`;
+      ${byp.length ? `<h3 class="wh">${t("Escluse")} <span>${byp.length}</span></h3><div class="zlist">${byp.map((z) => row(z, "grey", "mdi:minus-circle-outline", "")).join("")}</div>` : ""}
+      </div><div class="card wlog"><h3 class="wh">${t("Cronologia")}</h3>${log || `<div class="muted">${t("Ancora niente")}</div>`}</div></div>`;
   }
 
   // the star (top left, everywhere) that puts an item on the "Allarme" tab
@@ -7615,6 +7629,17 @@ const STYLE = `
   .wdone pre { margin: 0 0 8px; white-space: pre-wrap; font: inherit; font-size: 13px; }
   .wbtns { display: flex; gap: 8px; justify-content: flex-end; }
   .pdot.wmiss { background: #8a8f98; opacity: .75; }
+  .wgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+  .wgrid .zlist { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  .wlog { position: sticky; top: 8px; max-height: calc(100vh - 140px); overflow-y: auto; }
+  .wlog .wh { margin-top: 0; }
+  .wlrow { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--divider-color); font-size: 13px; cursor: pointer; }
+  .wlrow:last-child { border-bottom: 0; }
+  .wlt { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; flex: none; }
+  .wlz { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wls { flex: none; color: var(--secondary-text-color); }
+  .wlrow.on .wls { color: var(--inim-alarm); font-weight: 500; }
+  @media (max-width: 850px) { .wgrid { grid-template-columns: 1fr; } .wlog { position: static; max-height: 320px; } }
   .slist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; }
   .zrow, .srow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
     background: var(--inim-card); border: 1px solid var(--divider-color); }
