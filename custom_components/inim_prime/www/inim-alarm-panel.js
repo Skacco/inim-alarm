@@ -7729,7 +7729,6 @@ const STYLE = `
   .zw-z { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .zw-s { font-size: 12px; color: var(--secondary-text-color); }
   .zw-s b { font-weight: 400; }
-  .zw-row.on .zw-s b { color: var(--inim-alarm); }
   .zw-a { margin-left: 6px; color: var(--ac); }
   .zw-t { flex: none; font-size: 12px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
   @media (max-width: 1100px) { .zgrid .zlist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
