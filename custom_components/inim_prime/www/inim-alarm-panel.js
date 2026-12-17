@@ -152,7 +152,7 @@ const EN = {
   "Sospendi collegamento": "Suspend connection",
   "Sospendere il collegamento con la centrale? Finché è sospeso l'allarme non viene controllato da Home Assistant.": "Suspend the connection with the panel? While it is suspended Home Assistant does not watch the alarm.",
   "Salvaschermo": "Screensaver",
-  "Dopo 5 minuti senza tocchi lo schermo diventa nero con l'orologio e lo stato dell'allarme.": "After 5 minutes without a touch the screen goes black with the clock and the alarm state.",
+  "Per il tablet a parete: dopo 2 minuti senza tocchi torna alla Dashboard, dopo 5 lo schermo diventa nero con l'orologio e lo stato dell'allarme.": "For a wall tablet: after 2 minutes without a touch it goes back to the Dashboard, after 5 the screen goes black with the clock and the alarm state.",
   "Icone semplici per le zone": "Simple zone icons",
   "Un cerchio uguale per tutte le zone, invece dell'icona scelta dal nome (porta, finestra, volumetrico...). Vale per il tuo utente.": "The same circle for every zone, instead of the icon chosen from its name (door, window, motion...). For your user.",
   "Esegui inserimenti": "Arm",
@@ -2929,12 +2929,14 @@ class InimAlarmPanel extends HTMLElement {
     this._onResize = () => this._fitLog();
     window.addEventListener("resize", this._onResize);
     this._tick = setInterval(() => { this._sig = ""; this._maybeRender(); }, 60000);
-    // wall tablet: back to the "Allarme" tab after 2 minutes without touches
+    // wall tablet (screensaver on, not on a phone): back to the "Allarme" tab after 2 minutes
+    // without touches; never during a walk test
     this._lastTouch = Date.now();
     this._onTouch = () => { this._lastTouch = Date.now(); this._unlockAudio(); };
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => this.addEventListener(t, this._onTouch, { passive: true }));
     this._idle = setInterval(() => {
-      if (!this._card && this._tab !== "allarme" && !this._pending && Date.now() - this._lastTouch > 120000) {
+      if (!this._card && this._saverOn && !this._narrow && this._tab !== "allarme" && !this._pending
+          && !(this._p && this._walkLoad(this._p)) && Date.now() - this._lastTouch > 120000) {
         this._tab = "allarme";
         this._sig = ""; this._maybeRender();
         this.shadowRoot.querySelector(".content")?.scrollIntoView({ block: "start" });
@@ -5710,7 +5712,7 @@ class InimAlarmPanel extends HTMLElement {
       <label class="nrow"><input type="checkbox" data-sound="1" ${this._sound ? "checked" : ""}>
         <ha-icon icon="mdi:volume-high"></ha-icon><span><b>${t("Suono in allarme")}</b><br><small>${t("Quando scatta l'allarme questo schermo suona (utile sui tablet a muro).")}</small></span></label>
       <label class="nrow"><input type="checkbox" data-saver-on="1" ${this._saverOn ? "checked" : ""}>
-        <ha-icon icon="mdi:monitor-shimmer"></ha-icon><span><b>${t("Salvaschermo")}</b><br><small>${t("Dopo 5 minuti senza tocchi lo schermo diventa nero con l'orologio e lo stato dell'allarme.")}</small></span></label>
+        <ha-icon icon="mdi:monitor-shimmer"></ha-icon><span><b>${t("Salvaschermo")}</b><br><small>${t("Per il tablet a parete: dopo 2 minuti senza tocchi torna alla Dashboard, dopo 5 lo schermo diventa nero con l'orologio e lo stato dell'allarme.")}</small></span></label>
       <label class="nrow"><input type="checkbox" data-simple-icons="1" ${SIMPLE_ZONE_ICONS ? "checked" : ""}>
         <ha-icon icon="mdi:circle-outline"></ha-icon><span><b>${t("Icone semplici per le zone")}</b><br><small>${t("Un cerchio uguale per tutte le zone, invece dell'icona scelta dal nome (porta, finestra, volumetrico...). Vale per il tuo utente.")}</small></span></label>
       <div class="nrow"><ha-icon icon="mdi:home-import-outline"></ha-icon>
