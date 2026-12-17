@@ -230,7 +230,7 @@ const EN = {
   "Copiato": "Copied",
   "Walk test": "Walk test", "Walk test in corso": "Walk test running",
   "Termina": "End", "Scattate": "Tripped", "Mancanti": "Missing", "Provate": "Tested", "su": "of",
-  "Tutte le zone sono state provate": "Every zone has been tested", "Cronologia": "History", "Apri le zone una alla volta": "Open the zones one at a time", "Nessun movimento nelle ultime 24 ore": "No changes in the last 24 hours", "aperta": "open", "chiusa": "closed", "Copia": "Copy", "Copia non riuscita": "Copy failed",
+  "Tutte le zone sono state provate": "Every zone has been tested", "Cronologia": "History", "Apri le zone una alla volta": "Open the zones one at a time", "Nessun movimento nelle ultime 24 ore": "No changes in the last 24 hours", "ultime 24 ore": "last 24 hours", "dal via del test": "since the test started", "Oggi": "Today", "Ieri": "Yesterday", "aperta": "open", "chiusa": "closed", "Copia": "Copy", "Copia non riuscita": "Copy failed",
   "Programma salvato": "Program saved",
   "Disinserito": "Disarmed",
   "Inserito fuori casa": "Armed away",
@@ -3852,7 +3852,7 @@ class InimAlarmPanel extends HTMLElement {
       main = `
         <div class="filters zfilters">${Object.entries(groups).map(([k, [label, items]]) => `
           <button class="filter ${k === this._zoneFilter ? "sel" : ""}" data-filter="${k}">${label} <span>${items.length}</span></button>`).join("")}
-          <button class="wstart" data-walk="start"><ha-icon icon="mdi:walk"></ha-icon>${t("Walk test")}</button></div>
+          <button class="zw-start" data-walk="start"><ha-icon icon="mdi:walk"></ha-icon>${t("Walk test")}</button></div>
         ${this._walkDone ? this._walkSummary() : ""}
         <div class="zlist">${rows || `<div class="card muted">${t("Nessuna zona")}</div>`}</div>`;
     }
@@ -3864,17 +3864,30 @@ class InimAlarmPanel extends HTMLElement {
   _zhColumn(p, w) {
     const byId = Object.fromEntries((p.zones || []).map((z) => [z.state, z]));
     const hm = (ms) => new Date(ms).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const today = new Date().toDateString();
-    const day = (ms) => new Date(ms).toDateString() === today ? "" : `${new Date(ms).toLocaleDateString(LOCALE(), { weekday: "short" })} `;
+    const dayKey = (ms) => new Date(ms).toDateString();
+    const today = dayKey(Date.now()), yesterday = dayKey(Date.now() - 86400000);
+    const dayName = (ms) => dayKey(ms) === today ? t("Oggi") : dayKey(ms) === yesterday ? t("Ieri")
+      : new Date(ms).toLocaleDateString(LOCALE(), { weekday: "long", day: "2-digit", month: "2-digit" });
+    const areaName = Object.fromEntries((p.partitions || []).map((a) => [a.partition_id, a.name || `${t("Area")} ${a.partition_id}`]));
+    // the zone's areas in brackets, each with its colour
+    const areas = (z) => (z.areas || []).filter((a) => areaName[a]).map((a) =>
+      `<span class="zw-a" style="--ac:${this._areaColor(a)}">[${esc(areaName[a])}]</span>`).join("");
     let body;
     if (!this._zh) body = `<div class="muted">${t("Caricamento…")}</div>`;
     else {
-      const ev = this._zh.filter(([ts, id]) => byId[id] && (!w || ts >= w.start));
-      body = ev.slice(-200).reverse().map(([ts, id, o]) => `<div class="wlrow ${o ? "on" : ""}" data-more="${esc(id)}">
-        <span class="wlt">${day(ts)}${hm(ts)}</span><span class="wlz">${esc(this._zoneName(byId[id]))}</span><span class="wls">${t(o ? "aperta" : "chiusa")}</span></div>`).join("")
-        || `<div class="muted">${t(w ? "Apri le zone una alla volta" : "Nessun movimento nelle ultime 24 ore")}</div>`;
+      const ev = this._zh.filter(([ts, id]) => byId[id] && (!w || ts >= w.start)).slice(-200).reverse();
+      let last = "";
+      body = ev.map(([ts, id, o]) => {
+        const z = byId[id], name = this._zoneName(z), d = dayKey(ts);
+        const head = !w && d !== last ? `<div class="zw-day">${esc(dayName(ts))}</div>` : "";
+        last = d;
+        return `${head}<div class="zw-row ${o ? "on" : ""}" data-more="${esc(id)}">
+          <span class="zw-ic"><ha-icon icon="${zoneIcon(name, Boolean(o))}"></ha-icon></span>
+          <span class="zw-tx"><span class="zw-z">${esc(name)}</span><span class="zw-s"><b>${t(o ? "Aperta" : "Chiusa")}</b>${areas(z)}</span></span>
+          <span class="zw-t">${hm(ts)}</span></div>`;
+      }).join("") || `<div class="muted">${t(w ? "Apri le zone una alla volta" : "Nessun movimento nelle ultime 24 ore")}</div>`;
     }
-    return `<div class="card zhist"><h3 class="wh">${t("Cronologia")}</h3>${body}</div>`;
+    return `<div class="card zw-hist"><div class="zw-hh"><ha-icon icon="mdi:history"></ha-icon>${t("Cronologia")}<span>${t(w ? "dal via del test" : "ultime 24 ore")}</span></div>${body}</div>`;
   }
 
   // Walk test: walking round the house, each zone that opens is noted in order; the ones not seen
@@ -3937,11 +3950,11 @@ class InimAlarmPanel extends HTMLElement {
   // after "Termina": a compact summary (it goes when the tab is left)
   _walkSummary() {
     const d = this._walkDone, hm = (ms) => new Date(ms).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" });
-    return `<div class="card wdone"><div class="wdhead"><ha-icon icon="mdi:walk"></ha-icon>
+    return `<div class="card zw-done"><div class="zw-dhead"><ha-icon icon="mdi:walk"></ha-icon>
       <div class="zmain"><div class="zname">${t("Walk test")} ${hm(d.start)}–${hm(d.end)} · ${t("Provate")} ${d.hit} ${t("su")} ${d.of}</div>
       <div class="zsub">${d.miss.length ? `${t("Mancanti")}: ${d.miss.length}` : t("Tutte le zone sono state provate")}</div></div>
       <button class="pill" data-walk="copy">${t("Copia")}</button><button class="pill" data-walk="close">${t("Chiudi")}</button></div>
-      ${d.miss.length ? `<div class="wdmiss">${d.miss.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}</div>`;
+      ${d.miss.length ? `<div class="zw-dmiss">${d.miss.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}</div>`;
   }
 
   _walkView(p, w) {
@@ -3953,15 +3966,15 @@ class InimAlarmPanel extends HTMLElement {
     const hits = s.hit.map((z, i) => {
       const h = s.hits[z.state];
       return row(z, on(z.state) ? "red" : "ok", on(z.state) ? zoneIcon(this._zoneName(z), true) : "mdi:check-circle",
-        `<b class="wn">${i + 1}</b>`, `${hm(h.first)}${h.n > 1 ? ` · ×${h.n}` : ""}${pos(z) ? ` · ${pos(z)}` : ""}`);
+        `<b class="zw-n">${i + 1}</b>`, `${hm(h.first)}${h.n > 1 ? ` · ×${h.n}` : ""}${pos(z) ? ` · ${pos(z)}` : ""}`);
     }).reverse().join("");
     return `
-      <div class="filters zfilters wbar"><span class="wtitle"><ha-icon icon="mdi:walk"></ha-icon>${t("Walk test")} · <b>${s.hit.length}</b> ${t("su")} ${s.tested.length}</span>
-        <button class="wstart on" data-walk="stop">${t("Termina")}</button></div>
+      <div class="filters zfilters zw-bar"><span class="zw-title"><ha-icon icon="mdi:walk"></ha-icon>${t("Walk test")} · <b>${s.hit.length}</b> ${t("su")} ${s.tested.length}</span>
+        <button class="zw-start on" data-walk="stop">${t("Termina")}</button></div>
       ${!this._zh ? `<div class="card muted">${t("Caricamento…")}</div>` : ""}
-      ${hits ? `<h3 class="wh">${t("Scattate")} <span>${s.hit.length}</span></h3><div class="zlist">${hits}</div>` : ""}
-      ${s.miss.length ? `<h3 class="wh">${t("Mancanti")} <span>${s.miss.length}</span></h3><div class="zlist">${s.miss.map((z) => row(z, "wmiss", zoneIcon(this._zoneName(z), on(z.state)), "", on(z.state) ? t("Aperta") : pos(z))).join("")}</div>` : `<div class="card muted">${t("Tutte le zone sono state provate")}</div>`}
-      ${s.byp.length ? `<h3 class="wh">${t("Escluse")} <span>${s.byp.length}</span></h3><div class="zlist">${s.byp.map((z) => row(z, "grey", "mdi:minus-circle-outline", "", pos(z))).join("")}</div>` : ""}`;
+      ${hits ? `<h3 class="zw-h">${t("Scattate")} <span>${s.hit.length}</span></h3><div class="zlist">${hits}</div>` : ""}
+      ${s.miss.length ? `<h3 class="zw-h">${t("Mancanti")} <span>${s.miss.length}</span></h3><div class="zlist">${s.miss.map((z) => row(z, "wmiss", zoneIcon(this._zoneName(z), on(z.state)), "", on(z.state) ? t("Aperta") : pos(z))).join("")}</div>` : `<div class="card muted">${t("Tutte le zone sono state provate")}</div>`}
+      ${s.byp.length ? `<h3 class="zw-h">${t("Escluse")} <span>${s.byp.length}</span></h3><div class="zlist">${s.byp.map((z) => row(z, "grey", "mdi:minus-circle-outline", "", pos(z))).join("")}</div>` : ""}`;
   }
 
   // the star (top left, everywhere) that puts an item on the "Allarme" tab
@@ -7650,31 +7663,41 @@ const STYLE = `
   .zgrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
   .zcol { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
   .zgrid .zlist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .zhist { position: sticky; top: 8px; max-height: calc(100vh - 140px); overflow-y: auto; }
-  .zhist .wh { margin: 0 0 6px; }
-  .wstart { all: unset; cursor: pointer; flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 16px; font-size: 13px; border: 1px solid var(--primary-color); color: var(--primary-color); }
-  .wstart.on { background: var(--primary-color); color: var(--text-primary-color, #fff); }
-  .wstart ha-icon { --mdc-icon-size: 18px; }
-  .wbar { align-items: center; }
-  .wtitle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
-  .wtitle ha-icon { color: var(--primary-color); --mdc-icon-size: 20px; }
-  .wh { margin: 4px 0 -4px; font-size: 14px; font-weight: 500; }
-  .wh span { color: var(--secondary-text-color); font-weight: 400; margin-left: 4px; }
-  .wn { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px; border-radius: 10px; text-align: center; font-size: 12px; background: var(--primary-color); color: #fff; }
+  .zw-hist { position: sticky; top: 8px; max-height: calc(100vh - 140px); overflow-y: auto; }
+  .zw-start { all: unset; cursor: pointer; flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 16px; font-size: 13px; border: 1px solid var(--primary-color); color: var(--primary-color); }
+  .zw-start.on { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+  .zw-start ha-icon { --mdc-icon-size: 18px; }
+  .zw-bar { align-items: center; }
+  .zw-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+  .zw-title ha-icon { color: var(--primary-color); --mdc-icon-size: 20px; }
+  .zw-h { margin: 4px 0 -4px; font-size: 14px; font-weight: 500; }
+  .zw-h span { color: var(--secondary-text-color); font-weight: 400; margin-left: 4px; }
+  .zw-n { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px; border-radius: 10px; text-align: center; font-size: 12px; background: var(--primary-color); color: #fff; }
   .zrow.wmiss { opacity: .6; }
-  .wdhead { display: flex; align-items: center; gap: 10px; }
-  .wdhead > ha-icon { color: var(--primary-color); }
-  .wdhead .zmain { flex: 1; min-width: 0; }
-  .wdmiss { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-  .wdmiss span { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.15)); }
-  .wlrow { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--divider-color); font-size: 13px; cursor: pointer; }
-  .wlrow:last-child { border-bottom: 0; }
-  .wlt { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; flex: none; }
-  .wlz { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wls { flex: none; color: var(--secondary-text-color); }
-  .wlrow.on .wls { color: var(--inim-alarm); font-weight: 500; }
+  .zw-dhead { display: flex; align-items: center; gap: 10px; }
+  .zw-dhead > ha-icon { color: var(--primary-color); }
+  .zw-dhead .zmain { flex: 1; min-width: 0; }
+  .zw-dmiss { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .zw-dmiss span { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.15)); }
+  .zw-hh { display: flex; align-items: center; gap: 8px; font-weight: 500; margin-bottom: 4px; }
+  .zw-hh ha-icon { --mdc-icon-size: 20px; color: var(--primary-color); }
+  .zw-hh span { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--secondary-text-color); }
+  .zw-day { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); margin: 12px 0 4px; }
+  .zw-row { display: flex; align-items: center; gap: 10px; padding: 6px; margin: 0 -6px; border-radius: 10px; cursor: pointer; }
+  .zw-row:hover { background: var(--inim-hover, rgba(127,127,127,.1)); }
+  .zw-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    color: var(--inim-ok); background: color-mix(in srgb, var(--inim-ok) 16%, transparent); }
+  .zw-ic ha-icon { --mdc-icon-size: 17px; }
+  .zw-row.on .zw-ic { color: var(--inim-alarm); background: color-mix(in srgb, var(--inim-alarm) 18%, transparent); }
+  .zw-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .zw-z { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .zw-s { font-size: 12px; color: var(--secondary-text-color); }
+  .zw-s b { font-weight: 400; }
+  .zw-row.on .zw-s b { color: var(--inim-alarm); }
+  .zw-a { margin-left: 6px; color: var(--ac); }
+  .zw-t { flex: none; font-size: 12px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
   @media (max-width: 1100px) { .zgrid .zlist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 850px) { .zgrid { grid-template-columns: 1fr; } .zhist { position: static; max-height: 360px; } }
+  @media (max-width: 850px) { .zgrid { grid-template-columns: 1fr; } .zw-hist { position: static; max-height: 360px; } }
   .slist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; }
   .zrow, .srow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
     background: var(--inim-card); border: 1px solid var(--divider-color); }
