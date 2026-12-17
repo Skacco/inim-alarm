@@ -3131,10 +3131,17 @@ class InimAlarmPanel extends HTMLElement {
 
   _s(id) { return id ? this._hass.states[id] : undefined; }
 
-  // the walk test changes the Zone tab and the plan: a redraw when it starts, ends or notes a zone
+  // the walk test lives on the Zone tab of the panel: a redraw when it starts, ends or notes a zone.
+  // Leaving the tab ends it (the summary waits there); a page reload goes on with it
   _walkSig() {
     const p = this._p;
-    if (!p) return "";
+    if (!p || this._card || this._popup) return "";
+    if (this._tab !== "zone") {
+      if (this._walkSeen && this._walkLoad(p)) this._walkStop(p);
+      this._walkSeen = false;
+      return `-${this._walkDone ? 1 : 0}`;
+    }
+    this._walkSeen = true;
     const w = this._walkTrack(p);
     return w ? `${w.start}:${(w.areas || []).join(",")}:${Object.values(w.hits).reduce((n, h) => n + h.n, 0)}` : `-${this._walkDone ? 1 : 0}`;
   }
@@ -3805,8 +3812,8 @@ class InimAlarmPanel extends HTMLElement {
   }
 
   // Walk test: walking round the house, each zone that opens is noted in order; the ones not
-  // seen yet are listed below. Only reads the zones (nothing is sent to the panel); kept on this
-  // device until "Termina", also across page reloads
+  // seen yet are listed below. Only reads the zones (nothing is sent to the panel); ends with
+  // "Termina" or leaving the Zone tab, goes on across a page reload
   _walkKey(p) { return `inim-walk-${p.entry_id}`; }
 
   _walkLoad(p) {
@@ -4386,9 +4393,7 @@ class InimAlarmPanel extends HTMLElement {
 
   _zoneDot(z, x, y, edit) {
     const on = (id) => this._s(id)?.state === "on";
-    let cls = on(z.bypass) ? "byp" : on(z.state) ? "open" : on(z.alarm_memory) ? "mem" : "ok";
-    const w = this._walk && this._p && this._walkEntry === this._p.entry_id ? this._walk : null;
-    if (w && cls !== "open" && cls !== "byp" && !w.hits[z.state] && this._walkZones(this._p).includes(z)) cls = "wmiss";
+    const cls = on(z.bypass) ? "byp" : on(z.state) ? "open" : on(z.alarm_memory) ? "mem" : "ok";
     const ring = this._areaRing(z);
     return `<span class="pdot ${cls} ${ring ? "ring" : ""} ${this._areaDim(z) ? "dim" : ""}" style="left:${x}%;top:${y}%;${ring}" ${edit ? `data-pdrag="${esc(z.state)}"` : `data-more="${esc(z.state)}"`}>
       <ha-icon icon="${zoneIcon(this._zoneName(z), cls === "open")}"></ha-icon><span class="plab">${esc(this._zoneName(z))}</span></span>`;
@@ -7628,7 +7633,6 @@ const STYLE = `
   .wdone { margin-bottom: 10px; }
   .wdone pre { margin: 0 0 8px; white-space: pre-wrap; font: inherit; font-size: 13px; }
   .wbtns { display: flex; gap: 8px; justify-content: flex-end; }
-  .pdot.wmiss { background: #8a8f98; opacity: .75; }
   .wgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
   .wgrid .zlist { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
   .wlog { position: sticky; top: 8px; max-height: calc(100vh - 140px); overflow-y: auto; }
