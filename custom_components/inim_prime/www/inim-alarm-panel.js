@@ -3891,10 +3891,16 @@ class InimAlarmPanel extends HTMLElement {
     // the zone's areas in brackets, each with its colour
     const areas = (z) => (z.areas || []).filter((a) => areaName[a]).map((a) =>
       `<span class="zw-a" style="--ac:${this._areaColor(a)}">[${esc(areaName[a])}]</span>`).join("");
+    // detectors (volumetric, curtain, outdoor: the kind the plan uses for the fans) show only
+    // their detections, as "Movimento": their closing a few seconds later says nothing
+    this._loadPlans(p);
+    const kinds = Object.assign({}, ...(this._plans || []).map((pl) => pl.walls?.kinds || {}));
+    const motion = {};
+    for (const z of p.zones || []) motion[z.state] = this._fanKind(z, kinds) !== "none";
     let body;
     if (!this._zh) body = `<div class="muted">${t("Caricamento…")}</div>`;
     else {
-      const ev = this._zh.filter(([ts, id]) => byId[id] && (!w || ts >= w.start)).slice(-200).reverse();
+      const ev = this._zh.filter(([ts, id, o]) => byId[id] && (!w || ts >= w.start) && (o || !motion[id])).slice(-200).reverse();
       let last = "";
       body = ev.map(([ts, id, o]) => {
         const z = byId[id], name = this._zoneName(z), d = dayKey(ts);
@@ -3902,7 +3908,7 @@ class InimAlarmPanel extends HTMLElement {
         last = d;
         return `${head}<div class="zw-row ${o ? "on" : ""}" data-more="${esc(id)}">
           <span class="zw-ic"><ha-icon icon="${zoneIcon(name, Boolean(o))}"></ha-icon></span>
-          <span class="zw-tx"><span class="zw-z">${esc(name)}</span><span class="zw-s"><b>${t(o ? "Aperta" : "Chiusa")}</b>${areas(z)}</span></span>
+          <span class="zw-tx"><span class="zw-z">${esc(name)}</span><span class="zw-s"><b>${t(motion[id] ? "Movimento" : o ? "Aperta" : "Chiusa")}</b>${areas(z)}</span></span>
           <span class="zw-t">${hm(ts)}</span></div>`;
       }).join("") || `<div class="muted">${t(w ? "Apri le zone una alla volta" : "Nessun movimento nelle ultime 24 ore")}</div>`;
     }
