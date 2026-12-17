@@ -228,6 +228,9 @@ const EN = {
   "Copia sul giornaliero": "Copy to the daily program",
   "Modifiche da salvare": "Unsaved changes",
   "Copiato": "Copied",
+  "Walk test": "Walk test", "Walk test in corso": "Walk test running", "Apri le zone una alla volta: compaiono qui in ordine": "Open the zones one at a time: they show up here in order",
+  "Termina": "End", "Scattate": "Tripped", "Mancanti": "Missing", "Provate": "Tested", "su": "of",
+  "Tutte le zone sono state provate": "Every zone has been tested", "Copia": "Copy", "Copia non riuscita": "Copy failed",
   "Programma salvato": "Program saved",
   "Disinserito": "Disarmed",
   "Inserito fuori casa": "Armed away",
@@ -3114,7 +3117,7 @@ class InimAlarmPanel extends HTMLElement {
     });
     const sig = [
       this._roles ? this._roles.length : -1, this._entry, this._narrow, this._pending?.service, this._tab, this._zoneFilter, this._evFilter, this._outFilter,
-      this._code.length, this._error, Math.floor(Date.now() / 60000), this._overlayHidden, this._saving, this._sound, [...this._busy.keys()].join(","), (this._p?.favorites || []).join(","),
+      this._code.length, this._error, Math.floor(Date.now() / 60000), this._walkSig(), this._overlayHidden, this._saving, this._sound, [...this._busy.keys()].join(","), (this._p?.favorites || []).join(","),
       ...this._ids().map((id) => `${id}=${st[id]?.last_updated}`),
     ].join("|");
     if (sig === this._sig) return;
@@ -3127,6 +3130,14 @@ class InimAlarmPanel extends HTMLElement {
   }
 
   _s(id) { return id ? this._hass.states[id] : undefined; }
+
+  // the walk test changes the Zone tab and the plan: a redraw when it starts, ends or notes a zone
+  _walkSig() {
+    const p = this._p;
+    if (!p) return "";
+    const w = this._walkTrack(p);
+    return w ? `${w.start}:${(w.areas || []).join(",")}:${Object.values(w.hits).reduce((n, h) => n + h.n, 0)}` : `-${this._walkDone ? 1 : 0}`;
+  }
 
   // the alarm entity is not available: say why instead of "unavailable"
   _downInfo(p) {
@@ -3767,6 +3778,7 @@ class InimAlarmPanel extends HTMLElement {
       recent: [t("Recenti"), zones.slice().sort((a, b) =>
         (this._zoneChangedAt(b.state) || 0) - (this._zoneChangedAt(a.state) || 0)).slice(0, 12)],
     };
+    if (this._walkTrack(p)) return this._walkView(p, zones);
     const list = (groups[this._zoneFilter] || groups.all)[1];
     const rows = list.map((z) => {
       const open = on(z.state), byp = on(z.bypass), mem = on(z.alarm_memory);
@@ -3785,8 +3797,113 @@ class InimAlarmPanel extends HTMLElement {
     }).join("");
     return `
       <div class="filters zfilters">${Object.entries(groups).map(([k, [label, items]]) => `
-        <button class="filter ${k === this._zoneFilter ? "sel" : ""}" data-filter="${k}">${label} <span>${items.length}</span></button>`).join("")}</div>
+        <button class="filter ${k === this._zoneFilter ? "sel" : ""}" data-filter="${k}">${label} <span>${items.length}</span></button>`).join("")}
+        <button class="wstart" data-walk="start"><ha-icon icon="mdi:walk"></ha-icon>${t("Walk test")}</button></div>
+      ${this._walkDone ? `<div class="card wdone"><pre>${esc(this._walkDone)}</pre><div class="wbtns">
+        <button class="pill" data-walk="copy">${t("Copia")}</button><button class="pill" data-walk="close">${t("Chiudi")}</button></div></div>` : ""}
       <div class="zlist">${rows || `<div class="card muted">${t("Nessuna zona")}</div>`}</div>`;
+  }
+
+  // Walk test: walking round the house, each zone that opens is noted in order; the ones not
+  // seen yet are listed below. Only reads the zones (nothing is sent to the panel); kept on this
+  // device until "Termina", also across page reloads
+  _walkKey(p) { return `inim-walk-${p.entry_id}`; }
+
+  _walkLoad(p) {
+    if (this._walkEntry === p.entry_id) return this._walk;
+    this._walkEntry = p.entry_id;
+    try { this._walk = JSON.parse(localStorage.getItem(this._walkKey(p)) || "null"); } catch (e) { this._walk = null; }
+    return this._walk;
+  }
+
+  _walkSave(p) {
+    try {
+      if (this._walk) localStorage.setItem(this._walkKey(p), JSON.stringify(this._walk));
+      else localStorage.removeItem(this._walkKey(p));
+    } catch (e) { /* no storage */ }
+  }
+
+  // the zones in the test: those of the areas picked (all when none is picked)
+  _walkZones(p) {
+    const w = this._walk, sel = w?.areas || [];
+    return (p.zones || []).filter((z) => z.state && (!sel.length || (z.areas || []).some((a) => sel.includes(a))));
+  }
+
+  // notes the zones that opened since the last look; also the ones that changed while the page
+  // was closed (their last change after the start). Returns the test, or null when none is running
+  _walkTrack(p) {
+    const w = this._walkLoad(p);
+    if (!w) return null;
+    let changed = false;
+    for (const z of p.zones || []) {
+      const st = this._s(z.state);
+      if (!st) continue;
+      const now = st.state, before = w.prev[z.state];
+      const at = this._zoneChangedAt(z.state);
+      if (now === "on" && before !== "on" && (before !== undefined || at >= w.start)) {
+        const h = w.hits[z.state] ||= { first: at >= w.start ? at : Date.now(), n: 0 };
+        h.n += 1; h.last = Date.now(); changed = true;
+      } else if (now === "off" && before !== "on" && at >= w.start && !w.hits[z.state]) {
+        w.hits[z.state] = { first: at, n: 1, last: at }; changed = true;   // opened and closed while the page was closed
+      }
+      if (before !== now) { w.prev[z.state] = now; changed = true; }
+    }
+    if (changed) this._walkSave(p);
+    return w;
+  }
+
+  _walkStart(p) {
+    const prev = {};
+    for (const z of p.zones || []) if (z.state) prev[z.state] = this._s(z.state)?.state;
+    this._walk = { start: Date.now(), areas: [], hits: {}, prev };
+    this._walkEntry = p.entry_id; this._walkDone = "";
+    this._walkSave(p);
+  }
+
+  _walkStop(p) {
+    const w = this._walk, zones = this._walkZones(p), on = (id) => this._s(id)?.state === "on";
+    const tested = zones.filter((z) => !on(z.bypass));
+    const hit = tested.filter((z) => w.hits[z.state]).sort((a, b) => w.hits[a.state].first - w.hits[b.state].first);
+    const miss = tested.filter((z) => !w.hits[z.state]), byp = zones.filter((z) => on(z.bypass));
+    const hm = (ms) => new Date(ms).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const areas = (p.partitions || []).filter((a) => (w.areas || []).includes(a.partition_id)).map((a) => a.name).join(", ");
+    const lines = [
+      `${t("Walk test")} ${new Date(w.start).toLocaleString(LOCALE(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}–${hm(Date.now())}${areas ? ` · ${areas}` : ""}`,
+      `${t("Provate")} ${hit.length} ${t("su")} ${tested.length}`,
+      ...hit.map((z, i) => `${i + 1}. ${hm(w.hits[z.state].first)} ${this._zoneName(z)}${w.hits[z.state].n > 1 ? ` (×${w.hits[z.state].n})` : ""}`),
+    ];
+    if (miss.length) lines.push("", `${t("Mancanti")} (${miss.length}):`, ...miss.map((z) => `- ${this._zoneName(z)}`));
+    if (byp.length) lines.push("", `${t("Escluse")} (${byp.length}):`, ...byp.map((z) => `- ${this._zoneName(z)}`));
+    this._walkDone = lines.join("\n");
+    this._walk = null; this._walkSave(p);
+  }
+
+  _walkView(p, all) {
+    const w = this._walk, on = (id) => this._s(id)?.state === "on";
+    const zones = this._walkZones(p), tested = zones.filter((z) => !on(z.bypass));
+    const hit = tested.filter((z) => w.hits[z.state]).sort((a, b) => w.hits[a.state].first - w.hits[b.state].first);
+    const miss = tested.filter((z) => !w.hits[z.state]), byp = zones.filter((z) => on(z.bypass));
+    const names = Object.fromEntries((p.partitions || []).map((a) => [a.partition_id, a.name || `${t("Area")} ${a.partition_id}`]));
+    const hm = (ms) => new Date(ms).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const sub = (z) => [(z.areas || []).map((a) => names[a]).filter(Boolean).join(", "), this._s(z.state)?.attributes?.posizione].filter(Boolean).map(esc).join(" · ");
+    const parts = (p.partitions || []).filter((a) => all.some((z) => (z.areas || []).includes(a.partition_id)));
+    const chips = parts.length > 1 ? `<div class="wareas">${parts.map((a) => `<button class="achip ${(w.areas || []).includes(a.partition_id) ? "sel" : ""}" data-walkarea="${a.partition_id}"><i style="background:${this._areaColor(a.partition_id)}"></i>${esc(names[a.partition_id])}</button>`).join("")}</div>` : "";
+    const row = (z, cls, icon, label) => `<div class="zrow ${cls}" data-more="${esc(z.state)}"><ha-icon icon="${icon}"></ha-icon>
+      <div class="zmain"><div class="zname">${label}${esc(this._zoneName(z))}</div><div class="zsub">${sub(z)}</div></div></div>`;
+    const hits = hit.slice().reverse().map((z) => {
+      const h = w.hits[z.state], i = hit.indexOf(z) + 1;
+      return row(z, on(z.state) ? "red" : "ok", on(z.state) ? zoneIcon(this._zoneName(z), true) : "mdi:check-circle",
+        `<b class="wn">${i}</b>${hm(h.first)}${h.n > 1 ? ` <span class="wx">×${h.n}</span>` : ""} · `);
+    }).join("");
+    return `
+      <div class="card walkbar"><ha-icon icon="mdi:walk"></ha-icon>
+        <div class="zmain"><div class="zname">${t("Walk test in corso")} · ${hit.length} ${t("su")} ${tested.length}</div>
+        <div class="zsub">${t("Apri le zone una alla volta: compaiono qui in ordine")}</div></div>
+        <button class="pill on" data-walk="stop">${t("Termina")}</button></div>
+      ${chips}
+      ${hits ? `<h3 class="wh">${t("Scattate")} <span>${hit.length}</span></h3><div class="zlist">${hits}</div>` : ""}
+      ${miss.length ? `<h3 class="wh">${t("Mancanti")} <span>${miss.length}</span></h3><div class="zlist">${miss.map((z) => row(z, "wmiss", zoneIcon(this._zoneName(z), false), "")).join("")}</div>` : `<div class="card muted">${t("Tutte le zone sono state provate")}</div>`}
+      ${byp.length ? `<h3 class="wh">${t("Escluse")} <span>${byp.length}</span></h3><div class="zlist">${byp.map((z) => row(z, "grey", "mdi:minus-circle-outline", "")).join("")}</div>` : ""}`;
   }
 
   // the star (top left, everywhere) that puts an item on the "Allarme" tab
@@ -4255,7 +4372,9 @@ class InimAlarmPanel extends HTMLElement {
 
   _zoneDot(z, x, y, edit) {
     const on = (id) => this._s(id)?.state === "on";
-    const cls = on(z.bypass) ? "byp" : on(z.state) ? "open" : on(z.alarm_memory) ? "mem" : "ok";
+    let cls = on(z.bypass) ? "byp" : on(z.state) ? "open" : on(z.alarm_memory) ? "mem" : "ok";
+    const w = this._walk && this._p && this._walkEntry === this._p.entry_id ? this._walk : null;
+    if (w && cls !== "open" && cls !== "byp" && !w.hits[z.state] && this._walkZones(this._p).includes(z)) cls = "wmiss";
     const ring = this._areaRing(z);
     return `<span class="pdot ${cls} ${ring ? "ring" : ""} ${this._areaDim(z) ? "dim" : ""}" style="left:${x}%;top:${y}%;${ring}" ${edit ? `data-pdrag="${esc(z.state)}"` : `data-more="${esc(z.state)}"`}>
       <ha-icon icon="${zoneIcon(this._zoneName(z), cls === "open")}"></ha-icon><span class="plab">${esc(this._zoneName(z))}</span></span>`;
@@ -6529,6 +6648,23 @@ class InimAlarmPanel extends HTMLElement {
       this._saveUi("outFilter", this._outFilter);
       this._sig = ""; this._maybeRender();
     }));
+    root.querySelectorAll("[data-walk]").forEach((el) => el.addEventListener("click", async () => {
+      const p = this._p, act = el.dataset.walk;
+      if (act === "start") this._walkStart(p);
+      else if (act === "stop") this._walkStop(p);
+      else if (act === "close") this._walkDone = "";
+      else if (act === "copy") {
+        try { await navigator.clipboard.writeText(this._walkDone); this._toast(t("Copiato")); } catch (e) { this._toast(t("Copia non riuscita")); }
+        return;
+      }
+      this._sig = ""; this._maybeRender();
+    }));
+    root.querySelectorAll("[data-walkarea]").forEach((el) => el.addEventListener("click", () => {
+      const p = this._p, w = this._walk, a = Number(el.dataset.walkarea);
+      if (!w) return;
+      w.areas = (w.areas || []).includes(a) ? w.areas.filter((x) => x !== a) : [...(w.areas || []), a];
+      this._walkSave(p); this._sig = ""; this._maybeRender();
+    }));
     root.querySelectorAll("button.filter").forEach((el) => el.addEventListener("click", () => {
       this._zoneFilter = el.dataset.filter; this._sig = ""; this._maybeRender();
       try { localStorage.setItem("inim-panel-zone-filter", this._zoneFilter); } catch (e) { /* no storage */ }
@@ -7461,6 +7597,24 @@ const STYLE = `
   .filter.sel { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
   .filter.sel span { color: inherit; opacity: .8; }
   .zlist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .wstart { all: unset; cursor: pointer; flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 16px; font-size: 13px; border: 1px solid var(--primary-color); color: var(--primary-color); }
+  .wstart ha-icon { --mdc-icon-size: 18px; }
+  .walkbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; border-left: 4px solid var(--primary-color); }
+  .walkbar > ha-icon { color: var(--primary-color); }
+  .walkbar .zmain { flex: 1; min-width: 0; }
+  .wareas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .wareas .achip { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 14px; font-size: 13px; border: 1px solid var(--divider-color); }
+  .wareas .achip.sel { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 15%, transparent); }
+  .wareas .achip i { width: 10px; height: 10px; border-radius: 50%; }
+  .wh { margin: 14px 0 8px; font-size: 14px; font-weight: 500; }
+  .wh span { color: var(--secondary-text-color); font-weight: 400; margin-left: 4px; }
+  .wn { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px; border-radius: 10px; text-align: center; font-size: 12px; background: var(--primary-color); color: #fff; }
+  .wx { color: var(--secondary-text-color); font-size: 12px; }
+  .zrow.wmiss { opacity: .6; }
+  .wdone { margin-bottom: 10px; }
+  .wdone pre { margin: 0 0 8px; white-space: pre-wrap; font: inherit; font-size: 13px; }
+  .wbtns { display: flex; gap: 8px; justify-content: flex-end; }
+  .pdot.wmiss { background: #8a8f98; opacity: .75; }
   .slist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; }
   .zrow, .srow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
     background: var(--inim-card); border: 1px solid var(--divider-color); }
