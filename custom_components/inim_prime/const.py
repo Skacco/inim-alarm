@@ -16,6 +16,10 @@ NATIVE_RECONNECT_MIN_INTERVAL = 1.0
 # outage is not a short drop: reconnect attempts slow down to this interval.
 NATIVE_RECONNECT_FAST_WINDOW = 30.0
 NATIVE_RECONNECT_SLOW_INTERVAL = 5.0
+# A refused password is taken for sure only after this many new connections in
+# a row closed without an answer, at least NATIVE_REFUSAL_SPACING seconds apart
+NATIVE_REFUSALS_TO_CONFIRM = 3
+NATIVE_REFUSAL_SPACING = 50.0
 # A command issued while the panel is unreachable waits this long for the
 # connection to come back before giving up (seconds).
 NATIVE_COMMAND_RETRY_WINDOW = 15.0

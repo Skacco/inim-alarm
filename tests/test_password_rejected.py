@@ -71,18 +71,22 @@ async def _read(adapter):
 @pytest.fixture(autouse = True)
 def _fast(monkeypatch):
     monkeypatch.setattr(na, "NATIVE_RECONNECT_MIN_INTERVAL", 0)
+    monkeypatch.setattr(na, "NATIVE_REFUSAL_SPACING", 0)
 
 
-async def test_password_changed_on_the_panel_stops_after_one_refused_attempt():
-    # the running session breaks, the reconnection is accepted and its first
-    # request is closed without an answer
-    client = _Client(reads = [_closed_without_answer(), _closed_without_answer(), "never read"])
+async def test_password_changed_on_the_panel_stops_after_three_refused_attempts():
+    # the running session breaks, the reconnections are accepted and their
+    # first request is closed without an answer, three times in a row
+    client = _Client(reads = [_closed_without_answer()] * 4 + ["never read"])
     adapter = na.NativeAdapter(client)
 
+    with pytest.raises(ConnectionError):
+        await _read(adapter)                # running session cut + refusal 1
+    assert not adapter.password_rejected
     with pytest.raises(na.NativePasswordRejected):
-        await _read(adapter)
+        await _read(adapter)                # refusals 2 and 3
     assert adapter.password_rejected
-    assert (client.read_calls, client.reconnect_calls) == (2, 1)
+    assert (client.read_calls, client.reconnect_calls) == (4, 2)
 
     # from now on nothing reaches the panel
     for _ in range(5):
@@ -94,16 +98,52 @@ async def test_password_changed_on_the_panel_stops_after_one_refused_attempt():
         await adapter._call_command(client.update_zones, key = "x")
     with pytest.raises(na.NativePasswordRejected):
         await adapter.connect()
-    assert (client.read_calls, client.reconnect_calls, client.connect_calls) == (2, 1, 0)
+    assert (client.read_calls, client.reconnect_calls, client.connect_calls) == (4, 2, 0)
 
 
-async def test_wrong_password_at_startup_is_recognised_at_the_first_request():
-    client = _Client(reads = [_closed_without_answer()])
+async def test_wrong_password_at_startup_is_recognised_at_the_third_attempt():
+    client = _Client(reads = [_closed_without_answer()] * 3)
     adapter = na.NativeAdapter(client)
 
+    for _ in range(2):
+        with pytest.raises(ConnectionError):
+            await adapter.connect()
+        assert not adapter.password_rejected
     with pytest.raises(na.NativePasswordRejected):
         await adapter.connect()
-    assert (client.connect_calls, client.read_calls) == (1, 1)
+    assert (client.connect_calls, client.read_calls) == (3, 3)
+
+
+async def test_a_switch_turned_on_again_is_not_a_refused_password():
+    # Prime120 4.07: unreachable, then one new connection closed without an
+    # answer while the network comes back, then everything works
+    client = _Client(
+        reads = [ConnectionError("cut"), _closed_without_answer(), "zones"],
+        reconnects = [OSError(113, "No route to host")],
+    )
+    adapter = na.NativeAdapter(client)
+
+    with pytest.raises(OSError):
+        await _read(adapter)                # cut, unreachable
+    adapter._fresh_connection = True        # the network is back: a new connection
+    # its first request is closed without an answer, the next one works
+    assert await _read(adapter) == "zones"
+    assert not adapter.password_rejected
+    assert adapter._refusals == []
+
+
+async def test_refusals_spaced_out_and_reconnects_slowed(monkeypatch):
+    monkeypatch.setattr(na, "NATIVE_REFUSAL_SPACING", 50)
+    client = _Client(reads = [_closed_without_answer()] * 3)
+    adapter = na.NativeAdapter(client)
+    with pytest.raises(ConnectionError):
+        await adapter.connect()
+    # a second closing a moment later is not counted again
+    adapter._fresh_connection = True
+    adapter._raise_if_password_rejected(_closed_without_answer())
+    assert len(adapter._refusals) == 1
+    # and the next reconnection waits for the spacing
+    assert adapter._reconnect_interval(asyncio.get_running_loop().time()) == 50
 
 
 async def test_the_panel_restarting_its_network_is_not_a_refused_password():

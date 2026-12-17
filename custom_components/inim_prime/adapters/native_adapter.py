@@ -93,6 +93,8 @@ from ..const import (
     NATIVE_COMMAND_RETRY_WINDOW,
     NATIVE_RECONNECT_FAST_WINDOW,
     NATIVE_RECONNECT_MIN_INTERVAL,
+    NATIVE_REFUSAL_SPACING,
+    NATIVE_REFUSALS_TO_CONFIRM,
     NATIVE_RECONNECT_SLOW_INTERVAL,
     NATIVE_CYCLE_PAUSE_LEAD_DEFAULT,
     NATIVE_CYCLE_PAUSE_LEAD_FACTOR,
@@ -275,6 +277,11 @@ def _undecryptable_answer(err: BaseException) -> bool:
     return False
 
 
+# (host, port) -> the times new connections to that panel were closed without
+# an answer, in a row: kept across setups (see NativeAdapter._refusal_confirmed)
+REFUSALS_BY_PANEL: dict[tuple[str, int], list[float]] = {}
+
+
 def password_refused(err: BaseException) -> bool:
     """How a wrong connection password looks on a connection just opened."""
     return _closed_without_answer(err) or _undecryptable_answer(err)
@@ -308,6 +315,7 @@ class NativeAdapter:
         "_last_reconnect_attempt",
         "_fresh_connection",
         "_password_rejected",
+        "_refusals",
         "_outage_started",
         "_held_commands",
         "_resumed",
@@ -349,7 +357,13 @@ class NativeAdapter:
         "_commanded_mask",
     )
 
-    def __init__(self, client: NativeClient, *, connected: bool = False) -> None:
+    def __init__(
+        self,
+        client: NativeClient,
+        *,
+        connected: bool = False,
+        refusals: list[float] | None = None,
+    ) -> None:
         self._client = client
         # True when the client was handed over already connected (setup form).
         self._already_connected = connected
@@ -364,6 +378,13 @@ class NativeAdapter:
         self._fresh_connection = False
         # Set once the panel refused the password (see NativePasswordRejected).
         self._password_rejected = False
+        # A wrong password shows as a new connection closed without an answer, but
+        # so does a panel whose network is just coming back (a switch turned on
+        # again): the times such closings were seen in a row.
+        # times new connections were closed without an answer, in a row; the
+        # setup hands over the list of its panel, so the count survives a setup
+        # that Home Assistant tries again with a new adapter
+        self._refusals: list[float] = [] if refusals is None else refusals
         self._outage_started: float | None = None
         # Commands currently waiting for the panel to come back (see _call_command).
         self._held_commands: set = set()
@@ -439,7 +460,11 @@ class NativeAdapter:
         first request without a byte of answer. During the panel's own short
         network restarts the port refuses the connection instead, so those are
         not taken for a refused password."""
+        if err is not None and not (self._fresh_connection and password_refused(err)):
+            self._refusals.clear()      # another kind of network error: start again
         if err is not None and self._fresh_connection and password_refused(err):
+            if not self._refusal_confirmed(err):
+                return
             self._password_rejected = True
             _LOGGER.error(
                 "The panel %s at the first request on a new connection: it does "
@@ -453,6 +478,27 @@ class NativeAdapter:
             raise NativePasswordRejected(PASSWORD_REJECTED_MESSAGE) from err
         if err is None and self._password_rejected:
             raise NativePasswordRejected(PASSWORD_REJECTED_MESSAGE)
+
+    def _refusal_confirmed(self, err: BaseException) -> bool:
+        """Whether a new connection closed without an answer means a refused
+        password. An answer that cannot be decrypted does at once. A closed
+        connection only when it happens on NATIVE_REFUSALS_TO_CONFIRM new
+        connections in a row, at least NATIVE_REFUSAL_SPACING apart: a panel
+        whose network is coming back closes new connections the same way, once.
+        Seen on a Prime120 4.07 when its switch was turned on again."""
+        if _undecryptable_answer(err):
+            return True
+        now = asyncio.get_running_loop().time()
+        if not self._refusals or now - self._refusals[-1] >= NATIVE_REFUSAL_SPACING:
+            self._refusals.append(now)
+        if len(self._refusals) < NATIVE_REFUSALS_TO_CONFIRM:
+            _LOGGER.warning(
+                "The panel closed a new connection without answering (%d of %d before "
+                "taking it for a refused password): retrying in %.0f s",
+                len(self._refusals), NATIVE_REFUSALS_TO_CONFIRM, NATIVE_REFUSAL_SPACING,
+            )
+            return False
+        return True
 
     @property
     def paused(self) -> bool:
@@ -643,6 +689,7 @@ class NativeAdapter:
                 self._raise_if_password_rejected(retry_err)
                 raise
         self._fresh_connection = False
+        self._refusals.clear()
         self._note_recovered()
         return result
 
@@ -741,7 +788,12 @@ class NativeAdapter:
         _LOGGER.debug("Connection to the panel restored after %.1fs", elapsed)
 
     def _reconnect_interval(self, now: float) -> float:
-        """Every second during a short drop, slower once the outage drags on."""
+        """Every second during a short drop, slower once the outage drags on;
+        after a new connection closed without an answer (maybe a refused
+        password), only once every NATIVE_REFUSAL_SPACING seconds, so a wrong
+        password does not keep knocking on the panel."""
+        if self._refusals:
+            return NATIVE_REFUSAL_SPACING
         if (
                 self._outage_started is not None and
                 now - self._outage_started >= NATIVE_RECONNECT_FAST_WINDOW
@@ -759,7 +811,11 @@ class NativeAdapter:
             ):
                 return
             self._last_reconnect_attempt = now
-            await self._client.reconnect()
+            try:
+                await self._client.reconnect()
+            except (ConnectionError, TimeoutError, OSError):
+                self._refusals.clear()      # not reachable: a network problem
+                raise
             self._fresh_connection = True
 
     # ------------------------------------------------------------------

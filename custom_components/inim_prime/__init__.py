@@ -14,7 +14,12 @@ from homeassistant.helpers.storage import Store
 from . import connection_drops, debug_services, native_handoff, timer_services  # noqa: F401  (must run before native clients initialize)
 from inim.prime.native.client import Client as NativeClient
 from inim.prime.primelan.client import InimPrimeClient as PrimelanClient
-from .adapters.native_adapter import NativeAdapter, NativePasswordRejected
+from .adapters.native_adapter import (
+    REFUSALS_BY_PANEL,
+    NativeAdapter,
+    NativePasswordRejected,
+    password_refused,
+)
 from .repairs_helpers import clear_password_rejected, report_password_rejected
 from .port_exposure import clear_port_exposed_notice
 from .cycle_pause import setup_cycle_pause
@@ -141,7 +146,10 @@ def _build_gateway(data: InimPrimeConfigData) -> InimPrimeGateway:
                 # debug logging of the integration also shows the library's (frames, errors)
                 logger = logging.getLogger(f"{__name__}.native"),
             )
-            native_adapter = NativeAdapter(native_client)
+            native_adapter = NativeAdapter(
+                native_client,
+                refusals = REFUSALS_BY_PANEL.setdefault((host, native_conf["port"]), []),
+            )
 
 
     # Native and PrimeLAN don't run together: with Native, PrimeLAN is not used
@@ -254,6 +262,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
                 translation_key = "native_password_rejected",
             ) from err
         except (ConnectionError, OSError, asyncio.TimeoutError, TimeoutError) as err:
+            if password_refused(err):
+                # closed without an answer, not yet taken for a refused password:
+                # no quick retries (each one makes the panel drop its network
+                # connections for a while), Home Assistant tries again later
+                try:
+                    await inim_gateway.close()
+                except Exception:  # noqa: BLE001 - best effort cleanup
+                    pass
+                raise ConfigEntryNotReady(
+                    "The panel closed the new Native connection without an answer"
+                ) from err
             if attempt == attempts:
                 raise ConfigEntryNotReady(
                     f"Cannot connect to INIM Prime panel yet: {err}"

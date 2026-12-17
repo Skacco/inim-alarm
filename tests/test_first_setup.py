@@ -148,11 +148,25 @@ async def test_reload_waits_and_a_closed_new_connection_is_retried(hass: HomeAss
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_refused_password_with_no_recent_close_still_blocks(hass: HomeAssistant, monkeypatch):
+async def test_refused_password_with_no_recent_close_blocks_at_the_third_setup(
+    hass: HomeAssistant, monkeypatch,
+):
+    """A connection closed without an answer is retried later by Home Assistant
+    (it may be the network coming back); the third one in a row blocks."""
     import custom_components.inim_prime as integration
+    from custom_components.inim_prime.adapters import native_adapter as na
 
+    monkeypatch.setattr(na, "NATIVE_REFUSAL_SPACING", 0)
+    monkeypatch.setattr(na, "REFUSALS_BY_PANEL", {})
+    monkeypatch.setattr(integration, "REFUSALS_BY_PANEL", na.REFUSALS_BY_PANEL)
     monkeypatch.setattr(integration, "NativeClient", lambda **_: _RefusingClient())
     entry = _native_entry(hass)
+    for _ in range(2):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.SETUP_RETRY
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.SETUP_ERROR
