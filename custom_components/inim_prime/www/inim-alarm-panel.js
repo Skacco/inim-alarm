@@ -3943,18 +3943,22 @@ class InimAlarmPanel extends HTMLElement {
       ...(s.byp.length ? ["", `${t("Escluse")} (${s.byp.length}): ${s.byp.map((z) => this._zoneName(z)).join(", ")}`] : []),
       ...(ev.length ? ["", `${t("Cronologia")}:`, ...ev.map(([ts, id, o]) => `${hms(ts)} ${this._zoneName(byId[id])} ${t(o ? "aperta" : "chiusa")}`)] : []),
     ].join("\n");
-    this._walkDone = { start: w.start, end, hit: s.hit.length, of: s.tested.length, miss: s.miss.map((z) => this._zoneName(z)), text };
+    this._walkDone = { start: w.start, end, hit: s.hit.length, of: s.tested.length, miss: s.miss.map((z) => this._zoneName(z)), text,
+      ok: s.hit.map((z) => [this._zoneName(z), s.hits[z.state].first, s.hits[z.state].n]) };
     this._walk = null; this._walkSave(p);
   }
 
   // after "Termina": a compact summary (it goes when the tab is left)
   _walkSummary() {
     const d = this._walkDone, hm = (ms) => new Date(ms).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" });
+    const hms = (ms) => new Date(ms).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     return `<div class="card zw-done"><div class="zw-dhead"><ha-icon icon="mdi:walk"></ha-icon>
       <div class="zmain"><div class="zname">${t("Walk test")} ${hm(d.start)}–${hm(d.end)} · ${t("Provate")} ${d.hit} ${t("su")} ${d.of}</div>
       <div class="zsub">${d.miss.length ? `${t("Mancanti")}: ${d.miss.length}` : t("Tutte le zone sono state provate")}</div></div>
       <button class="pill" data-walk="copy">${t("Copia")}</button><button class="pill" data-walk="close">${t("Chiudi")}</button></div>
-      ${d.miss.length ? `<div class="zw-dmiss">${d.miss.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}</div>`;
+      ${(d.ok || []).length ? `<div class="zw-dl">${t("Provate")}</div><div class="zw-dmiss ok">${d.ok.map(([n, ts, k], i) =>
+        `<span><b>${i + 1}</b>${esc(n)} <i>${hms(ts)}${k > 1 ? ` ×${k}` : ""}</i></span>`).join("")}</div>` : ""}
+      ${d.miss.length ? `<div class="zw-dl">${t("Mancanti")}</div><div class="zw-dmiss">${d.miss.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}</div>`;
   }
 
   _walkView(p, w) {
@@ -7677,7 +7681,11 @@ const STYLE = `
   .zw-dhead { display: flex; align-items: center; gap: 10px; }
   .zw-dhead > ha-icon { color: var(--primary-color); }
   .zw-dhead .zmain { flex: 1; min-width: 0; }
-  .zw-dmiss { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .zw-dmiss { display: flex; flex-wrap: wrap; gap: 4px; }
+  .zw-dl { font-size: 12px; color: var(--secondary-text-color); margin: 10px 0 4px; }
+  .zw-dmiss.ok span { color: var(--inim-ok); background: color-mix(in srgb, var(--inim-ok) 15%, transparent); }
+  .zw-dmiss b { font-weight: 600; margin-right: 5px; }
+  .zw-dmiss i { font-style: normal; opacity: .75; margin-left: 2px; font-variant-numeric: tabular-nums; }
   .zw-dmiss span { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.15)); }
   .zw-hh { display: flex; align-items: center; gap: 8px; font-weight: 500; margin-bottom: 4px; }
   .zw-hh ha-icon { --mdc-icon-size: 20px; color: var(--primary-color); }
