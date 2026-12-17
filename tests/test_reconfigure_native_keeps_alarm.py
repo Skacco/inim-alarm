@@ -53,3 +53,18 @@ def test_primelan_only_drops_the_native_settings():
     after = _finish(dict(OPTIONS), native = False, primelan = True)
     assert after["alarm_panel"] == OPTIONS["alarm_panel"]
     assert "alarm_panel_native" not in after
+
+
+def test_saved_output_no_longer_offered_stays_in_the_form():
+    """An output saved for a command but no longer offered (outputs user changed)
+    stays selectable, so the form accepts its own values and can be saved."""
+    from custom_components.inim_prime.flow.const import OptionsKey
+    from custom_components.inim_prime.flow.schemas import build_alarm_partitions_schema
+
+    fields = build_alarm_partitions_schema(
+        "arm_vacation", {"total": [0], "outputs": [31, 42]}, [(0, "Vol. Terra")], [(31, "CHIUSURA CASA")],
+    )
+    selector = next(v for k, v in fields.items() if str(k) == OptionsKey.AlarmPanel.NATIVE_OUTPUT)
+    values = [o["value"] for o in selector.config["options"]]
+    assert values == ["31", "42"]
+    assert selector(["31", "42"]) == ["31", "42"]

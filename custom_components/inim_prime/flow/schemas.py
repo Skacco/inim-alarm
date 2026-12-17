@@ -542,10 +542,10 @@ def build_options_schema(
     # if empty, it arms the partitions below (forced). Disarm = all off.
     if include_alarm and has_native:
         current_native = (current_options.alarm_panel_native if current_options else None) or {}
-        native_output_options = [
-            SelectOptionDict(value = str(oid), label = label)
-            for oid, label in (output_choices or [])
-        ]
+        native_output_options = _output_options(output_choices, (
+            o for cmd in current_native.values() if isinstance(cmd, dict)
+            for o in cmd.get(OptionsKey.AlarmPanel.NATIVE_OUTPUT) or []
+        ))
         # One single-select per partition: a partition can only have ONE mode per
         # command, so a double state is impossible by construction. Localised via
         # translation_key (selector.partition_mode.*).
@@ -722,6 +722,22 @@ def build_alarm_scenario_schema(
     }
 
 
+def _output_options(output_choices, saved) -> list[SelectOptionDict]:
+    """The outputs to choose from, plus those already saved that are no longer
+    offered (e.g. not commandable by the outputs user any more): without them
+    the form would refuse its own values and could not be saved."""
+    options = [
+        SelectOptionDict(value = str(oid), label = label)
+        for oid, label in (output_choices or [])
+    ]
+    offered = {o["value"] for o in options}
+    for oid in saved:
+        if str(oid) not in offered:
+            offered.add(str(oid))
+            options.append(SelectOptionDict(value = str(oid), label = f"#{oid}"))
+    return options
+
+
 def build_alarm_partitions_schema(
         command: str,
         current_cmd: dict | None,
@@ -745,10 +761,9 @@ def build_alarm_partitions_schema(
         for pid, label in (partitions or []):
             fields[vol.Optional(label, default = _current_mode(pid))] = _mode_select()
 
-    output_options = [
-        SelectOptionDict(value = str(oid), label = label)
-        for oid, label in (output_choices or [])
-    ]
+    output_options = _output_options(
+        output_choices, current_cmd.get(OptionsKey.AlarmPanel.NATIVE_OUTPUT) or [],
+    )
     fields[vol.Optional(
         OptionsKey.AlarmPanel.NATIVE_OUTPUT,
         description = {"suggested_value": [
