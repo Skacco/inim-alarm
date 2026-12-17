@@ -1392,6 +1392,8 @@ const InimThermoDialog = {
 };
 
 const THERMO_GRAPH = "graph:thermostats";
+// a walk test with no zone opened for this long ends by itself
+const WALK_IDLE = 30 * 60 * 1000;
 // the areas on the floor plan (rings and legend): distinct, readable on light and dark
 const AREA_PALETTE = ["#1e88e5", "#8e24aa", "#fb8c00", "#00897b", "#d81b60", "#6d4c41", "#3949ab", "#c0ca33", "#00acc1", "#f4511e"];
 
@@ -3132,19 +3134,27 @@ class InimAlarmPanel extends HTMLElement {
   _s(id) { return id ? this._hass.states[id] : undefined; }
 
   // the Zone tab: its history column (zone openings and closings, from the recorder and then live)
-  // and the walk test. Leaving the tab ends a walk test without a summary; a page reload goes on with it
+  // and the walk test, which runs until "Termina" (also on the other tabs and across a page reload)
   _zoneSig() {
     const p = this._p;
     if (!p || this._card || this._popup) return "";
     this._zhTrack(p);
-    if (this._tab !== "zone") {
-      if (this._walkLoad(p) && this._walkSeen) { this._walk = null; this._walkSave(p); }
-      this._walkSeen = false; this._walkDone = null;
-      return "";
+    let w = this._walkLoad(p);
+    if (w) {
+      this._zhLoad(p);
+      // no zone opened for WALK_IDLE: the test ends by itself, its summary waits on the Zone tab
+      if (this._zh) {
+        const last = this._zh.reduce((m, [ts, , o]) => (o && ts > m ? ts : m), w.start);
+        if (Date.now() - last > WALK_IDLE) { this._walkStop(p); this._walkShown = false; w = null; }
+      }
     }
-    this._walkSeen = true;
+    if (this._tab !== "zone") {
+      // a walk test goes on on the other tabs (the Zone tab shows it is running); a summary goes
+      // once it has been seen
+      if (this._walkShown) this._walkDone = null;
+      if (!w) return `${this._walkDone ? 1 : 0}`;
+    } else if (this._walkDone) this._walkShown = true;
     this._zhLoad(p);
-    const w = this._walkLoad(p);
     return `${(this._zh || []).length}:${w ? w.start : "-"}:${this._walkDone ? 1 : 0}`;
   }
 
@@ -3789,7 +3799,11 @@ class InimAlarmPanel extends HTMLElement {
     const termBadge = (p.terminals || []).filter((t) => this._tampered(t)).length;
     const radioBadge = (p.radio || []).filter((r) => num(r.field) <= 2 || num(r.battery) <= 20).length;
     const tabs = [{ id: "allarme", label: "Dashboard", icon: "mdi:view-dashboard-outline" }];
-    if ((p.zones || []).length) tabs.push({ id: "zone", label: "Zone", icon: "mdi:motion-sensor", badge: zoneBadge, badgeCls: "orange" });
+    const walk = this._card || this._popup ? null : this._walkLoad(p);
+    if (walk) {
+      const ws = this._walkState(p, walk);
+      tabs.push({ id: "zone", label: "Zone", icon: "mdi:walk", badge: `${ws.hit.length}/${ws.tested.length}`, badgeCls: "walk" });
+    } else if ((p.zones || []).length) tabs.push({ id: "zone", label: "Zone", icon: "mdi:motion-sensor", badge: zoneBadge, badgeCls: "orange" });
     if ((p.zones || []).length) tabs.push({ id: "piantina", label: "Piantina", icon: "mdi:floor-plan" });
     if ((p.outputs || []).length || (p.shutters || []).length) tabs.push({ id: "uscite", label: "Uscite", icon: "mdi:toggle-switch-outline" });
     if ((p.thermostats || []).length) tabs.push({ id: "clima", label: "Termostati", icon: "mdi:thermometer" });
@@ -6724,7 +6738,7 @@ class InimAlarmPanel extends HTMLElement {
     root.querySelectorAll("[data-walk]").forEach((el) => el.addEventListener("click", async () => {
       const p = this._p, act = el.dataset.walk;
       if (act === "start") this._walkStart(p);
-      else if (act === "stop") this._walkStop(p);
+      else if (act === "stop") { this._walkStop(p); this._walkShown = true; }
       else if (act === "close") this._walkDone = null;
       else if (act === "copy") {
         try { await navigator.clipboard.writeText(this._walkDone?.text || ""); this._toast(t("Copiato")); } catch (e) { this._toast(t("Copia non riuscita")); }
@@ -7613,6 +7627,7 @@ const STYLE = `
   .badge { margin-left: 2px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; font-size: 11px;
     display: inline-grid; place-items: center; background: var(--inim-alarm); color: #fff; font-weight: 600; }
   .badge.orange { background: var(--inim-partial); }
+  .badge.walk { background: var(--primary-color); }
   .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
     background: radial-gradient(circle at center, color-mix(in srgb, var(--inim-alarm) 55%, #000) 0%, color-mix(in srgb, var(--inim-alarm) 25%, #000) 70%);
     color: #fff; text-align: center; padding: 24px; animation: ovflash 1.4s ease-in-out infinite; }
