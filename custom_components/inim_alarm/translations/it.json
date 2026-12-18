@@ -13,7 +13,7 @@
       },
       "prime": {
         "title": "Configura Inim Prime",
-        "description": "Scegli quali modalità di integrazione usare per questa centrale.\n\n• Native — zone, aree, inserimento/disinserimento, uscite, timer, tapparelle, scenari, guasti e registro eventi. Polling locale veloce.\n• PrimeLAN — aggiunge stato GSM e notifiche in tempo reale.\n\nSolo Native copre comunque l'essenziale; PrimeLAN richiede la scheda PrimeLAN e la sua chiave API.",
+        "description": "Scegli quali modalità di integrazione usare per questa centrale.\n\n• Native (consigliata) — zone, aree, inserimento/disinserimento, uscite, timer, tapparelle, scenari, guasti, registro eventi e stato GSM. Polling locale veloce.\n• PrimeLAN — notifiche in tempo reale, ma solo se configuri il webhook (push); richiede la scheda PrimeLAN e la sua chiave API.",
         "menu_options": {
           "native_only": "Solo Native",
           "primelan_only": "Solo PrimeLAN",
@@ -72,7 +72,7 @@
       },
       "reconfigure": {
         "title": "Riconfigura Inim Alarm",
-        "description": "Da qui cambi la modalità di integrazione (Native / PrimeLAN) e i parametri di connessione.\n\nScegli quali modalità di integrazione usare per questa centrale.\n\n• Native — zone, aree, inserimento/disinserimento, uscite, timer, tapparelle, scenari, guasti e registro eventi. Polling locale veloce.\n• PrimeLAN — aggiunge stato GSM e notifiche in tempo reale.\n\nSolo Native copre comunque l'essenziale; PrimeLAN richiede la scheda PrimeLAN e la sua chiave API.",
+        "description": "Da qui cambi la modalità di integrazione (Native / PrimeLAN) e i parametri di connessione.\n\nScegli quali modalità di integrazione usare per questa centrale.\n\n• Native (consigliata) — zone, aree, inserimento/disinserimento, uscite, timer, tapparelle, scenari, guasti, registro eventi e stato GSM. Polling locale veloce.\n• PrimeLAN — notifiche in tempo reale, ma solo se configuri il webhook (push); richiede la scheda PrimeLAN e la sua chiave API.",
         "menu_options": {
           "reconfigure_native_only": "Solo Native",
           "reconfigure_primelan_only": "Solo PrimeLAN",

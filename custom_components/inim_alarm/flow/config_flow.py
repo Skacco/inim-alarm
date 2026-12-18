@@ -78,6 +78,13 @@ def _port_check_note(hass, port: int) -> str:
     return _PORT_CHECK_PASSED.get(language, _PORT_CHECK_PASSED["en"]).format(port = port)
 
 
+def _prime_title(data: ConfigData) -> str:
+    """Entry title for a Prime panel: 'INIM Prime <model> (serial)', or without
+    the model when it isn't known."""
+    model = (data.panel_model or "").strip()
+    return f"INIM Prime {model} ({data.serial_number})" if model else f"INIM Prime ({data.serial_number})"
+
+
 async def _run_connection_tests(flow_data: ConfigData, *, get_serial: bool, hass = None) -> tuple[dict[str, str], dict[str, str]]:
     """Test each configured backend separately.
 
@@ -117,9 +124,9 @@ async def _run_connection_tests(flow_data: ConfigData, *, get_serial: bool, hass
         started = time.monotonic()
         try:
             if get_serial:
-                flow_data.serial_number = await test_native_connection_and_get_serial(flow_data.native, flow_data.host)
+                flow_data.serial_number, flow_data.panel_model = await test_native_connection_and_get_serial(flow_data.native, flow_data.host)
             else:
-                await test_native_connection(flow_data.native, flow_data.host)
+                flow_data.panel_model = await test_native_connection(flow_data.native, flow_data.host)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("INIM Prime: Native connection test to %s:%s failed", flow_data.host, flow_data.native.port, exc_info = True)
             placeholders["native_error"] = _describe_error(err)
@@ -490,7 +497,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
             self._options.panel_log_events_fetch_limit = PANEL_LOG_EVENTS_FETCH_LIMIT_DEFAULT
         assert self._data.serial_number is not None
         return self.async_create_entry(
-            title = f"Inim ({self._data.serial_number})",
+            title = _prime_title(self._data),
             data = self._data.to_entry_data(),
             options = self._options.to_options_dict(),
             description = "plancia",
@@ -816,14 +823,14 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
         if not port_check_passed:
             return self.async_update_reload_and_abort(
                 entry,
-                title = f"Inim ({self._data.serial_number})",
+                title = _prime_title(self._data),
                 data = self._data.to_entry_data(),
                 options = options,
             )
         # same as above, with the port number in the closing message
         self.hass.config_entries.async_update_entry(
             entry,
-            title = f"Inim ({self._data.serial_number})",
+            title = _prime_title(self._data),
             data = self._data.to_entry_data(),
             options = options,
         )

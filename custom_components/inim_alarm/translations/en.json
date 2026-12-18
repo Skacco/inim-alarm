@@ -13,7 +13,7 @@
       },
       "prime": {
         "title": "Configure Inim Prime",
-        "description": "Choose which integration mode(s) to use for this panel.\n\n• Native — zones, partitions, arm/disarm, outputs, timers, roller shutters, scenarios, faults and the event log. Fast local polling.\n• PrimeLAN — adds GSM status and realtime notifications.\n\nNative only still covers the essentials; PrimeLAN requires the PrimeLAN card and its API key.",
+        "description": "Choose which integration mode(s) to use for this panel.\n\n• Native (recommended) — zones, partitions, arm/disarm, outputs, timers, roller shutters, scenarios, faults, the event log and GSM status. Fast local polling.\n• PrimeLAN — realtime notifications, but only if you configure the webhook (push); requires the PrimeLAN card and its API key.",
         "menu_options": {
           "native_only": "Native only",
           "primelan_only": "PrimeLAN only",
@@ -72,7 +72,7 @@
       },
       "reconfigure": {
         "title": "Reconfigure Inim Alarm",
-        "description": "Here you change the integration mode (Native / PrimeLAN) and the connection settings.\n\nChoose which integration mode(s) to use for this panel.\n\n• Native — zones, partitions, arm/disarm, outputs, timers, roller shutters, scenarios, faults and the event log. Fast local polling.\n• PrimeLAN — adds GSM status and realtime notifications.\n\nNative only still covers the essentials; PrimeLAN requires the PrimeLAN card and its API key.",
+        "description": "Here you change the integration mode (Native / PrimeLAN) and the connection settings.\n\nChoose which integration mode(s) to use for this panel.\n\n• Native (recommended) — zones, partitions, arm/disarm, outputs, timers, roller shutters, scenarios, faults, the event log and GSM status. Fast local polling.\n• PrimeLAN — realtime notifications, but only if you configure the webhook (push); requires the PrimeLAN card and its API key.",
         "menu_options": {
           "reconfigure_native_only": "Native only",
           "reconfigure_primelan_only": "PrimeLAN only",

@@ -54,6 +54,8 @@ class ConfigData:
     primelan: PrimelanConfig | None = None
     # PrimeLAN settings of an entry now on Native: kept to switch back
     primelan_unused: PrimelanConfig | None = None
+    # Panel model (e.g. "PR120") read at connection; transient, not persisted
+    panel_model: str | None = None
 
     def to_entry_data(self) -> InimPrimeConfigData:
         assert self.serial_number is not None
