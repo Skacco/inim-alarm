@@ -4,12 +4,11 @@
 
 ### Cosa fare per aggiornare
 
-1. Aggiorna dal Marketplace e riavvia Home Assistant.
-2. Vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi ed entità, con gli stessi entity_id, quindi storico, plance e automazioni restano. Vengono spostati anche piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
-3. Cancella la cartella `custom_components/inim_prime` e riavvia di nuovo. Finché la cartella c'è, in **Riparazioni** compare un avviso. Dal terminale (app Terminal & SSH):
-   ```
-   rm -r /config/custom_components/inim_prime
-   ```
+1. In HACS apri **Inim Alarm**, menu ⋮ → **Rimuovi**. Viene cancellata la vecchia cartella `custom_components/inim_prime`; le centrali restano configurate. HACS non permette di aggiornare direttamente un'integrazione che cambia dominio.
+2. **Scarica** di nuovo l'integrazione, scegliendo la 2.0.0b1, e riavvia Home Assistant.
+3. Vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi ed entità, con gli stessi entity_id, quindi storico, plance e automazioni restano. Vengono spostati anche piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
+
+Se avevi installato a mano, senza HACS, cancella la vecchia cartella dal terminale (app Terminal & SSH) con `rm -r /config/custom_components/inim_prime` e riavvia.
 
 ### Da cambiare a mano
 

@@ -287,7 +287,7 @@
       },
       "migrate": {
         "title": "Sposta dalla versione precedente",
-        "description": "Dalla 2.0 l'integrazione si chiama Inim Alarm. Centrali da spostare: {panels}.\n\nVengono spostati configurazione, opzioni, dispositivi ed entità (stessi entity_id: storico, plance e automazioni restano), piantine e preferiti. Le automazioni che chiamano i servizi inim_prime.* vanno cambiate in inim_alarm.*.\n\nDopo, cancella la cartella custom_components/inim_prime e riavvia Home Assistant."
+        "description": "Dalla 2.0 l'integrazione si chiama Inim Alarm. Centrali da spostare: {panels}.\n\nVengono spostati configurazione, opzioni, dispositivi ed entità (stessi entity_id: storico, plance e automazioni restano), piantine e preferiti. Le automazioni che chiamano i servizi inim_prime.* vanno cambiate in inim_alarm.*."
       }
     },
     "error": {
@@ -311,7 +311,7 @@
       "reconfigure_successful": "La centrale Inim è stata riconfigurata con successo.",
       "reconfigure_successful_port_closed": "La centrale Inim è stata riconfigurata con successo. Controllo porta Native superato: la porta {port} non è raggiungibile da Internet.",
       "smartliving_other_panel": "A quell'indirizzo risponde un'altra centrale.",
-      "migrated": "Spostate: {panels}. Ora cancella la cartella custom_components/inim_prime e riavvia Home Assistant.",
+      "migrated": "Spostate: {panels}.",
       "migrate_nothing": "Nessuna centrale da spostare: sono già tutte in Inim Alarm."
     },
     "create_entry": {

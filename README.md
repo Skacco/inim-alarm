@@ -87,12 +87,11 @@ Oppure apri il **Marketplace**, cerca `Inim` (trovi **Inim Alarm (Prime & SmartL
 ## Aggiornare dalla 1.6 o precedenti (inim_prime)
 Dalla 2.0 l'integrazione si chiama **Inim Alarm** e il dominio è `inim_alarm` (prima `inim_prime`). Le centrali non si spostano da sole:
 
-1. Aggiorna dal Marketplace e riavvia Home Assistant.
-2. Vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità (stessi entity_id: storico, plance e automazioni restano), piantine, preferiti e la plancia della barra laterale.
-3. Cancella la cartella `custom_components/inim_prime` e riavvia di nuovo. Dal terminale (app Terminal & SSH):
-   ```
-   rm -r /config/custom_components/inim_prime
-   ```
+1. In HACS apri **Inim Alarm**, menu ⋮ → **Rimuovi**. Viene cancellata la vecchia cartella `custom_components/inim_prime`; le centrali restano configurate.
+2. **Scarica** di nuovo l'integrazione, scegliendo la 2.0, e riavvia Home Assistant.
+3. Vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità (stessi entity_id: storico, plance e automazioni restano), piantine, preferiti e la plancia della barra laterale.
+
+Se avevi installato a mano, senza HACS, cancella la vecchia cartella dal terminale (app Terminal & SSH) con `rm -r /config/custom_components/inim_prime` e riavvia.
 
 Da cambiare a mano:
 - le automazioni e gli script che chiamano i servizi `inim_prime.*`: diventano `inim_alarm.*`;

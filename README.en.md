@@ -82,12 +82,11 @@ Or open the **Marketplace**, search for `Inim` (you'll find **Inim Alarm (Prime 
 ## Upgrading from 1.6 or earlier (inim_prime)
 From 2.0 the integration is called **Inim Alarm** and its domain is `inim_alarm` (previously `inim_prime`). Panels are not moved by themselves:
 
-1. Update from the Marketplace and restart Home Assistant.
-2. Go to `Settings` → `Devices & services` → `Add integration`, search for `Inim Alarm` and choose **Move the panels from the previous version**. Configuration, options, devices, entities (same entity_ids: history, dashboards and automations stay), floor plans, favourites and the sidebar dashboard are moved.
-3. Delete the `custom_components/inim_prime` folder and restart again. From the terminal (Terminal & SSH app):
-   ```
-   rm -r /config/custom_components/inim_prime
-   ```
+1. In HACS open **Inim Alarm**, menu ⋮ → **Remove**. The old `custom_components/inim_prime` folder is deleted; the panels stay configured.
+2. **Download** the integration again, choosing 2.0, and restart Home Assistant.
+3. Go to `Settings` → `Devices & services` → `Add integration`, search for `Inim Alarm` and choose **Move the panels from the previous version**. Configuration, options, devices, entities (same entity_ids: history, dashboards and automations stay), floor plans, favourites and the sidebar dashboard are moved.
+
+If you installed by hand, without HACS, delete the old folder from the terminal (Terminal & SSH app) with `rm -r /config/custom_components/inim_prime` and restart.
 
 To change by hand:
 - automations and scripts calling the `inim_prime.*` services: they become `inim_alarm.*`;
