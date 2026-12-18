@@ -305,7 +305,12 @@ def setup_peripheral_entities(hass, entry, async_add_entities, platform: str) ->
                 await coordinator.async_refresh()
             if not coordinator.data:
                 return
-            panel = dr.async_get(hass).async_get_device(identifiers = {(DOMAIN, coordinator.serial_number)})
+            registry = dr.async_get(hass)
+            identifier = (DOMAIN, coordinator.serial_number)
+            try:   # async_get_device(identifiers=...) is deprecated, gone in HA 2027.8
+                panel = registry.async_get_device_by_identifier(identifier, config_entry_id = entry.entry_id)
+            except (AttributeError, TypeError):   # older cores
+                panel = registry.async_get_device(identifiers = {identifier})
             coordinator.panel_device_id = panel.id if panel else None
             _move_old_peripheral_devices(hass, entry, coordinator)
         entities = summary_entities(coordinator, platform) + peripheral_entities(coordinator, platform)
