@@ -85,13 +85,25 @@ Verifica sempre le operazioni critiche direttamente sulla centrale Inim Prime o 
 Oppure apri il **Marketplace**, cerca `Inim` (trovi **Inim Alarm (Prime & SmartLiving)**), aprila e premi `DOWNLOAD`. Alla **prima installazione non serve riavviare**: puoi aggiungere subito l'integrazione (vedi sotto). Il riavvio viene richiesto solo per gli **aggiornamenti** successivi.
 
 ## Aggiornare dalla 1.6 o precedenti (inim_prime)
-Dalla 2.0 l'integrazione si chiama **Inim Alarm** e il dominio è `inim_alarm` (prima `inim_prime`). Le centrali non si spostano da sole:
+Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `inim_prime`; chi installa la 2.0 da zero non deve fare niente di speciale. Dalla 2.0 l'integrazione si chiama **Inim Alarm** e il dominio è `inim_alarm` (prima `inim_prime`). Il Marketplace non aggiorna un'integrazione che cambia dominio: mostra «changed its domain… uninstall it and install it again». Ci sono due strade.
 
-1. In HACS apri **Inim Alarm**, menu ⋮ → **Rimuovi**. Viene cancellata la vecchia cartella `custom_components/inim_prime`; le centrali restano configurate.
-2. **Scarica** di nuovo l'integrazione, scegliendo la 2.0, e riavvia Home Assistant.
-3. Vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità (stessi entity_id: storico, plance e automazioni restano), piantine, preferiti e la plancia della barra laterale.
+### Modo semplice: riparti da zero
+Riconfiguri la centrale a mano: perdi opzioni, piantine, preferiti e le automazioni basate sul dispositivo (le automazioni e le plance basate sulle entità restano, se elimini la vecchia integrazione **prima** di aggiungere la nuova).
 
-Se avevi installato a mano, senza HACS, cancella la vecchia cartella dal terminale (app Terminal & SSH) con `rm -r /config/custom_components/inim_prime` e riavvia.
+1. In `Impostazioni` → `Dispositivi e servizi` elimina la vecchia integrazione. Se chiede «Elimina e disinstalla?», qui va bene.
+2. Nel Marketplace apri **Inim Alarm**, menu ⋮ → **Disinstalla**, poi **Installa** la 2.0 e riavvia Home Assistant.
+3. `Aggiungi integrazione`, cerca `Inim Alarm` e riconfigura la centrale.
+
+### Per non perdere la configurazione: dal terminale
+Mantiene opzioni, piantine, preferiti ed entità (stessi entity_id: storico, plance e automazioni restano). **Non usare** *Disinstalla* né *Elimina e disinstalla* finché le centrali sono configurate: cancellerebbero centrali, entità e configurazione.
+
+1. Nel **terminale** (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
+   ```
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b1/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   ```
+2. Riavvia Home Assistant.
+3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, preferiti e la plancia della barra laterale.
+4. Ora la vecchia integrazione non ha più centrali. Nel Marketplace apri **Inim Alarm**, menu ⋮ → **Disinstalla** (cancella la cartella `custom_components/inim_prime`), poi **Installa** la 2.0.0b1 e riavvia: da qui in avanti gli aggiornamenti arrivano dal Marketplace.
 
 Da cambiare a mano:
 - le automazioni e gli script che chiamano i servizi `inim_prime.*`: diventano `inim_alarm.*`;

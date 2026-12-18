@@ -80,13 +80,25 @@ This is the recommended way because it handles updates. The integrations store i
 Or open the **Marketplace**, search for `Inim` (you'll find **Inim Alarm (Prime & SmartLiving)**), open it and press `DOWNLOAD`. On the **first install no restart is needed**: you can add the integration right away (see below). A restart is only required for later **updates**.
 
 ## Upgrading from 1.6 or earlier (inim_prime)
-From 2.0 the integration is called **Inim Alarm** and its domain is `inim_alarm` (previously `inim_prime`). Panels are not moved by themselves:
+This only concerns those who already have the integration installed under the old `inim_prime` domain; a fresh 2.0 install needs nothing special. From 2.0 the integration is called **Inim Alarm** and its domain is `inim_alarm` (previously `inim_prime`). The Marketplace does not update an integration that changes domain: it shows «changed its domain… uninstall it and install it again». There are two ways.
 
-1. In HACS open **Inim Alarm**, menu ⋮ → **Remove**. The old `custom_components/inim_prime` folder is deleted; the panels stay configured.
-2. **Download** the integration again, choosing 2.0, and restart Home Assistant.
-3. Go to `Settings` → `Devices & services` → `Add integration`, search for `Inim Alarm` and choose **Move the panels from the previous version**. Configuration, options, devices, entities (same entity_ids: history, dashboards and automations stay), floor plans, favourites and the sidebar dashboard are moved.
+### Simple way: start from scratch
+You reconfigure the panel by hand: you lose options, floor plans, favourites and device-based automations (entity-based automations and dashboards stay, if you delete the old integration **before** adding the new one).
 
-If you installed by hand, without HACS, delete the old folder from the terminal (Terminal & SSH app) with `rm -r /config/custom_components/inim_prime` and restart.
+1. In `Settings` → `Devices & services` delete the old integration. If it asks «Delete and uninstall?», that is fine here.
+2. In the Marketplace open **Inim Alarm**, menu ⋮ → **Uninstall**, then **Install** 2.0 and restart Home Assistant.
+3. `Add integration`, search for `Inim Alarm` and reconfigure the panel.
+
+### To keep your configuration: from the terminal
+Keeps options, floor plans, favourites and entities (same entity_ids: history, dashboards and automations stay). **Do not use** *Uninstall* or *Delete and uninstall* while the panels are configured: they would delete panels, entities and configuration.
+
+1. From the **terminal** (Terminal & SSH app) install 2.0 next to the old one:
+   ```
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b1/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   ```
+2. Restart Home Assistant.
+3. `Add integration`, search for `Inim Alarm` and choose **Move the panels from the previous version**. Configuration, options, devices, entities, floor plans, favourites and the sidebar dashboard are moved.
+4. The old integration now has no panels. In the Marketplace open **Inim Alarm**, menu ⋮ → **Uninstall** (deletes the `custom_components/inim_prime` folder), then **Install** 2.0.0b1 and restart: from now on updates come from the Marketplace.
 
 To change by hand:
 - automations and scripts calling the `inim_prime.*` services: they become `inim_alarm.*`;
