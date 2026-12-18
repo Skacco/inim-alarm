@@ -1,6 +1,6 @@
 {
-  "domain": "inim_prime",
-  "name": "Inim Prime & SmartLiving",
+  "domain": "inim_alarm",
+  "name": "Inim Alarm (Prime & SmartLiving)",
   "after_dependencies": [
     "recorder",
     "http",
@@ -15,9 +15,9 @@
   "dependencies": [
     "webhook"
   ],
-  "documentation": "https://github.com/Skacco/inim-prime",
+  "documentation": "https://github.com/Skacco/inim-alarm",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/Skacco/inim-prime/issues",
+  "issue_tracker": "https://github.com/Skacco/inim-alarm/issues",
   "loggers": [
     "inim.prime.native",
     "inim.prime.primelan",
@@ -28,5 +28,5 @@
     "inim-prime-primelan==0.1.6",
     "inim-smartliving==0.3.3"
   ],
-  "version": "1.6.0b16"
+  "version": "1.7.0b1"
 }

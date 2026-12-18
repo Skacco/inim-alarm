@@ -1,7 +1,7 @@
 /*
  * Inim Prime - sidebar panel "Allarme (prova)".
  * A web component served by the integration and registered as a custom panel:
- * the entities come from the inim_prime/dashboard_entities websocket command
+ * the entities come from the inim_alarm/dashboard_entities websocket command
  * (found by unique id, so renamed entities keep working).
  */
 const STATE = {
@@ -870,7 +870,7 @@ const InimTimerDialog = {
   async _send(calls, done) {
     this.saving = true; this.msg = t("Salvataggio…"); this.draw();
     try {
-      for (const data of calls) await this.hass.callService("inim_prime", "set_timer_schedule", data);
+      for (const data of calls) await this.hass.callService("inim_alarm", "set_timer_schedule", data);
       done();
       this.saving = false; this.msg = `✓ ${t("Orari salvati")}`; this.draw();
       setTimeout(() => { if (this.el?.open && !this.saving) this.close(); }, 900);
@@ -1074,7 +1074,7 @@ const InimIconDialog = {
     if (!this.dirty()) { this.msg = t("Nessuna modifica"); return this.draw(); }
     this.saving = true; this.msg = t("Salvataggio…"); this.draw();
     try {
-      const res = await this.hass.connection.sendMessagePromise({ type: "inim_prime/set_icon", entry_id: this.entry, number: this.no, rows: this.rows() });
+      const res = await this.hass.connection.sendMessagePromise({ type: "inim_alarm/set_icon", entry_id: this.entry, number: this.no, rows: this.rows() });
       this.px = (res.rows || this.rows()).map((r) => [...r].map((c) => c === "#"));
       this.orig = this.px.map((r) => [...r]); this.undo = [];
       this.saving = false; this.msg = `✓ ${t("Icona salvata nella centrale")}`; this.draw();
@@ -1227,7 +1227,7 @@ const InimThermoDialog = {
       <span class="v">${String(Math.round(v * 10) / 10).replace(".", LANG === "it" ? "," : ".")}</span>
       <i style="height:${pct}%;background:${thermoColor(v)}"></i></div>`;
   },
-  call(service, data, domain = "inim_prime") {
+  call(service, data, domain = "inim_alarm") {
     this.msg = t("Invio…"); this.draw();
     return this.hass.callService(domain, service, { entity_id: this.id, ...data })
       .then(() => { this.msg = ""; this.draw(); })
@@ -1275,7 +1275,7 @@ const InimThermoDialog = {
     this.saving = true; this.msg = t("Salvataggio…"); this.draw();
     try {
       for (const k of keys) {
-        await this.hass.callService("inim_prime", "set_thermostat_program", { entity_id: this.id, program: k, temperatures: this.prog[k] });
+        await this.hass.callService("inim_alarm", "set_thermostat_program", { entity_id: this.id, program: k, temperatures: this.prog[k] });
         this.orig[k] = [...this.prog[k]];
       }
       this.saving = false; this.msg = `✓ ${t("Programma salvato")}`; this.draw();
@@ -3057,9 +3057,9 @@ class InimAlarmPanel extends HTMLElement {
     this._loading = true;
     // ha-card and our cards (inim-zone-gauge, inim-radio-card) for the Radio and Terminali tabs
     try { if (window.loadCardHelpers) await window.loadCardHelpers(); } catch (e) { /* optional */ }
-    try { await import("/inim_prime/inim-zone-gauge.js"); } catch (e) { /* optional */ }
+    try { await import("/inim_alarm/inim-zone-gauge.js"); } catch (e) { /* optional */ }
     try {
-      const res = await this._hass.connection.sendMessagePromise({ type: "inim_prime/dashboard_entities" });
+      const res = await this._hass.connection.sendMessagePromise({ type: "inim_alarm/dashboard_entities" });
       this._roles = res.panels || [];
     } catch (e) {
       this._roles = [];
@@ -3340,7 +3340,7 @@ class InimAlarmPanel extends HTMLElement {
     const luKey = `${p.entry_id}|${ap?.last_changed}|${lastArm?.timestamp}`;
     if (this._luKey !== luKey) {
       this._luKey = luKey;
-      this._hass.connection.sendMessagePromise({ type: "inim_prime/last_user", entry_id: p.entry_id })
+      this._hass.connection.sendMessagePromise({ type: "inim_alarm/last_user", entry_id: p.entry_id })
         .then((r) => { this._lastUser = r; this._sig = ""; this._maybeRender(); }).catch(() => {});
     }
     const lu = this._lastUser;
@@ -3730,7 +3730,7 @@ class InimAlarmPanel extends HTMLElement {
     if (this._lastAlarmBusy) return;
     if (this._lastAlarmKey !== key) this._lastAlarm = null;
     this._lastAlarmKey = key; this._lastAlarmAt = Date.now(); this._lastAlarmBusy = true;
-    this._hass.connection.sendMessagePromise({ type: "inim_prime/last_alarm", entry_id: p.entry_id })
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/last_alarm", entry_id: p.entry_id })
       .then((r) => { this._lastAlarm = r || null; })
       .catch(() => { /* older integration */ })
       .finally(() => {
@@ -4291,7 +4291,7 @@ class InimAlarmPanel extends HTMLElement {
   _loadPlans(p) {
     if (this._plans !== undefined && this._plansEntry === p.entry_id) return;
     this._plans = null; this._plansEntry = p.entry_id;
-    this._hass.connection.sendMessagePromise({ type: "inim_prime/floorplans_get", entry_id: p.entry_id })
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/floorplans_get", entry_id: p.entry_id })
       .then((r) => { this._plans = r.plans || []; this._sig = ""; this._maybeRender(); })
       .catch(() => { this._plans = []; this._sig = ""; this._maybeRender(); });
   }
@@ -5364,7 +5364,7 @@ class InimAlarmPanel extends HTMLElement {
           return { ...pl, zones, walls: { ...(pl.walls || {}), ...(Object.keys(kinds).length ? { kinds } : {}) } };
         });
         try {
-          await this._hass.connection.sendMessagePromise({ type: "inim_prime/floorplans_set", entry_id: this._p.entry_id, plans: plans2 });
+          await this._hass.connection.sendMessagePromise({ type: "inim_alarm/floorplans_set", entry_id: this._p.entry_id, plans: plans2 });
           this._plans = plans2;
           this._toast(t("Muri salvati"));
         } catch (err) { this._toast(`${t("Muri non salvati")}: ${err?.message || ""}`); return; }
@@ -5505,7 +5505,7 @@ class InimAlarmPanel extends HTMLElement {
       }
       else if (act === "save") {
         try {
-          await this._hass.connection.sendMessagePromise({ type: "inim_prime/floorplans_set", entry_id: this._p.entry_id, plans: this._planDraft });
+          await this._hass.connection.sendMessagePromise({ type: "inim_alarm/floorplans_set", entry_id: this._p.entry_id, plans: this._planDraft });
           this._plans = this._planDraft; this._planEdit = false; this._planDraft = null;
           this._toast(t("Piantina salvata"));
         } catch (err) { this._toast(`${t("Piantina non salvata")}: ${err?.message || ""}`); }
@@ -5525,7 +5525,7 @@ class InimAlarmPanel extends HTMLElement {
       p.area_colors = { ...(p.area_colors || {}), [el.dataset.acolor]: el.value };
       this._sig = ""; this._maybeRender();
       try {
-        await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_area_colors", entry_id: p.entry_id, colors: p.area_colors });
+        await this._hass.connection.sendMessagePromise({ type: "inim_alarm/set_area_colors", entry_id: p.entry_id, colors: p.area_colors });
       } catch (err) { this._toast(`${t("Scelta non salvata")}: ${err?.message || t("errore")}`); }
     }));
     // editing the 2D plan: the kind of each detector, and its fan turned by the handle at its tip
@@ -5626,7 +5626,7 @@ class InimAlarmPanel extends HTMLElement {
     p.cameras = list;
     this._sig = ""; this._maybeRender();
     try {
-      await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_cameras", entry_id: p.entry_id, cameras: p.cameras });
+      await this._hass.connection.sendMessagePromise({ type: "inim_alarm/set_cameras", entry_id: p.entry_id, cameras: p.cameras });
     } catch (err) {
       this._toast(`${t("Scelta non salvata")}: ${err?.message || t("errore")}`);
     }
@@ -5641,7 +5641,7 @@ class InimAlarmPanel extends HTMLElement {
     p.cameras = [...new Set([...kept, ...this._allCameras().filter((c) => list.has(c))])];
     this._sig = ""; this._maybeRender();
     try {
-      await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_cameras", entry_id: p.entry_id, cameras: p.cameras });
+      await this._hass.connection.sendMessagePromise({ type: "inim_alarm/set_cameras", entry_id: p.entry_id, cameras: p.cameras });
     } catch (err) {
       this._toast(`${t("Scelta non salvata")}: ${err?.message || t("errore")}`);
     }
@@ -5691,7 +5691,7 @@ class InimAlarmPanel extends HTMLElement {
     p.zone_cameras = map;
     this._sig = ""; this._maybeRender();
     try {
-      await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_zone_cameras", entry_id: p.entry_id, zone_cameras: map });
+      await this._hass.connection.sendMessagePromise({ type: "inim_alarm/set_zone_cameras", entry_id: p.entry_id, zone_cameras: map });
     } catch (err) {
       this._toast(`${t("Scelta non salvata")}: ${err?.message || t("errore")}`);
     }
@@ -5701,7 +5701,7 @@ class InimAlarmPanel extends HTMLElement {
   _loadNotify(p) {
     if (this._notifyEntry === p.entry_id) return;
     this._notifyEntry = p.entry_id; this._notify = null;
-    this._hass.connection.sendMessagePromise({ type: "inim_prime/notify_get", entry_id: p.entry_id })
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/notify_get", entry_id: p.entry_id })
       .then((r) => { this._notify = { phones: r.phones || {}, muteUntil: r.mute_until || null }; })
       .catch(() => { this._notify = { error: true, phones: {} }; })
       .finally(() => { this._sig = ""; this._maybeRender(); });
@@ -5831,7 +5831,7 @@ class InimAlarmPanel extends HTMLElement {
     p.hidden_tabs = map;
     this._sig = ""; this._maybeRender();
     try {
-      await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_hidden_tabs", entry_id: p.entry_id, user_id: uid, tabs: map[uid] });
+      await this._hass.connection.sendMessagePromise({ type: "inim_alarm/set_hidden_tabs", entry_id: p.entry_id, user_id: uid, tabs: map[uid] });
     } catch (err) {
       this._toast(`${t("Scelta non salvata")}: ${err?.message || t("errore")}`);
     }
@@ -5840,7 +5840,7 @@ class InimAlarmPanel extends HTMLElement {
   async _saveNotify() {
     const p = this._p;
     try {
-      await this._hass.connection.sendMessagePromise({ type: "inim_prime/notify_set", entry_id: p.entry_id, phones: this._notify.phones });
+      await this._hass.connection.sendMessagePromise({ type: "inim_alarm/notify_set", entry_id: p.entry_id, phones: this._notify.phones });
     } catch (err) {
       this._toast(`${t("Scelta non salvata")}: ${err?.message || t("errore")}`);
     }
@@ -6223,7 +6223,7 @@ class InimAlarmPanel extends HTMLElement {
     const p = this._p;
     if (!p?.entry_id || this._card || this._sysRefreshing) return;
     this._sysRefreshing = true; this._sig = ""; this._maybeRender();
-    this._hass?.connection.sendMessagePromise({ type: "inim_prime/refresh_status", entry_id: p.entry_id }).catch(() => {})
+    this._hass?.connection.sendMessagePromise({ type: "inim_alarm/refresh_status", entry_id: p.entry_id }).catch(() => {})
       .finally(() => { this._sysRefreshing = false; this._sig = ""; this._maybeRender(); });
   }
 
@@ -6232,7 +6232,7 @@ class InimAlarmPanel extends HTMLElement {
     if (cur?.loading) return;
     if (!refresh && cur?.entry === p.entry_id && Date.now() - cur.at < (cur.error ? 5000 : 60000)) return;
     this._per = { ...(cur?.entry === p.entry_id ? cur : {}), entry: p.entry_id, loading: true, at: Date.now() };
-    this._hass.connection.sendMessagePromise({ type: "inim_prime/peripherals", entry_id: p.entry_id, refresh })
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/peripherals", entry_id: p.entry_id, refresh })
       .then((res) => { this._per = { entry: p.entry_id, at: Date.now(), items: res.peripherals || [] }; })
       .catch((err) => {
         this._per = { ...this._per, loading: false, error: err?.message || String(err), at: Date.now() };
@@ -6257,7 +6257,7 @@ class InimAlarmPanel extends HTMLElement {
     const cur = this._icons;
     if (cur?.loading || (!refresh && cur?.entry === p.entry_id && (cur.items || (cur.error && Date.now() - cur.at < 5000)))) return;
     this._icons = { entry: p.entry_id, loading: true };
-    this._hass.connection.sendMessagePromise({ type: "inim_prime/icons", entry_id: p.entry_id })
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/icons", entry_id: p.entry_id })
       .then((res) => { this._icons = { entry: p.entry_id, items: res.icons || {}, users: res.users || {} }; })
       .catch((err) => {
         this._icons = { entry: p.entry_id, error: err?.message || String(err), at: Date.now() };
@@ -6824,7 +6824,7 @@ class InimAlarmPanel extends HTMLElement {
         return;
       }
       this._testAsk = 0; this._sig = ""; this._maybeRender();
-      const msg = { type: "inim_prime/notify_test", entry_id: this._p.entry_id, event: this._ntEv || "triggered" };
+      const msg = { type: "inim_alarm/notify_test", entry_id: this._p.entry_id, event: this._ntEv || "triggered" };
       if (this._ntTo) msg.target = this._ntTo;
       try {
         const r = await this._hass.connection.sendMessagePromise(msg);
@@ -6838,7 +6838,7 @@ class InimAlarmPanel extends HTMLElement {
     root.querySelector("[data-nmute]")?.addEventListener("click", async (e) => {
       const minutes = Number(e.currentTarget.dataset.nmute);
       try {
-        const r = await this._hass.connection.sendMessagePromise({ type: "inim_prime/notify_mute", entry_id: this._p.entry_id, minutes });
+        const r = await this._hass.connection.sendMessagePromise({ type: "inim_alarm/notify_mute", entry_id: this._p.entry_id, minutes });
         this._notify.muteUntil = r.mute_until;
         this._sig = ""; this._maybeRender();
         // back to normal on its own: redraw when the hour is over
@@ -6923,7 +6923,7 @@ class InimAlarmPanel extends HTMLElement {
     p.favorites = list;
     this._sig = ""; this._maybeRender();
     try {
-      await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_favorites", entry_id: p.entry_id, entities: list });
+      await this._hass.connection.sendMessagePromise({ type: "inim_alarm/set_favorites", entry_id: p.entry_id, entities: list });
     } catch (err) {
       this._toast(`${t("Preferiti non salvati")}: ${err?.message || t("errore")}`);
     }
@@ -6936,7 +6936,7 @@ class InimAlarmPanel extends HTMLElement {
     p.hold = [...list];
     this._sig = ""; this._maybeRender();
     try {
-      await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_hold", entry_id: p.entry_id, entities: p.hold });
+      await this._hass.connection.sendMessagePromise({ type: "inim_alarm/set_hold", entry_id: p.entry_id, entities: p.hold });
     } catch (err) {
       this._toast(`${t("Scelta non salvata")}: ${err?.message || t("errore")}`);
     }
@@ -6949,7 +6949,7 @@ class InimAlarmPanel extends HTMLElement {
     p.favorites = [...list];
     this._sig = ""; this._maybeRender();
     try {
-      await this._hass.connection.sendMessagePromise({ type: "inim_prime/set_favorites", entry_id: p.entry_id, entities: p.favorites });
+      await this._hass.connection.sendMessagePromise({ type: "inim_alarm/set_favorites", entry_id: p.entry_id, entities: p.favorites });
     } catch (err) {
       this._toast(`${t("Preferiti non salvati")}: ${err?.message || t("errore")}`);
     }
@@ -8203,7 +8203,7 @@ class InimOutputCard extends HTMLElement {
   // the outputs chosen for long press in the panel (Uscite tab), shared by all users
   _loadHold() {
     this._panelHold = new Set();
-    inimPanelsPromise = inimPanelsPromise || this._hass.connection.sendMessagePromise({ type: "inim_prime/dashboard_entities" }).catch(() => ({ panels: [] }));
+    inimPanelsPromise = inimPanelsPromise || this._hass.connection.sendMessagePromise({ type: "inim_alarm/dashboard_entities" }).catch(() => ({ panels: [] }));
     inimPanelsPromise.then((r) => {
       const out = (r.panels || []).flatMap((p) => (p.outputs || []).map((o) => ({ ...o, hold: (p.hold || []).includes(o.entity) })))
         .find((o) => o.entity === this._config?.entity);

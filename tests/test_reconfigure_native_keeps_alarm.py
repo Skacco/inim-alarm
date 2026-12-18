@@ -7,8 +7,8 @@ the panel with the area-only commands (Prime120 4.07: only "Vacanza" left).
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from custom_components.inim_prime.flow.config_flow import InimPrimeConfigFlow
-from custom_components.inim_prime.flow.models import ConfigData
+from custom_components.inim_alarm.flow.config_flow import InimPrimeConfigFlow
+from custom_components.inim_alarm.flow.models import ConfigData
 
 
 def _finish(options: dict, *, native: bool, primelan: bool) -> dict:
@@ -58,8 +58,8 @@ def test_primelan_only_drops_the_native_settings():
 def test_saved_output_no_longer_offered_stays_in_the_form():
     """An output saved for a command but no longer offered (outputs user changed)
     stays selectable, so the form accepts its own values and can be saved."""
-    from custom_components.inim_prime.flow.const import OptionsKey
-    from custom_components.inim_prime.flow.schemas import build_alarm_partitions_schema
+    from custom_components.inim_alarm.flow.const import OptionsKey
+    from custom_components.inim_alarm.flow.schemas import build_alarm_partitions_schema
 
     fields = build_alarm_partitions_schema(
         "arm_vacation", {"total": [0], "outputs": [31, 42]}, [(0, "Vol. Terra")], [(31, "CHIUSURA CASA")],

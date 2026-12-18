@@ -1,5 +1,5 @@
 {
-  "title": "Inim Prime & SmartLiving",
+  "title": "Inim Alarm (Prime & SmartLiving)",
   "config": {
     "step": {
       "user": {
@@ -11,7 +11,7 @@
         }
       },
       "prime": {
-        "title": "Configura INIM Prime",
+        "title": "Configura Inim Alarm",
         "description": "Scegli quali modalità di integrazione usare per questa centrale.\n\n• Native — zone, aree, inserimento/disinserimento, uscite, timer, tapparelle, scenari, guasti e registro eventi. Polling locale veloce.\n• PrimeLAN — aggiunge stato GSM e notifiche in tempo reale.\n• Entrambi — tutto quanto sopra (Native dove può, PrimeLAN per il resto).\n\nSolo Native copre comunque l'essenziale; PrimeLAN richiede la scheda PrimeLAN e la sua chiave API.",
         "menu_options": {
           "native_only": "Solo Native",
@@ -28,7 +28,7 @@
       },
       "connection": {
         "title": "Connessione alla centrale",
-        "description": "Inserisci i dati di connessione della tua centrale INIM Prime.\n\n{port_check}",
+        "description": "Inserisci i dati di connessione della tua centrale Inim.\n\n{port_check}",
         "data": {
           "host": "Host / Indirizzo IP"
         },
@@ -70,7 +70,7 @@
         }
       },
       "reconfigure": {
-        "title": "Riconfigura INIM Prime",
+        "title": "Riconfigura Inim Alarm",
         "description": "Da qui cambi la modalità di integrazione (Native / PrimeLAN / Entrambi) e i parametri di connessione.\n\nScegli quali modalità di integrazione usare per questa centrale.\n\n• Native — zone, aree, inserimento/disinserimento, uscite, timer, tapparelle, scenari, guasti e registro eventi. Polling locale veloce.\n• PrimeLAN — aggiunge stato GSM e notifiche in tempo reale.\n• Entrambi — tutto quanto sopra (Native dove può, PrimeLAN per il resto).\n\nSolo Native copre comunque l'essenziale; PrimeLAN richiede la scheda PrimeLAN e la sua chiave API.",
         "menu_options": {
           "reconfigure_native_only": "Solo Native",
@@ -80,7 +80,7 @@
       },
       "reconfigure_connection": {
         "title": "Riconfigura connessione",
-        "description": "Aggiorna i dati di connessione della tua centrale INIM Prime.\n\n{port_check}",
+        "description": "Aggiorna i dati di connessione della tua centrale Inim.\n\n{port_check}",
         "data": {
           "host": "Host / Indirizzo IP"
         },
@@ -122,7 +122,7 @@
         }
       },
       "reconfigure_options": {
-        "title": "Opzioni INIM Prime",
+        "title": "Opzioni Inim Alarm",
         "data": {
           "panel_log_events_fetch_limit": "Limite eventi del registro da scaricare",
           "show_hidden_outputs": "Mostra anche le uscite non disponibili via PrimeLAN (uscite interne/scheda madre, es. sirena, aux)",
@@ -286,7 +286,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Impossibile connettersi alla centrale INIM Prime.",
+      "cannot_connect": "Impossibile connettersi alla centrale Inim.",
       "connection_failed": "Test di connessione fallito. {status}",
       "native_password_rejected": "La centrale non ha accettato la password della connessione Native.{status}",
       "native_port_exposed": "La porta Native {port} della centrale è raggiungibile da Internet: rimuovi l'inoltro di quella porta sul router e riprova. Per proseguire comunque spegni il controllo della porta.",
@@ -302,9 +302,9 @@
       "smartliving_si_encrypted_password_required": "Con la criptazione dati serve la password impostata in SmartLeague."
     },
     "abort": {
-      "already_configured": "Questa centrale INIM Prime è già configurata.",
-      "reconfigure_successful": "La centrale INIM Prime è stata riconfigurata con successo.",
-      "reconfigure_successful_port_closed": "La centrale INIM Prime è stata riconfigurata con successo. Controllo porta Native superato: la porta {port} non è raggiungibile da Internet.",
+      "already_configured": "Questa centrale Inim è già configurata.",
+      "reconfigure_successful": "La centrale Inim è stata riconfigurata con successo.",
+      "reconfigure_successful_port_closed": "La centrale Inim è stata riconfigurata con successo. Controllo porta Native superato: la porta {port} non è raggiungibile da Internet.",
       "smartliving_other_panel": "A quell'indirizzo risponde un'altra centrale."
     },
     "create_entry": {
@@ -314,7 +314,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Opzioni INIM Prime",
+        "title": "Opzioni Inim Alarm",
         "description": "Modifica le sezioni che vuoi, poi premi «💾 Salva ed esci» per salvare tutto. La X in alto chiude senza salvare. Per cambiare la modalità di integrazione (Native / PrimeLAN) o i parametri di connessione usa Riconfigura (menù ⋮ sulla scheda dell'integrazione).\n\nIl pannello **Allarme** e la **plancia automatica** nella barra laterale si attivano in *Parametri generali*. Dettagli nel [README]({readme_url}).",
         "menu_options": {
           "params": "Parametri generali",
@@ -799,7 +799,7 @@
   "issues": {
     "native_password_rejected": {
       "title": "La centrale rifiuta la password di connessione",
-      "description": "La centrale INIM Prime ha chiuso la connessione Native alla prima richiesta, senza rispondere: è il modo in cui reagisce a una password di connessione che non riconosce.\n\nL'integrazione ha smesso di collegarsi, perché ogni tentativo con una password rifiutata fa cadere per circa dieci secondi tutte le connessioni di rete della centrale, comprese quelle di Prime/STUDIO.\n\nPer ripartire: Impostazioni → Dispositivi e servizi → INIM Prime → menu ⋮ → **Riconfigura**, e inserisci la password di connessione impostata sulla centrale. Se la password è corretta, basta ricaricare l'integrazione."
+      "description": "La centrale Inim ha chiuso la connessione Native alla prima richiesta, senza rispondere: è il modo in cui reagisce a una password di connessione che non riconosce.\n\nL'integrazione ha smesso di collegarsi, perché ogni tentativo con una password rifiutata fa cadere per circa dieci secondi tutte le connessioni di rete della centrale, comprese quelle di Prime/STUDIO.\n\nPer ripartire: Impostazioni → Dispositivi e servizi → Inim Alarm → menu ⋮ → **Riconfigura**, e inserisci la password di connessione impostata sulla centrale. Se la password è corretta, basta ricaricare l'integrazione."
     },
     "primelan_dropped": {
       "title": "PrimeLAN non viene più usata insieme a Native",

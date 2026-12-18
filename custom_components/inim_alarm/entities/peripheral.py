@@ -312,4 +312,4 @@ def setup_peripheral_entities(hass, entry, async_add_entities, platform: str) ->
         if entities:
             async_add_entities(entities)
 
-    entry.async_create_background_task(hass, _add(), f"inim_prime peripheral {platform}")
+    entry.async_create_background_task(hass, _add(), f"inim_alarm peripheral {platform}")

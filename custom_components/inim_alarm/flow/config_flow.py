@@ -49,7 +49,7 @@ from inim.smartliving import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-_SMARTLIVING_LOG = logging.getLogger("custom_components.inim_prime.smartliving")
+_SMARTLIVING_LOG = logging.getLogger("custom_components.inim_alarm.smartliving")
 
 
 def _describe_error(err: BaseException) -> str:
@@ -471,7 +471,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
             self._options.panel_log_events_fetch_limit = PANEL_LOG_EVENTS_FETCH_LIMIT_DEFAULT
         assert self._data.serial_number is not None
         return self.async_create_entry(
-            title = f"INIM Prime ({self._data.serial_number})",
+            title = f"Inim ({self._data.serial_number})",
             data = self._data.to_entry_data(),
             options = self._options.to_options_dict(),
             description = "plancia",
@@ -797,14 +797,14 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
         if not port_check_passed:
             return self.async_update_reload_and_abort(
                 entry,
-                title = f"INIM Prime ({self._data.serial_number})",
+                title = f"Inim ({self._data.serial_number})",
                 data = self._data.to_entry_data(),
                 options = options,
             )
         # same as above, with the port number in the closing message
         self.hass.config_entries.async_update_entry(
             entry,
-            title = f"INIM Prime ({self._data.serial_number})",
+            title = f"Inim ({self._data.serial_number})",
             data = self._data.to_entry_data(),
             options = options,
         )

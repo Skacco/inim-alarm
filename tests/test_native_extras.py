@@ -2,10 +2,10 @@
 import asyncio
 from types import SimpleNamespace
 
-from custom_components.inim_prime.adapters import native_adapter as na
+from custom_components.inim_alarm.adapters import native_adapter as na
 from inim.prime.native import extras
-from custom_components.inim_prime.gateway import InimPrimeGateway
-from custom_components.inim_prime.models.system_faults import UnifiedSystemFault
+from custom_components.inim_alarm.gateway import InimPrimeGateway
+from custom_components.inim_alarm.models.system_faults import UnifiedSystemFault
 
 from . import native_prime_data as d
 
@@ -128,8 +128,8 @@ def test_quick_arming_at_a_keypad_has_no_user():
 
 def test_a_log_read_in_another_form_does_not_replay_old_events():
     from datetime import datetime
-    from custom_components.inim_prime.helpers.panel_log_events import filter_new_log_events
-    from custom_components.inim_prime.models.log_events import UnifiedLogEvent as E
+    from custom_components.inim_alarm.helpers.panel_log_events import filter_new_log_events
+    from custom_components.inim_alarm.models.log_events import UnifiedLogEvent as E
 
     def ev(minute, location):
         return E(1, datetime(2026, 11, 26, 15, minute), "t", None, location, None)
@@ -141,10 +141,10 @@ def test_a_log_read_in_another_form_does_not_replay_old_events():
 
 async def test_old_primelan_defaults_move_to_the_native_ones(hass):
     from pytest_homeassistant_custom_component.common import MockConfigEntry
-    from custom_components.inim_prime import async_migrate_entry
+    from custom_components.inim_alarm import async_migrate_entry
 
     entry = MockConfigEntry(
-        domain = "inim_prime", version = 2, minor_version = 0,
+        domain = "inim_alarm", version = 2, minor_version = 0,
         data = {"serial_number": "1", "host": "h", "native": {"port": 6004}, "primelan": {"api_key": "k"}},
         options = {"scan_intervals": {
             "gsm": 60000.0, "system_faults": 60000.0, "panel_log_events": 30000.0, "scenarios": 10000.0,
@@ -166,8 +166,8 @@ async def test_old_primelan_defaults_move_to_the_native_ones(hass):
 
 
 def test_scan_form_minimum_and_typos_in_seconds():
-    from custom_components.inim_prime.flow.models import ConfigOptions
-    from custom_components.inim_prime.flow.schemas import build_scan_intervals_schema
+    from custom_components.inim_alarm.flow.models import ConfigOptions
+    from custom_components.inim_alarm.flow.schemas import build_scan_intervals_schema
 
     options = ConfigOptions()
     options.system_faults_scan_interval = 60       # seconds typed as ms
@@ -196,7 +196,7 @@ def _gateway(mask):
 async def test_a_scenario_activated_here_stays_the_current_one():
     # The panel marks every scenario whose areas match: INS.TOTALE (1) leaves
     # INS.SENZA TAPP (8) and the smaller ones active too, and logs them all.
-    from custom_components.inim_prime.models.scenarios import current_scenario
+    from custom_components.inim_alarm.models.scenarios import current_scenario
     _, gateway = _gateway(_mask(1, 2, 3, 4, 5, 6, 7, 8))
     await gateway.activate_scenario(1)
     scenarios = await gateway.update_scenarios()
@@ -204,7 +204,7 @@ async def test_a_scenario_activated_here_stays_the_current_one():
 
 
 async def test_another_activation_drops_the_one_from_here():
-    from custom_components.inim_prime.models.scenarios import current_scenario
+    from custom_components.inim_alarm.models.scenarios import current_scenario
     client, gateway = _gateway(_mask(2, 3, 8))
     await gateway.activate_scenario(8)
     await gateway.update_scenarios()
@@ -219,7 +219,7 @@ async def test_another_activation_drops_the_one_from_here():
 
 
 async def test_without_a_command_the_strongest_mode_wins():
-    from custom_components.inim_prime.models.scenarios import current_scenario, scenario_preference
+    from custom_components.inim_alarm.models.scenarios import current_scenario, scenario_preference
     preference = scenario_preference({"disarm": 0, "arm_home": 8, "arm_away": 1})
     assert preference == [1, 8]
     _, gateway = _gateway(_mask(1, 2, 3, 8))
@@ -233,15 +233,15 @@ async def test_without_a_command_the_strongest_mode_wins():
 async def test_native_and_primelan_become_native_only(hass):
     from pytest_homeassistant_custom_component.common import MockConfigEntry
     from homeassistant.helpers import issue_registry as ir
-    from custom_components.inim_prime import async_migrate_entry
+    from custom_components.inim_alarm import async_migrate_entry
 
     both = MockConfigEntry(
-        domain = "inim_prime", version = 2, minor_version = 2, title = "Casa",
+        domain = "inim_alarm", version = 2, minor_version = 2, title = "Casa",
         data = {"serial_number": "1", "host": "h", "native": {"port": 6004}, "primelan": {"api_key": "k"}},
         options = {"show_hidden_outputs": False, "output_user": 0},
     )
     only = MockConfigEntry(
-        domain = "inim_prime", version = 2, minor_version = 2,
+        domain = "inim_alarm", version = 2, minor_version = 2,
         data = {"serial_number": "2", "host": "h", "primelan": {"api_key": "k"}}, options = {},
     )
     for entry in (both, only):
@@ -252,6 +252,6 @@ async def test_native_and_primelan_become_native_only(hass):
     assert "primelan" not in both.data and both.data["native"] == {"port": 6004}
     assert both.data["primelan_unused"] == {"api_key": "k"}      # kept aside
     assert both.options == {"output_user": 0}
-    assert ir.async_get(hass).async_get_issue("inim_prime", f"primelan_dropped_{both.entry_id}")
+    assert ir.async_get(hass).async_get_issue("inim_alarm", f"primelan_dropped_{both.entry_id}")
     assert only.data["primelan"] == {"api_key": "k"}        # PrimeLAN only: untouched
-    assert ir.async_get(hass).async_get_issue("inim_prime", f"primelan_dropped_{only.entry_id}") is None
+    assert ir.async_get(hass).async_get_issue("inim_alarm", f"primelan_dropped_{only.entry_id}") is None

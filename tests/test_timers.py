@@ -2,8 +2,8 @@
 import asyncio
 from types import SimpleNamespace
 
-from custom_components.inim_prime.adapters import native_adapter as na
-from custom_components.inim_prime.gateway import InimPrimeGateway
+from custom_components.inim_alarm.adapters import native_adapter as na
+from custom_components.inim_alarm.gateway import InimPrimeGateway
 
 
 def _label(text: str) -> bytes:

@@ -1,5 +1,5 @@
 {
-  "title": "Inim Prime & SmartLiving",
+  "title": "Inim Alarm (Prime & SmartLiving)",
   "config": {
     "step": {
       "user": {
@@ -11,7 +11,7 @@
         }
       },
       "prime": {
-        "title": "Configure INIM Prime",
+        "title": "Configure Inim Alarm",
         "description": "Choose which integration mode(s) to use for this panel.\n\n• Native — zones, partitions, arm/disarm, outputs, timers, roller shutters, scenarios, faults and the event log. Fast local polling.\n• PrimeLAN — adds GSM status and realtime notifications.\n• Both — all of the above (Native is used where it can, PrimeLAN for the rest).\n\nNative only still covers the essentials; PrimeLAN requires the PrimeLAN card and its API key.",
         "menu_options": {
           "native_only": "Native only",
@@ -28,7 +28,7 @@
       },
       "connection": {
         "title": "Connect to your panel",
-        "description": "Enter connection details for your INIM Prime alarm panel.\n\n{port_check}",
+        "description": "Enter connection details for your Inim alarm panel.\n\n{port_check}",
         "data": {
           "host": "Host / IP Address"
         },
@@ -70,7 +70,7 @@
         }
       },
       "reconfigure": {
-        "title": "Reconfigure INIM Prime",
+        "title": "Reconfigure Inim Alarm",
         "description": "Here you change the integration mode (Native / PrimeLAN / Both) and the connection settings.\n\nChoose which integration mode(s) to use for this panel.\n\n• Native — zones, partitions, arm/disarm, outputs, timers, roller shutters, scenarios, faults and the event log. Fast local polling.\n• PrimeLAN — adds GSM status and realtime notifications.\n• Both — all of the above (Native is used where it can, PrimeLAN for the rest).\n\nNative only still covers the essentials; PrimeLAN requires the PrimeLAN card and its API key.",
         "menu_options": {
           "reconfigure_native_only": "Native only",
@@ -80,7 +80,7 @@
       },
       "reconfigure_connection": {
         "title": "Reconfigure connection",
-        "description": "Update connection details for your INIM Prime alarm panel.\n\n{port_check}",
+        "description": "Update connection details for your Inim alarm panel.\n\n{port_check}",
         "data": {
           "host": "Host / IP Address"
         },
@@ -122,7 +122,7 @@
         }
       },
       "reconfigure_options": {
-        "title": "INIM Prime Options",
+        "title": "Inim Alarm Options",
         "data": {
           "panel_log_events_fetch_limit": "Panel Log Events Fetch Limit",
           "show_hidden_outputs": "Also show outputs not available via PrimeLAN (internal/mainboard outputs, e.g. siren, aux)",
@@ -286,7 +286,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to the INIM Prime panel.",
+      "cannot_connect": "Failed to connect to the Inim panel.",
       "connection_failed": "Connection test failed. {status}",
       "native_password_rejected": "The panel did not accept the Native connection password.{status}",
       "native_port_exposed": "Native port {port} of the panel can be reached from the Internet: remove its forwarding on the router and try again. To go on anyway turn the port check off.",
@@ -302,9 +302,9 @@
       "smartliving_si_encrypted_password_required": "Data encryption needs the password set in SmartLeague."
     },
     "abort": {
-      "already_configured": "This INIM Prime panel is already configured.",
-      "reconfigure_successful": "The INIM Prime panel was reconfigured successfully.",
-      "reconfigure_successful_port_closed": "The INIM Prime panel was reconfigured successfully. Native port check passed: port {port} cannot be reached from the Internet.",
+      "already_configured": "This Inim panel is already configured.",
+      "reconfigure_successful": "The Inim panel was reconfigured successfully.",
+      "reconfigure_successful_port_closed": "The Inim panel was reconfigured successfully. Native port check passed: port {port} cannot be reached from the Internet.",
       "smartliving_other_panel": "A different panel answers at that address."
     },
     "create_entry": {
@@ -314,7 +314,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "INIM Prime options",
+        "title": "Inim Alarm options",
         "description": "Edit whichever sections you like, then press “💾 Save and exit” to save everything. The X at the top closes without saving. To change the integration mode (Native / PrimeLAN) or the connection settings use Reconfigure (⋮ menu on the integration card).\n\nThe **Alarm** panel and the **automatic dashboard** in the sidebar are turned on in *General parameters*. Details in the [README]({readme_url}).",
         "menu_options": {
           "params": "General parameters",
@@ -799,7 +799,7 @@
   "issues": {
     "native_password_rejected": {
       "title": "The panel refuses the connection password",
-      "description": "The INIM Prime panel closed the Native connection at its first request, without answering: this is how it reacts to a connection password it does not recognise.\n\nThe integration has stopped connecting, because every attempt with a refused password makes the panel drop all its network connections for about ten seconds, those of Prime/STUDIO included.\n\nTo resume: Settings → Devices & services → INIM Prime → ⋮ menu → **Reconfigure**, and enter the connection password set on the panel. If the password is correct, reloading the integration is enough."
+      "description": "The Inim panel closed the Native connection at its first request, without answering: this is how it reacts to a connection password it does not recognise.\n\nThe integration has stopped connecting, because every attempt with a refused password makes the panel drop all its network connections for about ten seconds, those of Prime/STUDIO included.\n\nTo resume: Settings → Devices & services → Inim Alarm → ⋮ menu → **Reconfigure**, and enter the connection password set on the panel. If the password is correct, reloading the integration is enough."
     },
     "primelan_dropped": {
       "title": "PrimeLAN is no longer used together with Native",

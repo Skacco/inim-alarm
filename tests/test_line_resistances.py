@@ -3,7 +3,7 @@
 Values from a Prime120 4.07 (Prime/STUDIO "Tempo reale" captures and reads):
 Vol.garage on Centrale T01 read 3.54 kΩ, Fin.bagno PT on Espans. 06 T04 0.00 kΩ.
 """
-from custom_components.inim_prime.models.line_resistances import (
+from custom_components.inim_alarm.models.line_resistances import (
     BalanceType,
     LINE_SETTINGS_ADDRESS,
     LineSetting,
@@ -121,8 +121,8 @@ from types import SimpleNamespace
 
 from homeassistant.config_entries import ConfigEntryState
 
-from custom_components.inim_prime.adapters import native_adapter as na
-from custom_components.inim_prime.models.zones import UnifiedZone
+from custom_components.inim_alarm.adapters import native_adapter as na
+from custom_components.inim_alarm.models.zones import UnifiedZone
 
 import inim.prime.native.operations.terminals.get_terminal_resistances as gtr
 from .test_first_setup import HOST, SERIAL, _FakeNativeClient
@@ -206,8 +206,8 @@ async def test_unknown_layout_creates_nothing(hass):
     """Enabled on a panel whose memory has no recognisable records: the entry
     loads, no Terminali sensor is created."""
     from pytest_homeassistant_custom_component.common import MockConfigEntry
-    from custom_components.inim_prime import native_handoff
-    from custom_components.inim_prime.const import DOMAIN
+    from custom_components.inim_alarm import native_handoff
+    from custom_components.inim_alarm.const import DOMAIN
 
     client = _FakeNativeClient()
     native_handoff.keep(HOST, 6004, client)
@@ -237,8 +237,8 @@ async def test_sensors_created_on_terminali(hass):
     from inim.prime.native.models.terminals import TerminalStatus, TerminalType
     from inim.prime.native.models.zones import DoubleZone, SingleZone, ZoneSetting
     from pytest_homeassistant_custom_component.common import MockConfigEntry
-    from custom_components.inim_prime import native_handoff
-    from custom_components.inim_prime.const import DOMAIN
+    from custom_components.inim_alarm import native_handoff
+    from custom_components.inim_alarm.const import DOMAIN
 
     fake, _ = _panel_client()
     setting = ZoneSetting(bytes(11), frozenset({0}))
@@ -299,7 +299,7 @@ async def test_sensors_created_on_terminali(hass):
     assert ent.async_get(config).entity_category == "diagnostic"
 
     # the dashboard strategies find every part by unique id
-    from custom_components.inim_prime.websocket import entities_for_entry
+    from custom_components.inim_alarm.websocket import entities_for_entry
     found = entities_for_entry(hass, entry)
     assert [z["zone_id"] for z in found["zones"]] == [] or found["zones"][0]["state"].startswith("binary_sensor.")
     assert found["terminals"] == [
@@ -331,7 +331,7 @@ async def test_sensors_created_on_terminali(hass):
 
 async def test_options_form_refuses_a_too_short_interval(hass):
     from pytest_homeassistant_custom_component.common import MockConfigEntry
-    from custom_components.inim_prime.const import DOMAIN
+    from custom_components.inim_alarm.const import DOMAIN
 
     entry = MockConfigEntry(
         domain = DOMAIN, version = 2, minor_version = 2, unique_id = SERIAL,
@@ -363,7 +363,7 @@ async def test_options_form_refuses_a_too_short_interval(hass):
 
 
 def test_open_line_at_full_scale():
-    from custom_components.inim_prime.models.line_resistances import TerminalLine
+    from custom_components.inim_alarm.models.line_resistances import TerminalLine
     nc = _setting(BalanceType.NORMALLY_CLOSED)
     assert TerminalLine(6, nc, (6,), 450000).is_open        # panel full scale
     assert TerminalLine(39, nc, (39,), 45000).is_open       # expansion full scale

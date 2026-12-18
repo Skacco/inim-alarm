@@ -1,5 +1,5 @@
 """Optional check that the Native port is not reachable from the Internet."""
-from custom_components.inim_prime.port_exposure import _check_url, async_port_reachable
+from custom_components.inim_alarm.port_exposure import _check_url, async_port_reachable
 
 URL = "https://ifconfig.co/port/6004"
 

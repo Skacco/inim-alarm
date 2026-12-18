@@ -15,7 +15,7 @@ async def _open_native_client(native_conf: NativeConfig, host: str) -> NativeCli
         host = host, password = native_conf.password,
         use_outer_frame = native_conf.use_outer_frame,
         port = native_conf.port, pin = native_conf.pin,
-        logger = logging.getLogger("custom_components.inim_prime.native"),
+        logger = logging.getLogger("custom_components.inim_alarm.native"),
     )
     try:
         await client.connect()
@@ -47,7 +47,7 @@ async def test_native_connection_and_get_serial(native_conf: NativeConfig, host:
 async def test_primelan_connection(primelan_conf: PrimelanConfig, host: str) -> None:
     client = InimPrimeClient(
         host = host, api_key = primelan_conf.api_key, use_https = primelan_conf.use_https,
-        logger = logging.getLogger("custom_components.inim_prime.primelan"),
+        logger = logging.getLogger("custom_components.inim_alarm.primelan"),
     )
     await client.connect()
     await client.close()

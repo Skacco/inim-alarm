@@ -4,8 +4,8 @@ import pytest
 from homeassistant.core import Context
 from homeassistant.exceptions import Unauthorized
 
-from custom_components.inim_prime import debug_services
-from custom_components.inim_prime.const import DOMAIN
+from custom_components.inim_alarm import debug_services
+from custom_components.inim_alarm.const import DOMAIN
 
 READ_ONLY = {
     "debug_read_terminals",

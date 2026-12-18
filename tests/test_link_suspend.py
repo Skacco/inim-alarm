@@ -5,9 +5,9 @@ import asyncio
 
 import pytest
 
-from custom_components.inim_prime.adapters import primelan_adapter as pa
-from custom_components.inim_prime.const import LINK_SUSPENDED_MESSAGE
-from custom_components.inim_prime.gateway import InimPrimeGateway
+from custom_components.inim_alarm.adapters import primelan_adapter as pa
+from custom_components.inim_alarm.const import LINK_SUSPENDED_MESSAGE
+from custom_components.inim_alarm.gateway import InimPrimeGateway
 from tests.test_cycle_pause import _PrimelanClient, _adapter
 
 
@@ -65,7 +65,7 @@ async def test_gateway_suspends_both_and_resumes_by_itself():
 
 
 async def test_switch_uses_the_duration_set():
-    from custom_components.inim_prime.entities.link_suspend import LinkSuspendDurationSelect, LinkSuspendSwitch
+    from custom_components.inim_alarm.entities.link_suspend import LinkSuspendDurationSelect, LinkSuspendSwitch
 
     adapter, _ = _adapter()
     gateway = InimPrimeGateway(native = adapter)
@@ -85,7 +85,7 @@ async def test_switch_uses_the_duration_set():
 
 
 async def test_smartliving_suspend_closes_and_refuses_to_reconnect():
-    from custom_components.inim_prime.adapters.smartliving_adapter import SmartLivingAdapter
+    from custom_components.inim_alarm.adapters.smartliving_adapter import SmartLivingAdapter
 
     class _Protocol:
         def __init__(self):

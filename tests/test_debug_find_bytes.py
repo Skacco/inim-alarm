@@ -2,7 +2,7 @@
 import asyncio
 from types import SimpleNamespace
 
-from custom_components.inim_prime import debug_services as ds
+from custom_components.inim_alarm import debug_services as ds
 
 
 def _client(memory: bytes, base: int, broken: set[int] = frozenset()):

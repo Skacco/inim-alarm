@@ -1,10 +1,10 @@
 """Thermostat status parsing and name mapping."""
-from custom_components.inim_prime.models.thermostats import (
+from custom_components.inim_alarm.models.thermostats import (
     parse_temperatures,
     thermostat_name,
 )
 
-from custom_components.inim_prime.models.thermostats import TEMP_BASE
+from custom_components.inim_alarm.models.thermostats import TEMP_BASE
 
 
 def _status_with(temps_x10: dict[int, int]) -> bytes:

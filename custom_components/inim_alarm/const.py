@@ -2,7 +2,9 @@ from typing import Final
 
 import inim.prime.native.const
 
-DOMAIN: Final[str] = "inim_prime"
+DOMAIN: Final[str] = "inim_alarm"
+# the domain before 1.7: its config entries are moved over at startup (migration.py)
+OLD_DOMAIN: Final[str] = "inim_prime"
 
 
 PANEL_LOG_EVENTS_FETCH_LIMIT_DEFAULT: Final[int] = 30

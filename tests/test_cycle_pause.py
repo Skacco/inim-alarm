@@ -3,9 +3,9 @@ import asyncio
 
 import pytest
 
-from custom_components.inim_prime import cycle_pause as cp
-from custom_components.inim_prime.adapters import native_adapter as na
-from custom_components.inim_prime.const import PERIODIC_DROP_PERIOD, PERIODIC_DROP_PHASE
+from custom_components.inim_alarm import cycle_pause as cp
+from custom_components.inim_alarm.adapters import native_adapter as na
+from custom_components.inim_alarm.const import PERIODIC_DROP_PERIOD, PERIODIC_DROP_PHASE
 
 
 class _Client:
@@ -454,7 +454,7 @@ class _PrimelanClient:
 
 
 async def test_primelan_pause_holds_requests_and_closes_after_the_one_in_flight():
-    from custom_components.inim_prime.adapters import primelan_adapter as pa
+    from custom_components.inim_alarm.adapters import primelan_adapter as pa
     import time
 
     client = _PrimelanClient()
@@ -483,7 +483,7 @@ async def test_primelan_pause_holds_requests_and_closes_after_the_one_in_flight(
 
 
 async def test_cycle_task_pauses_primelan_with_native(monkeypatch):
-    from custom_components.inim_prime.adapters import primelan_adapter as pa
+    from custom_components.inim_alarm.adapters import primelan_adapter as pa
 
     adapter, client = _adapter()
     primelan_client = _PrimelanClient()
@@ -517,8 +517,8 @@ async def test_cycle_task_pauses_primelan_with_native(monkeypatch):
 
 
 async def test_primelan_expected_duration_is_measured_per_command():
-    from custom_components.inim_prime.adapters import primelan_adapter as pa
-    from custom_components.inim_prime.const import PRIMELAN_EXPECTED_MAX
+    from custom_components.inim_alarm.adapters import primelan_adapter as pa
+    from custom_components.inim_alarm.const import PRIMELAN_EXPECTED_MAX
 
     adapter = pa.PrimelanAdapter(_PrimelanClient())
     # nothing measured yet: the upper bound
@@ -533,7 +533,7 @@ async def test_primelan_expected_duration_is_measured_per_command():
 
 
 async def test_before_the_close_only_requests_that_fit_start_the_others_wait():
-    from custom_components.inim_prime.adapters import primelan_adapter as pa
+    from custom_components.inim_alarm.adapters import primelan_adapter as pa
     import time
 
     client = _PrimelanClient()

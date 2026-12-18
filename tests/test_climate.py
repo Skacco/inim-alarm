@@ -6,7 +6,7 @@ from homeassistant.components.climate import HVACMode
 from homeassistant.exceptions import ServiceValidationError
 from inim.prime.native import climate as inim_climate
 
-from custom_components.inim_prime.climate import InimPrimeThermostat
+from custom_components.inim_alarm.climate import InimPrimeThermostat
 
 
 def _program(mode = "manual", season = "winter", manual = 15.0):

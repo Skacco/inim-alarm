@@ -5,7 +5,7 @@
 * "Allarme (plancia)" (url /inim-prime, off by default): a Lovelace dashboard
   whose default content is the ``custom:inim-prime`` strategy. It behaves like
   a dashboard made by the user in storage mode: "Take control" and edits are
-  saved (in .storage/lovelace.inim_prime), so a customised dashboard survives
+  saved (in .storage/lovelace.inim_prime: the id from before the rename is kept), so a customised dashboard survives
   restarts.
 
 An entry is shown when at least one loaded config entry wants it. Both are

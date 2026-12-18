@@ -26,7 +26,7 @@ from .cycle_pause import setup_cycle_pause
 from .const import NATIVE_REOPEN_DELAY, NATIVE_REOPEN_GRACE, PERIPHERALS_SCAN_INTERVAL
 
 # entry_id -> time.monotonic() of the last unload that closed a Native connection
-_NATIVE_CLOSED_AT = "inim_prime_native_closed_at"
+_NATIVE_CLOSED_AT = "inim_alarm_native_closed_at"
 from .adapters.primelan_adapter import PrimelanAdapter
 from .adapters.smartliving_adapter import SmartLivingAdapter
 from inim.smartliving import Client as SmartLivingClient
@@ -682,7 +682,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
                 await panel_log_events_coordinator.async_refresh()
 
         entry.async_create_background_task(
-            hass, _load_deferred(), "inim_prime_deferred"
+            hass, _load_deferred(), "inim_alarm_deferred"
         )
 
     from .sidebar import async_update_sidebar

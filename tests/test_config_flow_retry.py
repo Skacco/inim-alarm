@@ -1,6 +1,6 @@
 """After a failed connection test the first-setup form keeps what was typed."""
-from custom_components.inim_prime.flow.models import ConfigData, NativeConfig, PrimelanConfig
-from custom_components.inim_prime.flow.schemas import build_connection_schema
+from custom_components.inim_alarm.flow.models import ConfigData, NativeConfig, PrimelanConfig
+from custom_components.inim_alarm.flow.schemas import build_connection_schema
 
 
 def _defaults(schema: dict) -> dict:
@@ -35,7 +35,7 @@ def test_retry_keeps_password_and_api_key():
 async def test_setup_form_client_is_handed_over_and_never_leaked():
     """The Native client opened by the setup form is reused once, or closed."""
     import asyncio
-    from custom_components.inim_prime import native_handoff
+    from custom_components.inim_alarm import native_handoff
 
     class Client:
         closed = False
@@ -65,7 +65,7 @@ async def test_setup_form_client_is_handed_over_and_never_leaked():
 
 async def test_gateway_output_labels_can_come_from_the_saved_copy():
     """Saved PrimeLAN output names are used as they are; no PrimeLAN read then."""
-    from custom_components.inim_prime.gateway import InimPrimeGateway
+    from custom_components.inim_alarm.gateway import InimPrimeGateway
 
     class Native:
         outputs = {}
@@ -99,8 +99,8 @@ async def test_first_setup_reuses_the_client_parked_by_the_form():
     it raised TypeError and the very first setup after a fresh install failed
     with "Configurazione non riuscita".
     """
-    import custom_components.inim_prime as integration
-    from custom_components.inim_prime import native_handoff
+    import custom_components.inim_alarm as integration
+    from custom_components.inim_alarm import native_handoff
     from inim.prime.native.client import Client
 
     client = Client(host = "192.0.2.1", password = "x", use_outer_frame = False, port = 6004, pin = None)

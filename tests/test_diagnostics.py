@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 from homeassistant.helpers.json import json_bytes
 
-from custom_components.inim_prime import diagnostics
-from custom_components.inim_prime.const import DOMAIN
-from custom_components.inim_prime.models.log_events import UnifiedLogEvent
-from custom_components.inim_prime.models.zones import UnifiedZone, UnifiedZoneState
+from custom_components.inim_alarm import diagnostics
+from custom_components.inim_alarm.const import DOMAIN
+from custom_components.inim_alarm.models.log_events import UnifiedLogEvent
+from custom_components.inim_alarm.models.zones import UnifiedZone, UnifiedZoneState
 
 REDACTED = "**REDACTED**"
 

@@ -1,8 +1,8 @@
 """What the connection form answers: refused password and exposed port."""
 import asyncio
 
-from custom_components.inim_prime.flow import config_flow as cf
-from custom_components.inim_prime.flow.models import ConfigData, NativeConfig, PrimelanConfig
+from custom_components.inim_alarm.flow import config_flow as cf
+from custom_components.inim_alarm.flow.models import ConfigData, NativeConfig, PrimelanConfig
 
 
 def _data(**native) -> ConfigData:

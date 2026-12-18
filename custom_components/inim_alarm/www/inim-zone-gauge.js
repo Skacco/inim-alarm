@@ -1,5 +1,5 @@
 /*
- * Inim Prime frontend: served and registered by the inim_prime integration.
+ * Inim Prime frontend: served and registered by the inim_alarm integration.
  *
  * Card – the Prime/STUDIO "Tempo reale" bar for a terminal:
  *   type: custom:inim-zone-gauge
@@ -367,7 +367,7 @@ if (!customElements.get("inim-radio-card")) {
 
 // ── Strategies ──────────────────────────────────────────────────────────────
 async function inimPanel(hass, config) {
-  const msg = { type: "inim_prime/dashboard_entities" };
+  const msg = { type: "inim_alarm/dashboard_entities" };
   if (config && config.entry_id) msg.entry_id = config.entry_id;
   const result = await hass.callWS(msg);
   const panel = (result.panels || [])[0];
@@ -825,4 +825,4 @@ for (const [tag, cls] of [
 
 // the alarm card (custom:inim-alarm-card) lives with the sidebar panel's code
 // (through its loader: the same, current version as the panel, never a second older copy)
-import("/inim_prime/inim-alarm-loader.js").catch(() => { /* panel script not served */ });
+import("/inim_alarm/inim-alarm-loader.js").catch(() => { /* panel script not served */ });

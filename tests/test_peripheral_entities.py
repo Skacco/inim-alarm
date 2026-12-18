@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from inim.prime.native.peripherals import Peripheral
 
-from custom_components.inim_prime.entities import peripheral as pe
+from custom_components.inim_alarm.entities import peripheral as pe
 
 
 def _coordinator(data):

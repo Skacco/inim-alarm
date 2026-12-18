@@ -4,18 +4,18 @@ from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelState,
 )
 
-from custom_components.inim_prime.alarm_control_panel import (
+from custom_components.inim_alarm.alarm_control_panel import (
     _native_arm_map,
     _native_output_map,
 )
-from custom_components.inim_prime.flow.const import OptionsKey
-from custom_components.inim_prime.flow.models import (
+from custom_components.inim_alarm.flow.const import OptionsKey
+from custom_components.inim_alarm.flow.models import (
     clean_native_panel,
     extract_hybrid_sections,
     extract_command_partitions,
 )
-from custom_components.inim_prime.entities.alarm_panel import PartitionAlarmPanel
-from custom_components.inim_prime.models.partitions import (
+from custom_components.inim_alarm.entities.alarm_panel import PartitionAlarmPanel
+from custom_components.inim_alarm.models.partitions import (
     UnifiedArmingStatus,
     UnifiedPartitionState,
 )
@@ -197,7 +197,7 @@ def test_triggered_wins():
 # ---------------------------------------------------------------------------
 # Hybrid panel (both backends): per-command scenario-or-partitions.
 # ---------------------------------------------------------------------------
-from custom_components.inim_prime.entities.alarm_panel import HybridAlarmPanel
+from custom_components.inim_alarm.entities.alarm_panel import HybridAlarmPanel
 
 
 class _FakeScenario:
@@ -286,8 +286,8 @@ def test_hybrid_disarmed_and_triggered():
 
 async def test_native_only_gets_the_scenario_panel_with_the_same_ids():
     from types import SimpleNamespace
-    from custom_components.inim_prime import alarm_control_panel as acp
-    from custom_components.inim_prime.entities.alarm_panel import HybridAlarmPanel
+    from custom_components.inim_alarm import alarm_control_panel as acp
+    from custom_components.inim_alarm.entities.alarm_panel import HybridAlarmPanel
 
     parts = [_FakePart(0, OFF)]
     scenarios = _FakeCoord(parts)

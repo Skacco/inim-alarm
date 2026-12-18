@@ -5,7 +5,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.inim_prime.const import DOMAIN
+from custom_components.inim_alarm.const import DOMAIN
 
 SERIAL = "PRIME123"
 
@@ -181,7 +181,7 @@ async def test_options_flow_has_outputs_and_scenarios(hass: HomeAssistant):
 
 
 async def test_new_primelan_defaults():
-    from custom_components.inim_prime.flow.schemas import build_options_schema
+    from custom_components.inim_alarm.flow.schemas import build_options_schema
     schema = build_options_schema(has_native=False, has_primelan=True)
     fields = list(schema.values())[0].schema.schema
     d = {str(k): k.default() for k in fields}
@@ -237,7 +237,7 @@ async def test_alarm_panel_uses_scenarios(hass: HomeAssistant):
         await entry_refresh(hass)
         assert hass.states.get(eid).state == "arming"
         import time as _t
-        with patch("custom_components.inim_prime.entities.alarm_panel.time.monotonic", return_value=_t.monotonic() + 60):
+        with patch("custom_components.inim_alarm.entities.alarm_panel.time.monotonic", return_value=_t.monotonic() + 60):
             await entry_refresh(hass)
             assert hass.states.get(eid).state == "armed_custom_bypass"
 
@@ -338,7 +338,7 @@ async def test_alarm_panel_no_custom_bypass_while_scenario_lags(hass: HomeAssist
         return None
 
     with patch("inim.prime.primelan.client.InimPrimeClient._request", side_effect=lagging), \
-         patch("custom_components.inim_prime.entities.alarm_panel.asyncio.sleep", no_sleep):
+         patch("custom_components.inim_alarm.entities.alarm_panel.asyncio.sleep", no_sleep):
         await hass.services.async_call("alarm_control_panel", "alarm_arm_vacation", {"entity_id": eid}, blocking=True)
         await hass.async_block_till_done()
 
@@ -350,7 +350,7 @@ async def test_alarm_panel_no_custom_bypass_while_scenario_lags(hass: HomeAssist
 
 async def test_alarm_panel_reports_refused_command(hass: HomeAssistant):
     """Scenario never activates (e.g. open zones) -> event with open zones."""
-    from custom_components.inim_prime.entities import alarm_panel as _ap
+    from custom_components.inim_alarm.entities import alarm_panel as _ap
     _ap.ScenarioAlarmPanel._CONFIRM_TIMEOUT = 1.0  # don't wait the real 15s
     panel = FakePanel()
     panel.scenarios[2]["st"] = 0
@@ -374,7 +374,7 @@ async def test_alarm_panel_reports_refused_command(hass: HomeAssistant):
         return None
 
     with patch("inim.prime.primelan.client.InimPrimeClient._request", side_effect=refusing), \
-         patch("custom_components.inim_prime.entities.alarm_panel.asyncio.sleep", no_sleep):
+         patch("custom_components.inim_alarm.entities.alarm_panel.asyncio.sleep", no_sleep):
         entry = hass.config_entries.async_entries(DOMAIN)[0]
         await entry.runtime_data.coordinators.zones.async_refresh()
         await hass.services.async_call("alarm_control_panel", "alarm_arm_vacation", {"entity_id": eid}, blocking=True)
@@ -403,7 +403,7 @@ async def test_stale_output_entities_removed(hass: HomeAssistant):
 
 async def test_log_events_history_attribute(hass: HomeAssistant):
     from datetime import datetime
-    from custom_components.inim_prime.models.log_events import UnifiedLogEvent
+    from custom_components.inim_alarm.models.log_events import UnifiedLogEvent
     panel = FakePanel()
     entry = await _setup(hass, panel)
     coord = entry.runtime_data.coordinators.panel_log_events
@@ -474,7 +474,7 @@ async def test_alarm_panel_keypad_arming_settles(hass: HomeAssistant):
 async def test_alarm_form_mixed_scenario_and_partitions():
     """Both integration modes: scenarios from the dropdown, and "custom
     partitions" opens that command's partitions form before returning."""
-    from custom_components.inim_prime.flow.options_flow import (
+    from custom_components.inim_alarm.flow.options_flow import (
         InimPrimeOptionsFlowHandler,
     )
 
@@ -528,8 +528,8 @@ async def test_alarm_form_mixed_scenario_and_partitions():
 
 async def test_module_labels_cached():
     """Module names are read from the panel once, then served from memory."""
-    from custom_components.inim_prime.gateway import InimPrimeGateway
-    from custom_components.inim_prime.const import MODULE_LABEL_SIZE
+    from custom_components.inim_alarm.gateway import InimPrimeGateway
+    from custom_components.inim_alarm.const import MODULE_LABEL_SIZE
 
     class Native:
         reads = 0
@@ -550,7 +550,7 @@ async def test_module_labels_cached():
 async def test_webhook_routes_event_to_coordinator():
     """A panel webhook event triggers a refresh of the matching coordinator."""
     from unittest.mock import AsyncMock, MagicMock
-    from custom_components.inim_prime.webhook import _process
+    from custom_components.inim_alarm.webhook import _process
 
     zones = MagicMock()
     zones.async_request_refresh = AsyncMock()
@@ -585,13 +585,13 @@ async def test_webhook_sets_state_from_parameters():
     """A zone/output event sets the state the entities read from the URL right
     away (a pulse shorter than a poll is seen), then refreshes to reconcile."""
     from unittest.mock import AsyncMock, MagicMock
-    from custom_components.inim_prime.adapters.primelan_adapter import PrimelanAdapter
-    from custom_components.inim_prime.entities.output import OutputSwitch
-    from custom_components.inim_prime.entities.zone import ZoneStateBinarySensor
-    from custom_components.inim_prime.gateway import InimPrimeGateway
-    from custom_components.inim_prime.models.outputs import UnifiedOutput
-    from custom_components.inim_prime.models.zones import UnifiedZone, UnifiedZoneState
-    from custom_components.inim_prime.webhook import _process
+    from custom_components.inim_alarm.adapters.primelan_adapter import PrimelanAdapter
+    from custom_components.inim_alarm.entities.output import OutputSwitch
+    from custom_components.inim_alarm.entities.zone import ZoneStateBinarySensor
+    from custom_components.inim_alarm.gateway import InimPrimeGateway
+    from custom_components.inim_alarm.models.outputs import UnifiedOutput
+    from custom_components.inim_alarm.models.zones import UnifiedZone, UnifiedZoneState
+    from custom_components.inim_alarm.webhook import _process
 
     backend = PrimelanAdapter.__new__(PrimelanAdapter)
     backend._zones = {5: UnifiedZone(5, 5, "PORTA", None, UnifiedZoneState.STANDBY, False, False)}
@@ -647,13 +647,13 @@ async def test_webhook_sets_state_from_parameters():
 
 async def test_webhook_applies_disarm_and_alarm_but_not_arm():
     from unittest.mock import AsyncMock, MagicMock
-    from custom_components.inim_prime.adapters.primelan_adapter import PrimelanAdapter
-    from custom_components.inim_prime.entities.partition import PartitionStateSensor
-    from custom_components.inim_prime.gateway import InimPrimeGateway
-    from custom_components.inim_prime.models.partitions import (
+    from custom_components.inim_alarm.adapters.primelan_adapter import PrimelanAdapter
+    from custom_components.inim_alarm.entities.partition import PartitionStateSensor
+    from custom_components.inim_alarm.gateway import InimPrimeGateway
+    from custom_components.inim_alarm.models.partitions import (
         UnifiedArmingStatus, UnifiedPartition, UnifiedPartitionState,
     )
-    from custom_components.inim_prime.webhook import _process
+    from custom_components.inim_alarm.webhook import _process
 
     backend = PrimelanAdapter.__new__(PrimelanAdapter)
     backend._partitions = {
@@ -696,8 +696,8 @@ def test_connection_only_setup_seeds_scan_intervals():
     """Connection-only first setup must produce options the integration can
     load: scan_intervals present for zones/partitions (regression: it used to
     assert-fail because the defaults were never seeded)."""
-    from custom_components.inim_prime.flow.config_flow import InimPrimeConfigFlow
-    from custom_components.inim_prime.flow.models import ConfigData
+    from custom_components.inim_alarm.flow.config_flow import InimPrimeConfigFlow
+    from custom_components.inim_alarm.flow.models import ConfigData
 
     captured = {}
 
@@ -719,10 +719,10 @@ def test_connection_only_setup_seeds_scan_intervals():
 
 def test_webhook_url_line_shown_in_options():
     """The push URL line is empty when off and present (fallback form) when on."""
-    from custom_components.inim_prime.flow.options_flow import (
+    from custom_components.inim_alarm.flow.options_flow import (
         InimPrimeOptionsFlowHandler,
     )
-    from custom_components.inim_prime.flow.const import OptionsKey
+    from custom_components.inim_alarm.flow.const import OptionsKey
 
     flow = InimPrimeOptionsFlowHandler()
     flow.hass = None  # forces the fallback URL branch (no real hass)
@@ -740,7 +740,7 @@ async def test_pin_panel_requires_code_to_disarm():
     arming stays code-free (code_arm_required False), and the unique_id differs."""
     import pytest
     from homeassistant.exceptions import ServiceValidationError
-    from custom_components.inim_prime.entities.alarm_panel import _PinDisarmMixin
+    from custom_components.inim_alarm.entities.alarm_panel import _PinDisarmMixin
 
     disarmed: list = []
 
@@ -928,7 +928,7 @@ async def test_reconfigure_keeps_all_options(hass: HomeAssistant):
         return {}, {"native_error": "", "primelan_error": "", "status": ""}
 
     with patch("inim.prime.primelan.client.InimPrimeClient._request", side_effect=panel.request), \
-         patch("custom_components.inim_prime.flow.config_flow._run_connection_tests", tests_ok):
+         patch("custom_components.inim_alarm.flow.config_flow._run_connection_tests", tests_ok):
         result = await entry.start_reconfigure_flow(hass)
         assert result["step_id"] == "reconfigure"
         # the mode in use (PrimeLAN only here) is the one marked with a dot

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from inim.prime.native.models.radio import RADIO_DEVICES_ADDRESS_FW5
 
 import inim.prime.native.operations.terminals.get_terminal_resistances as gtr
-from custom_components.inim_prime.adapters import native_adapter as na
+from custom_components.inim_alarm.adapters import native_adapter as na
 
 RECORD_EST = bytes.fromhex(
     "f06e230c3201001e14011e40000000111e0110385b095510385b0955ffff"

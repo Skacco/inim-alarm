@@ -13,9 +13,9 @@ import pytest
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from custom_components.inim_prime.adapters import native_adapter as na
-from custom_components.inim_prime.const import DOMAIN
-from custom_components.inim_prime.coordinators import base_coordinator as bc
+from custom_components.inim_alarm.adapters import native_adapter as na
+from custom_components.inim_alarm.const import DOMAIN
+from custom_components.inim_alarm.coordinators import base_coordinator as bc
 
 
 def _closed_without_answer() -> ConnectionError:
@@ -211,7 +211,7 @@ async def test_coordinator_reports_the_refused_password_and_does_not_ride_throug
     issue = ir.async_get(hass).async_get_issue(DOMAIN, "native_password_rejected_ENTRY")
     assert issue is not None and issue.translation_key == "native_password_rejected"
 
-    from custom_components.inim_prime.repairs_helpers import clear_password_rejected
+    from custom_components.inim_alarm.repairs_helpers import clear_password_rejected
     clear_password_rejected(hass, "ENTRY")
     assert ir.async_get(hass).async_get_issue(DOMAIN, "native_password_rejected_ENTRY") is None
 

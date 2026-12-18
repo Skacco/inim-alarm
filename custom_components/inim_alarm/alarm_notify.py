@@ -216,7 +216,7 @@ async def _send(hass: HomeAssistant, entry_id: str, event: str, title: str, mess
         title = f"🧪 PROVA · {title}"
     if not targets:
         return 0
-    data: dict = {"url": _PANEL_PATH, "clickAction": _PANEL_PATH, "tag": f"inim_{event}", "group": "inim_prime"}
+    data: dict = {"url": _PANEL_PATH, "clickAction": _PANEL_PATH, "tag": f"inim_{event}", "group": "inim_alarm"}
     if camera:
         data["image"] = f"/api/camera_proxy/{camera}"
         data["entity_id"] = camera

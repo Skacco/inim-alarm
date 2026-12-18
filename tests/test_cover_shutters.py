@@ -2,7 +2,7 @@
 import asyncio
 from types import SimpleNamespace
 
-from custom_components.inim_prime.cover import discover_shutters, InimPrimeShutterCover
+from custom_components.inim_alarm.cover import discover_shutters, InimPrimeShutterCover
 
 
 def _out(label, state=False):

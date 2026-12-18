@@ -5,8 +5,8 @@ from types import SimpleNamespace
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
-from custom_components.inim_prime import connection_drops as cd
-from custom_components.inim_prime.const import DOMAIN
+from custom_components.inim_alarm import connection_drops as cd
+from custom_components.inim_alarm.const import DOMAIN
 
 
 def _state(started, duration):

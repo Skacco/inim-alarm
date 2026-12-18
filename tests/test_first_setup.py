@@ -11,8 +11,8 @@ from homeassistant.core import HomeAssistant
 from inim.prime.native.client import Client
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.inim_prime import native_handoff
-from custom_components.inim_prime.const import DOMAIN
+from custom_components.inim_alarm import native_handoff
+from custom_components.inim_alarm.const import DOMAIN
 
 SERIAL = "PRIMETEST1"
 HOST = "192.0.2.30"
@@ -120,7 +120,7 @@ def _native_entry(hass: HomeAssistant) -> MockConfigEntry:
 async def test_reload_waits_and_a_closed_new_connection_is_retried(hass: HomeAssistant, monkeypatch):
     """Right after our own close the panel may close the new connection
     without answering: that is retried, not taken for a refused password."""
-    import custom_components.inim_prime as integration
+    import custom_components.inim_alarm as integration
 
     native_handoff.keep(HOST, 6004, _FakeNativeClient())
     entry = _native_entry(hass)
@@ -153,8 +153,8 @@ async def test_refused_password_with_no_recent_close_blocks_at_the_third_setup(
 ):
     """A connection closed without an answer is retried later by Home Assistant
     (it may be the network coming back); the third one in a row blocks."""
-    import custom_components.inim_prime as integration
-    from custom_components.inim_prime.adapters import native_adapter as na
+    import custom_components.inim_alarm as integration
+    from custom_components.inim_alarm.adapters import native_adapter as na
 
     monkeypatch.setattr(na, "NATIVE_REFUSAL_SPACING", 0)
     monkeypatch.setattr(na, "REFUSALS_BY_PANEL", {})
@@ -188,7 +188,7 @@ async def test_entry_with_the_cycle_pause_on_unloads(hass: HomeAssistant):
 async def test_port_check_is_an_entry_of_configure(hass: HomeAssistant, monkeypatch):
     """Configure has a 'check Native port' entry: it shows the answer of the
     checking service and goes back to the menu, changing nothing."""
-    from custom_components.inim_prime.flow import options_flow
+    from custom_components.inim_alarm.flow import options_flow
 
     native_handoff.keep(HOST, 6004, _FakeNativeClient())
     entry = _native_entry(hass)
@@ -222,8 +222,8 @@ async def test_port_check_is_an_entry_of_configure(hass: HomeAssistant, monkeypa
 
 
 def test_port_check_asked_at_first_setup_only():
-    from custom_components.inim_prime.flow.models import ConfigData, NativeConfig
-    from custom_components.inim_prime.flow.schemas import build_connection_schema
+    from custom_components.inim_alarm.flow.models import ConfigData, NativeConfig
+    from custom_components.inim_alarm.flow.schemas import build_connection_schema
 
     data = ConfigData(host = HOST, use_native = True, use_primelan = False,
                       native = NativeConfig(port = 6004, password = "x", use_outer_frame = False, pin = None))

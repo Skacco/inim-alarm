@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from custom_components.inim_prime.adapters import native_adapter as na
-from custom_components.inim_prime.coordinators import base_coordinator as bc
+from custom_components.inim_alarm.adapters import native_adapter as na
+from custom_components.inim_alarm.coordinators import base_coordinator as bc
 
 
 async def _no_sleep(_):
@@ -155,7 +155,7 @@ async def test_second_tap_while_held_is_dropped(monkeypatch):
 def _primelan_adapter(failures: list):
     from aiohttp import ClientConnectorError
     from aiohttp.client_reqrep import ConnectionKey
-    from custom_components.inim_prime.adapters import primelan_adapter as pa
+    from custom_components.inim_alarm.adapters import primelan_adapter as pa
 
     key = ConnectionKey("192.168.1.98", 443, True, None, None, None, None)
     sent = []
@@ -286,7 +286,7 @@ async def test_last_drop_attributes_survive_a_restart(hass):
     restart, until a new drop replaces it."""
     from datetime import datetime, timezone
     from homeassistant.core import State
-    from custom_components.inim_prime.entities.panel import BackendConnectivityBinarySensor
+    from custom_components.inim_alarm.entities.panel import BackendConnectivityBinarySensor
 
     coordinator = _coordinator(hass, [{"zone": "ok"}])
     await coordinator.async_refresh()
@@ -314,7 +314,7 @@ async def test_last_drop_attributes_survive_a_restart(hass):
 
 
 async def test_last_drop_attributes_start_empty_without_a_previous_state(hass):
-    from custom_components.inim_prime.entities.panel import BackendConnectivityBinarySensor
+    from custom_components.inim_alarm.entities.panel import BackendConnectivityBinarySensor
 
     coordinator = _coordinator(hass, [{"zone": "ok"}])
     await coordinator.async_refresh()

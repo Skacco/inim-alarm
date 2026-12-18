@@ -12,7 +12,7 @@ temperature sensor: the panel's own regulation, as set at the keypads.
                     and, from daily / weekly, switches to manual
 
 The daily and weekly programs are attributes and are changed with the
-`inim_prime.set_thermostat_program` action; `inim_prime.set_thermostat_settings`
+`inim_alarm.set_thermostat_program` action; `inim_alarm.set_thermostat_settings`
 changes the season or the manual set point without touching the mode.
 """
 from __future__ import annotations

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace as S
 
-from custom_components.inim_prime.helpers.zone_changes import last_switch
+from custom_components.inim_alarm.helpers.zone_changes import last_switch
 
 
 def _st(state, hour):

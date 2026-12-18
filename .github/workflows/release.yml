@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - custom_components/inim_prime/manifest.json
+      - custom_components/inim_alarm/manifest.json
       - .github/workflows/release.yml
   workflow_dispatch:
     inputs:
@@ -28,7 +28,7 @@ jobs:
 
       - name: Read version
         id: version
-        run: echo "version=$(jq -r .version custom_components/inim_prime/manifest.json)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(jq -r .version custom_components/inim_alarm/manifest.json)" >> "$GITHUB_OUTPUT"
 
       - name: Create release if missing
         env:
@@ -88,11 +88,11 @@ jobs:
           # the download count from it: every release must carry it. It is
           # uploaded only when missing (a new or republished release): replacing
           # it would reset the download count.
-          if ! gh release view "$VERSION" --json assets --jq '.assets[].name' | grep -qx inim_prime.zip; then
-            (cd custom_components/inim_prime && zip -qr "$GITHUB_WORKSPACE/inim_prime.zip" . -x '*__pycache__*')
-            gh release upload "$VERSION" inim_prime.zip
+          if ! gh release view "$VERSION" --json assets --jq '.assets[].name' | grep -qx inim_alarm.zip; then
+            (cd custom_components/inim_alarm && zip -qr "$GITHUB_WORKSPACE/inim_alarm.zip" . -x '*__pycache__*')
+            gh release upload "$VERSION" inim_alarm.zip
           else
-            echo "Release $VERSION already carries inim_prime.zip: left as it is"
+            echo "Release $VERSION already carries inim_alarm.zip: left as it is"
           fi
           # A stable release supersedes the betas: remove them and their tags.
           if [ -z "$PRERELEASE" ]; then

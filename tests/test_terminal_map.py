@@ -3,7 +3,7 @@ import importlib.util
 import pathlib
 
 _spec = importlib.util.spec_from_file_location(
-    "terminal_map", pathlib.Path(__file__).parents[1] / "custom_components/inim_prime/models/terminal_map.py")
+    "terminal_map", pathlib.Path(__file__).parents[1] / "custom_components/inim_alarm/models/terminal_map.py")
 tm = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tm)
 
@@ -46,7 +46,7 @@ def test_board_outputs():
 
 
 def test_zone_positions_follow_the_panel_terminals():
-    from custom_components.inim_prime.models.terminal_map import zone_positions
+    from custom_components.inim_alarm.models.terminal_map import zone_positions
     # a PR060 numbers keypad and double zones its own way: the terminal decides
     pos = zone_positions([(3, 10), (40, 10), (61, 510), (7, 11)])
     assert pos[3].label == "Espans. 01 T01"

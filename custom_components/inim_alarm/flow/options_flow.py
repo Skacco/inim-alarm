@@ -243,7 +243,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
                 "`?ev=alarm&area=<area>`, `?ev=output`."
             ),
             title="INIM Prime - push in tempo reale",
-            notification_id=f"inim_prime_webhook_{self.config_entry.entry_id}",
+            notification_id=f"inim_alarm_webhook_{self.config_entry.entry_id}",
         )
 
     @property

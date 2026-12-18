@@ -7,7 +7,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.inim_prime.const import DOMAIN
+from custom_components.inim_alarm.const import DOMAIN
 from inim.smartliving.const import COMMANDS, MODELS
 from inim.smartliving.protocol import Protocol, checksum
 
@@ -108,7 +108,7 @@ async def _setup(hass: HomeAssistant, panel: FakeSmartLiving, options: dict | No
 
 async def test_config_flow_creates_a_smartliving_entry(hass: HomeAssistant):
     panel = FakeSmartLiving()
-    with _patched(panel), patch("custom_components.inim_prime.async_setup_entry", return_value=True):
+    with _patched(panel), patch("custom_components.inim_alarm.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
         assert result["type"] is FlowResultType.MENU
         # first the panel type: Prime (then how to connect) or SmartLiving
@@ -182,7 +182,7 @@ async def test_zone_exclusion_and_disarm(hass: HomeAssistant):
 
 
 async def test_diagnostics_hide_the_smartliving_serial(hass: HomeAssistant):
-    from custom_components.inim_prime import diagnostics
+    from custom_components.inim_alarm import diagnostics
 
     panel = FakeSmartLiving()
     entry = await _setup(hass, panel)
@@ -246,7 +246,7 @@ async def test_outputs_and_event_log(hass: HomeAssistant):
 async def test_experimental_model_is_flagged_before_creating(hass: HomeAssistant):
     panel = FakeSmartLiving()
     panel.memory[(0, 0x004000)] = b"6.09 10100  "
-    with _patched(panel), patch("custom_components.inim_prime.async_setup_entry", return_value=True):
+    with _patched(panel), patch("custom_components.inim_alarm.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "smartliving"})
         result = await hass.config_entries.flow.async_configure(
@@ -265,7 +265,7 @@ async def test_smartlan_port_reachable_from_the_internet_stops_the_setup(hass: H
     async def exposed(_hass, _server, _port):
         return True
 
-    with _patched(panel), patch("custom_components.inim_prime.flow.config_flow.async_port_reachable", exposed):
+    with _patched(panel), patch("custom_components.inim_alarm.flow.config_flow.async_port_reachable", exposed):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "smartliving"})
         result = await hass.config_entries.flow.async_configure(
@@ -282,7 +282,7 @@ async def test_options_offer_the_smartlan_port_check(hass: HomeAssistant):
     async def closed(_hass, _server, _port):
         return False
 
-    with _patched(panel), patch("custom_components.inim_prime.flow.options_flow.async_port_reachable", closed):
+    with _patched(panel), patch("custom_components.inim_alarm.flow.options_flow.async_port_reachable", closed):
         result = await hass.config_entries.options.async_init(entry.entry_id)
         assert "port_check_smartliving" in result["menu_options"]
         assert "port_check" not in result["menu_options"]

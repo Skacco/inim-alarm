@@ -230,7 +230,7 @@ def setup_cycle_pause(
         " (PrimeLAN too)" if primelan is not None else "",
     )
     task = entry.async_create_background_task(
-        hass, run_cycle_pause(adapter, before, after, primelan), "inim_prime cycle pause",
+        hass, run_cycle_pause(adapter, before, after, primelan), "inim_alarm cycle pause",
     )
 
     def _stop() -> None:
