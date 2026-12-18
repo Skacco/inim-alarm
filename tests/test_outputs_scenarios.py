@@ -358,7 +358,7 @@ async def test_alarm_panel_reports_refused_command(hass: HomeAssistant):
     await _setup(hass, panel, {"disarm": 0, "arm_vacation": 1})
     eid = _eid(hass, "alarm_control_panel", f"{SERIAL}_alarm_panel")
     events = []
-    hass.bus.async_listen("inim_prime_alarm_command_result", lambda e: events.append(e.data))
+    hass.bus.async_listen("inim_alarm_alarm_command_result", lambda e: events.append(e.data))
 
     original = panel.request
 

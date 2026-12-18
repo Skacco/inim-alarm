@@ -591,9 +591,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     debug_services.async_register(hass)
     connection_drops.async_register(hass)
     timer_services.async_register(hass)
-    # inim_prime.* (the domain before 1.7) still answers, for old automations
-    from .migration import async_alias_old_services
-    async_alias_old_services(hass)
     # the port check now runs only in the connection form
     clear_port_exposed_notice(hass, entry.entry_id)
     _setup_realtime_webhook(hass, entry)

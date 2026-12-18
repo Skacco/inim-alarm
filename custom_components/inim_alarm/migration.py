@@ -24,7 +24,7 @@ import os
 from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryDisabler, ConfigEntryState
-from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -182,22 +182,3 @@ def async_check_pending(hass: HomeAssistant) -> None:
     else:
         ir.async_delete_issue(hass, DOMAIN, ISSUE_MIGRATE)
 
-
-@callback
-def async_alias_old_services(hass: HomeAssistant) -> None:
-    """The services also under the old domain, for automations that still call
-    inim_prime.*: each one calls the same service of the new domain. Not done
-    while the old integration itself is loaded (its own services are there)."""
-    if OLD_DOMAIN in hass.config.components:
-        return
-    for name in hass.services.async_services_for_domain(DOMAIN):
-        if hass.services.has_service(OLD_DOMAIN, name):
-            continue
-
-        async def _forward(call: ServiceCall, _name: str = name):
-            return await hass.services.async_call(
-                DOMAIN, _name, dict(call.data), blocking = True,
-                context = call.context, return_response = call.return_response,
-            )
-
-        hass.services.async_register(OLD_DOMAIN, name, _forward, supports_response = SupportsResponse.OPTIONAL)

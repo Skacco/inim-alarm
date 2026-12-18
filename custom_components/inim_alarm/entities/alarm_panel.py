@@ -23,7 +23,7 @@ from ..coordinators import (
     InimPrimePartitionsUpdateCoordinator,
     InimPrimeScenariosUpdateCoordinator,
 )
-from ..const import DOMAIN, OLD_DOMAIN
+from ..const import DOMAIN
 from ..models.partitions import UnifiedArmingStatus, UnifiedPartitionState
 from ..models.zones import UnifiedZoneState
 from ..models.scenarios import current_scenario, scenario_preference
@@ -31,8 +31,6 @@ from ..models.scenarios import current_scenario, scenario_preference
 # Fired when the panel doesn't switch to the requested scenario
 # (typically because some zones are open and not bypassed).
 EVENT_COMMAND_RESULT = f"{DOMAIN}_alarm_command_result"
-# the same event under the domain from before 1.7, for automations that listen to it
-EVENT_COMMAND_RESULT_OLD = f"{OLD_DOMAIN}_alarm_command_result"
 
 _COMMAND_STATE: dict[str, AlarmControlPanelState] = {
     "disarm": AlarmControlPanelState.DISARMED,
@@ -436,8 +434,7 @@ class ScenarioAlarmPanel(
             "success": success,
             "open_zones": [] if success else self._open_zones_for(target),
         }
-        for event in (EVENT_COMMAND_RESULT, EVENT_COMMAND_RESULT_OLD):
-            self.hass.bus.async_fire(event, {"entity_id": self.entity_id, **result})
+        self.hass.bus.async_fire(EVENT_COMMAND_RESULT, {"entity_id": self.entity_id, **result})
         if seq != self._command_seq:
             # A newer command started while this one was finishing: its pending
             # state and direction are not ours to touch.
@@ -1014,8 +1011,7 @@ class HybridAlarmPanel(
             "success": success,
             "open_zones": [] if success else self._open_zones_for(target),
         }
-        for event in (EVENT_COMMAND_RESULT, EVENT_COMMAND_RESULT_OLD):
-            self.hass.bus.async_fire(event, {"entity_id": self.entity_id, **result})
+        self.hass.bus.async_fire(EVENT_COMMAND_RESULT, {"entity_id": self.entity_id, **result})
         if seq != self._command_seq:
             # A newer command started while this one was finishing: its pending
             # state and direction are not ours to touch.

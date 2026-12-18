@@ -17,7 +17,7 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.inim_alarm.const import DOMAIN, OLD_DOMAIN
-from custom_components.inim_alarm.migration import ISSUE_MIGRATE, async_alias_old_services, async_migrate
+from custom_components.inim_alarm.migration import ISSUE_MIGRATE, async_migrate
 
 SERIAL = "MIGRATE01"
 
@@ -113,10 +113,3 @@ async def test_add_integration_offers_the_move_first(hass: HomeAssistant):
     assert not hass.config_entries.async_entries(OLD_DOMAIN)
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MIGRATE) is None
 
-
-async def test_old_services_call_the_new_ones(hass: HomeAssistant):
-    calls = []
-    hass.services.async_register(DOMAIN, "set_timer_schedule", lambda call: calls.append(dict(call.data)))
-    async_alias_old_services(hass)
-    await hass.services.async_call(OLD_DOMAIN, "set_timer_schedule", {"timer": 3}, blocking = True)
-    assert calls == [{"timer": 3}]

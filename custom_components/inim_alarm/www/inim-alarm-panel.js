@@ -2836,10 +2836,7 @@ class InimAlarmPanel extends HTMLElement {
   // folded sections and plan layout follow the HA user on every device (and the app), not only this browser
   _loadUi() {
     this._uiLoaded = true;
-    // (inim_prime_ui: the key before 1.7, read once when the new one is still empty)
-    this._hass.connection.sendMessagePromise({ type: "frontend/get_user_data", key: "inim_alarm_ui" })
-      .then((r) => r?.value ? r : this._hass.connection.sendMessagePromise({ type: "frontend/get_user_data", key: "inim_prime_ui" }))
-      .then((r) => {
+    this._hass.connection.sendMessagePromise({ type: "frontend/get_user_data", key: "inim_alarm_ui" }).then((r) => {
       this._uiReady = true;
       // a choice made while it was loading wins over the stored one
       const pending = this._uiPending;
