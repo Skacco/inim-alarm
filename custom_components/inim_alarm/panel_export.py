@@ -88,10 +88,9 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     # panel info (firmware/model), best effort
     firmware = model = None
     try:
-        native = getattr(gw, "_native", None)
-        client = getattr(native, "_client", None) if native else None
-        firmware = getattr(client, "_firmware", None) or getattr(client, "firmware", None)
-        model = getattr(client, "_model", None) or getattr(client, "model", None)
+        adapter = getattr(gw, "native_adapter", None) or getattr(gw, "smartliving_adapter", None)
+        if adapter is not None:
+            firmware, model = adapter.panel_firmware_and_model
     except Exception:  # noqa: BLE001
         pass
 
@@ -156,13 +155,23 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
             tipo = "—"
             areas_txt = ""
             opt = ""
+            # areas: prefer the integration's own computation (fw-correct); fall back to the mask
+            area_ids = None
+            try:
+                unified = gw.get_zone(zid) if gw else None
+                if unified is not None and getattr(unified, "partitions", None):
+                    area_ids = sorted(unified.partitions)
+            except Exception:  # noqa: BLE001
+                area_ids = None
             if rec:
                 tipo = _ZONE_TYPE.get(rec[4], f"Tipo {rec[4]}")
-                mask = int.from_bytes(rec[0:4], "little")
-                area_names = [parts.get(b, str(b)) for b in range(32) if mask & (1 << b)]
-                areas_txt = ", ".join(area_names)
+                if area_ids is None:
+                    mask = int.from_bytes(rec[0:4], "little")
+                    area_ids = [b for b in range(32) if mask & (1 << b)]
                 if rec[5] & _ZONE_OPT_AUTOEXCLUDE:
                     opt = "  [autoescludibile]"
+            if area_ids is not None:
+                areas_txt = ", ".join(parts.get(b, str(b)) for b in area_ids)
             out.append(f"  {zid:>3}  {label:<20.20} {term:<14.14} {tipo:<12.12} {areas_txt}{opt}")
     except Exception as err:  # noqa: BLE001
         out.append(f"  (non disponibile: {err})")
