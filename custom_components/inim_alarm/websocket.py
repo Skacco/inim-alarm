@@ -1,4 +1,4 @@
-"""Websocket command for the dashboard strategies (inim-prime, inim-allarme,
+"""Websocket command for the dashboard strategies (inim-alarm, inim-allarme,
 inim-terminali, inim-uscite, inim-termostati, inim-radio): which entity plays which part, found by unique id, so the
 generated dashboards keep working when entities are renamed."""
 from __future__ import annotations

@@ -1,11 +1,11 @@
 """Sidebar entries, both optional (integration options, General parameters).
 
-* "Allarme" (url /inim-prime-pannello, on by default): our own panel,
+* "Allarme" (url /inim-alarm, on by default): our own panel,
   www/inim-alarm-panel.js, registered as a custom panel.
-* "Allarme (plancia)" (url /inim-prime, off by default): a Lovelace dashboard
-  whose default content is the ``custom:inim-prime`` strategy. It behaves like
+* "Allarme (plancia)" (url /inim-alarm-plancia, off by default): a Lovelace dashboard
+  whose default content is the ``custom:inim-alarm`` strategy. It behaves like
   a dashboard made by the user in storage mode: "Take control" and edits are
-  saved (in .storage/lovelace.inim_prime: the id from before the rename is kept), so a customised dashboard survives
+  saved (in .storage/lovelace.inim_alarm), so a customised dashboard survives
   restarts.
 
 An entry is shown when at least one loaded config entry wants it. Both are
@@ -28,13 +28,13 @@ from .flow.const import OptionsKey
 
 _LOGGER = logging.getLogger(__name__)
 
-DASHBOARD_URL_PATH = "inim-prime"
+DASHBOARD_URL_PATH = "inim-alarm-plancia"
 DASHBOARD_TITLE = {"it": "Allarme (plancia)", "en": "Alarm (dashboard)"}
 DASHBOARD_ICON = "mdi:view-dashboard-variant"
-DASHBOARD_STORAGE_ID = "inim_prime"
-DEFAULT_DASHBOARD = {"strategy": {"type": "custom:inim-prime"}}
+DASHBOARD_STORAGE_ID = "inim_alarm"
+DEFAULT_DASHBOARD = {"strategy": {"type": "custom:inim-alarm"}}
 
-PANEL_URL_PATH = "inim-prime-pannello"
+PANEL_URL_PATH = "inim-alarm"
 PANEL_TITLE = {"it": "Allarme", "en": "Alarm"}
 PANEL_ICON = "mdi:shield-home"
 # shown instead when something needs a look: alarm memories, faults, tampered terminals

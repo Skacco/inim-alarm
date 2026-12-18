@@ -2836,14 +2836,17 @@ class InimAlarmPanel extends HTMLElement {
   // folded sections and plan layout follow the HA user on every device (and the app), not only this browser
   _loadUi() {
     this._uiLoaded = true;
-    this._hass.connection.sendMessagePromise({ type: "frontend/get_user_data", key: "inim_prime_ui" }).then((r) => {
+    // (inim_prime_ui: the key before 1.7, read once when the new one is still empty)
+    this._hass.connection.sendMessagePromise({ type: "frontend/get_user_data", key: "inim_alarm_ui" })
+      .then((r) => r?.value ? r : this._hass.connection.sendMessagePromise({ type: "frontend/get_user_data", key: "inim_prime_ui" }))
+      .then((r) => {
       this._uiReady = true;
       // a choice made while it was loading wins over the stored one
       const pending = this._uiPending;
       const ui = { ...(r?.value && typeof r.value === "object" ? r.value : {}), ...(pending || {}) };
       this._uiPending = null;
       this._ui = ui;
-      if (pending) this._hass.connection.sendMessagePromise({ type: "frontend/set_user_data", key: "inim_prime_ui", value: ui }).catch(() => {});
+      if (pending) this._hass.connection.sendMessagePromise({ type: "frontend/set_user_data", key: "inim_alarm_ui", value: ui }).catch(() => {});
       SIMPLE_ZONE_ICONS = ui.zoneIcons === "simple";
       if (typeof ui.areasHidden === "boolean") this._areasHidden = ui.areasHidden;
       if (typeof ui.weekHidden === "boolean") this._weekHidden = ui.weekHidden;
@@ -2877,7 +2880,7 @@ class InimAlarmPanel extends HTMLElement {
   _saveUi(key, value) {
     if (!this._uiReady) { this._uiPending = { ...(this._uiPending || {}), [key]: value }; return; }
     this._ui = { ...(this._ui || {}), [key]: value };
-    this._hass?.connection.sendMessagePromise({ type: "frontend/set_user_data", key: "inim_prime_ui", value: this._ui }).catch(() => {});
+    this._hass?.connection.sendMessagePromise({ type: "frontend/set_user_data", key: "inim_alarm_ui", value: this._ui }).catch(() => {});
   }
   // the tab the page opens on, chosen per device in the settings: the Dashboard (default),
   // the last one used, or a given one (e.g. the plan on a wall tablet)
@@ -2899,7 +2902,7 @@ class InimAlarmPanel extends HTMLElement {
     const tab = params.get("tab");
     if (!tab) {
       const start = this._startTab();
-      if (arrived && this._tab !== start && location.pathname.startsWith("/inim-prime")) {
+      if (arrived && this._tab !== start && location.pathname.startsWith("/inim-alarm")) {
         this._tab = start; this._sig = ""; this._maybeRender();
       }
       return;

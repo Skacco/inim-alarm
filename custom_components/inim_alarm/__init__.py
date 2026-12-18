@@ -176,7 +176,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     The browser loads the extra JS only with the page: registered at the end of
     the entry setup (after the panel probes) it could come after Home Assistant
-    already served the frontend, and a plancia with ``custom:inim-prime`` then
+    already served the frontend, and a plancia with ``custom:inim-alarm`` then
     failed with "Timeout waiting for strategy element" until a page reload.
     """
     from .frontend_card import async_register_card
@@ -583,7 +583,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     )
 
     _link_child_devices(hass, entry)
-    # card and dashboard strategies (inim-zone-gauge, custom:inim-prime, ...)
+    # card and dashboard strategies (inim-zone-gauge, custom:inim-alarm, ...)
     from .frontend_card import async_register_card
     from .websocket import async_register as async_register_websocket
     await async_register_card(hass)

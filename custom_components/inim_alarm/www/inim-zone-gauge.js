@@ -10,7 +10,7 @@
  *
  * Dashboard strategies (the dashboard builds itself from the integration):
  *   strategy:                 # whole dashboard: Allarme + Terminali views
- *     type: custom:inim-prime
+ *     type: custom:inim-alarm
  *   views:                    # or a single view inside any dashboard
  *     - strategy:
  *         type: custom:inim-allarme      # or custom:inim-terminali
@@ -818,9 +818,13 @@ for (const [tag, cls] of [
   ["ll-strategy-view-inim-uscite", InimUsciteViewStrategy],
   ["ll-strategy-view-inim-termostati", InimTermostatiViewStrategy],
   ["ll-strategy-view-inim-radio", InimRadioViewStrategy],
-  ["ll-strategy-dashboard-inim-prime", InimPrimeDashboardStrategy],
+  ["ll-strategy-dashboard-inim-alarm", InimPrimeDashboardStrategy],
 ]) {
   if (!customElements.get(tag)) customElements.define(tag, cls);
+}
+// a dashboard of the user's own still on the strategy's name from before 1.7
+if (!customElements.get("ll-strategy-dashboard-inim-prime")) {
+  customElements.define("ll-strategy-dashboard-inim-prime", class extends InimPrimeDashboardStrategy {});
 }
 
 // the alarm card (custom:inim-alarm-card) lives with the sidebar panel's code

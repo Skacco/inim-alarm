@@ -25,7 +25,7 @@ _NOTIFY_STORE = f"{DOMAIN}.notify"
 EVENTS = ("triggered", "armed", "disarmed", "faults")
 _ALARM_KEYS = ("alarm_panel", "alarm_panel_native")
 _FAULT_PREFIX = "panel_system_fault_"
-_PANEL_PATH = "/inim-prime-pannello?tab=allarme"   # a tap on the notification opens the Dashboard tab
+_PANEL_PATH = "/inim-alarm?tab=allarme"   # a tap on the notification opens the Dashboard tab
 _MODES = {
     "armed_away": "Fuori casa", "armed_home": "In casa", "armed_night": "Notte",
     "armed_vacation": "Vacanza", "armed_custom_bypass": "Personalizzato",
@@ -33,7 +33,7 @@ _MODES = {
 _BAD = (None, STATE_UNAVAILABLE, STATE_UNKNOWN)
 # the last alarm of each panel (zones, camera, picture taken when it went off), for the alarm screen
 _LAST_ALARM = f"{DOMAIN}_last_alarm"
-_SHOTS_DIR = "inim_prime_alarm"   # under www/: served as /local/inim_prime_alarm/...
+_SHOTS_DIR = "inim_alarm"   # under www/: served as /local/inim_alarm/...
 _SHOTS_KEEP = 40
 
 

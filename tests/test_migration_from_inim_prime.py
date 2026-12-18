@@ -60,7 +60,8 @@ async def _setup_old_world(hass: HomeAssistant):
         json.dump({"version": 1, "minor_version": 1, "key": f"{OLD_DOMAIN}.favorites",
                    "data": {old.entry_id: ["switch.x"], f"{old.entry_id}:area_colors": {"1": "#fff"}}}, f)
     with open(os.path.join(storage, f"lovelace.{OLD_DOMAIN}"), "w") as f:
-        json.dump({"version": 1, "key": f"lovelace.{OLD_DOMAIN}", "data": {}}, f)
+        json.dump({"version": 1, "key": f"lovelace.{OLD_DOMAIN}",
+                   "data": {"config": {"strategy": {"type": "custom:inim-prime"}}}}, f)
     return old, device, entity
 
 
@@ -91,8 +92,10 @@ async def test_entries_devices_entities_and_stores_move_over(hass: HomeAssistant
         favorites = json.load(f)
     assert favorites["key"] == f"{DOMAIN}.favorites"
     assert favorites["data"] == {new.entry_id: ["switch.x"], f"{new.entry_id}:area_colors": {"1": "#fff"}}
-    import os
-    assert not os.path.exists(f"{storage}/lovelace.{DOMAIN}")          # the dashboard keeps its id
+    with open(f"{storage}/lovelace.{DOMAIN}") as f:                     # the sidebar dashboard
+        dashboard = json.load(f)
+    assert dashboard["key"] == f"lovelace.{DOMAIN}"
+    assert dashboard["data"]["config"]["strategy"]["type"] == "custom:inim-alarm"
 
 
 async def test_add_integration_offers_the_move_first(hass: HomeAssistant):

@@ -33,10 +33,13 @@ from .const import DOMAIN, OLD_DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-# .storage files of the old domain: "inim_prime.<name>" and "inim_prime_<serial>_<name>"
-_STORE_PREFIXES = (f"{OLD_DOMAIN}.", f"{OLD_DOMAIN}_")
-# kept with their old name on purpose (see sidebar.py): the Lovelace dashboard
-_STORE_KEEP = {f"lovelace.{OLD_DOMAIN}"}
+# .storage files of the old domain: "inim_prime.<name>" and "inim_prime_<serial>_<name>",
+# plus the sidebar dashboard ("lovelace.inim_prime", see sidebar.py)
+_STORE_PREFIXES = (f"{OLD_DOMAIN}.", f"{OLD_DOMAIN}_", f"lovelace.{OLD_DOMAIN}")
+# names inside them that changed: the dashboard strategy
+_TEXT_RENAMES = {"custom:inim-prime": "custom:inim-alarm"}
+# alarm snapshots under www/ (alarm_notify.py)
+_OLD_SHOTS, _NEW_SHOTS = "inim_prime_alarm", "inim_alarm"
 
 ISSUE_OLD_FOLDER = "old_folder"
 ISSUE_MIGRATE = "migrate_from_old_domain"
@@ -59,16 +62,16 @@ def _copy_stores(storage: Path, ids: dict[str, str]) -> list[str]:
         return copied
     for path in sorted(storage.iterdir()):
         name = path.name
-        if not path.is_file() or name in _STORE_KEEP or not name.startswith(_STORE_PREFIXES):
+        if not path.is_file() or not name.startswith(_STORE_PREFIXES):
             continue
-        new_name = DOMAIN + name[len(OLD_DOMAIN):]
+        new_name = name.replace(OLD_DOMAIN, DOMAIN, 1)
         for old_id, new_id in ids.items():
             new_name = new_name.replace(old_id, new_id)
         target = storage / new_name
         if target.exists():
             continue                    # already there: never overwritten
         text = path.read_text(encoding = "utf-8")
-        for old_id, new_id in ids.items():
+        for old_id, new_id in {**ids, **_TEXT_RENAMES}.items():
             text = text.replace(old_id, new_id)
         try:
             content = json.loads(text)
@@ -81,6 +84,13 @@ def _copy_stores(storage: Path, ids: dict[str, str]) -> list[str]:
         os.replace(tmp, target)
         copied.append(new_name)
     return copied
+
+
+def _move_shots(www: Path) -> None:
+    """The alarm snapshots folder under its new name (executor)."""
+    old, new = www / _OLD_SHOTS, www / _NEW_SHOTS
+    if old.is_dir() and not new.exists():
+        os.replace(old, new)
 
 
 async def async_migrate(hass: HomeAssistant) -> list[ConfigEntry]:
@@ -136,6 +146,7 @@ async def async_migrate(hass: HomeAssistant) -> list[ConfigEntry]:
         return []
     ids = {old.entry_id: new.entry_id for old, new in moved}
     copied = await hass.async_add_executor_job(_copy_stores, Path(hass.config.path(".storage")), ids)
+    await hass.async_add_executor_job(_move_shots, Path(hass.config.path("www")))
     _LOGGER.info("%s: moved %d entries from %s, stores %s", DOMAIN, len(moved), OLD_DOMAIN, copied)
 
     for old, new in moved:
