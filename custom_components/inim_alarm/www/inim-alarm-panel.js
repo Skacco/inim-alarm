@@ -270,6 +270,7 @@ const EN = {
   "Caricamento…": "Loading…",
   "Impossibile leggere le entità dell'integrazione.": "Cannot read the integration's entities.",
   "Nessuna centrale Inim configurata.": "No Inim panel configured.",
+  "Nessun inserimento configurato. Impostali in Opzioni → Pannello allarme.": "No arming modes configured. Set them in Options → Alarm panel.",
   "Codice per": "Code to",
   "inserire": "arm",
   "disinserire": "disarm",
@@ -3322,12 +3323,13 @@ class InimAlarmPanel extends HTMLElement {
       <div class="actions">
         <button class="act disarm" style="--b:var(--inim-ok)" data-service="alarm_disarm">
           <ha-icon icon="mdi:shield-off-outline"></ha-icon><span>${t("Disinserisci")}</span></button>
-      </div>` : `
+      </div>` : (actions.length ? `
       <div class="actions">
         ${actions.map((a) => `
           <button class="act" style="--b:${a.color}" data-service="${a.service}">
             <ha-icon icon="${a.icon}"></ha-icon><span>${t(a.label)}</span></button>`).join("")}
-      </div>`;
+      </div>` : `
+      <div class="act-hint">${t("Nessun inserimento configurato. Impostali in Opzioni → Pannello allarme.")}</div>`);
     // "da 2 h · Home Assistant": since the last change, and who armed/disarmed (panel log)
     const lastArm = (this._s(p.panel.log_events)?.attributes.events || []).find((e) => /ins/i.test(e.type || ""));
     let who = lastArm ? (lastArm.location || lastArm.agent || "") : "";
@@ -7078,6 +7080,7 @@ const STYLE = `
   @keyframes pulse { 50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--inim-alarm) 25%, transparent); } }
 
   .actions { display: flex; gap: 10px; flex: none; flex-wrap: wrap; }
+  .act-hint { flex: none; max-width: 420px; opacity: .7; font-size: 13px; line-height: 1.35; }
   /* leave room under the GSM badge in the top right corner */
   .hero:has(> .gsm) > .actions { margin-top: 22px; }
   .inimcard.compact .hero > .actions { margin-top: 0; }
