@@ -407,8 +407,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
                 self._data.native = NativeConfig(
                     port = native_conf[DataKey.Native.PORT],
                     password = native_conf[DataKey.Native.PASSWORD],
-                    # With PrimeLAN configured the panel has a PrimeLAN card -> outer frame.
-                    use_outer_frame = True if self._data.use_primelan else native_conf[DataKey.Native.USE_OUTER_FRAME],
+                    use_outer_frame = native_conf[DataKey.Native.USE_OUTER_FRAME],
                     pin = native_conf[DataKey.Native.PIN] if native_conf[DataKey.Native.USE_CUSTOM_PIN] else None,
                     check_port_exposed = bool(native_conf.get(DataKey.Native.CHECK_PORT_EXPOSED)),
                     port_check_server = (native_conf.get(DataKey.Native.PORT_CHECK_SERVER) or "").strip() or None,
@@ -731,8 +730,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
                 self._data.native = NativeConfig(
                     port = native_conf[DataKey.Native.PORT],
                     password = new_password,
-                    # With PrimeLAN configured the panel has a PrimeLAN card -> outer frame.
-                    use_outer_frame = True if self._data.use_primelan else native_conf[DataKey.Native.USE_OUTER_FRAME],
+                    use_outer_frame = native_conf[DataKey.Native.USE_OUTER_FRAME],
                     pin = new_pin,
                     # the port check is an entry of Configure now
                     check_port_exposed = False,

@@ -62,9 +62,9 @@ def build_native_schema(
 ) -> dict:
     """Build the native-protocol connection schema.
 
-    ask_outer_frame=False hides the "Use Outer Frame" field: when PrimeLAN is
-    also configured the panel necessarily has a PrimeLAN card, so the outer
-    frame is always used.
+    ask_outer_frame=False hides the "Use Outer Frame" field. It is shown by
+    default: outer frame depends on the panel's LAN card (PrimeLAN needs it,
+    Primex works without it), so the user chooses it rather than it being forced.
 
     include_host=False is used when the host is asked once at the top
     level and shared with the PrimeLAN section (see build_connection_schema).
@@ -181,7 +181,7 @@ def build_connection_schema(
                 vol.Schema(
                     build_native_schema(
                         require_password = True,
-                        ask_outer_frame = not flow_data.use_primelan,
+                        ask_outer_frame = True,
                         ask_port_check = ask_port_check,
                     )
                 )
@@ -199,7 +199,7 @@ def build_connection_schema(
                         # what was typed. Reconfigure: blank keeps the stored one.
                         require_password = prefill_secrets,
                         current_password = flow_data.native.password if prefill_secrets else None,
-                        ask_outer_frame = not flow_data.use_primelan,
+                        ask_outer_frame = True,
                         ask_port_check = ask_port_check,
                     )
                 )
@@ -441,10 +441,10 @@ def build_general_params_schema(
     )] = TextSelector(TextSelectorConfig(
         type = TextSelectorType.TEXT, autocomplete = "off",
     ))
-    if has_primelan:
+    if has_native or has_primelan:
         # Realtime push is driven by the panel's outbound HTTP ("Gestione Api
-        # Http in uscita"), which is a PrimeLAN Web API feature -- so only offer
-        # it when PrimeLAN is configured.
+        # Http in uscita"): the LAN card can send it with Native alone (e.g. PX
+        # models), so offer it whenever there is a network backend.
         schema[vol.Required(
             OptionsKey.REALTIME_PUSH,
             default = bool(current_options.realtime_push) if current_options else False,
