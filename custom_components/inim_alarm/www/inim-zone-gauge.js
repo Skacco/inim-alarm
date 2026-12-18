@@ -822,10 +822,6 @@ for (const [tag, cls] of [
 ]) {
   if (!customElements.get(tag)) customElements.define(tag, cls);
 }
-// a dashboard of the user's own still on the strategy's name from before 1.7
-if (!customElements.get("ll-strategy-dashboard-inim-prime")) {
-  customElements.define("ll-strategy-dashboard-inim-prime", class extends InimPrimeDashboardStrategy {});
-}
 
 // the alarm card (custom:inim-alarm-card) lives with the sidebar panel's code
 // (through its loader: the same, current version as the panel, never a second older copy)
