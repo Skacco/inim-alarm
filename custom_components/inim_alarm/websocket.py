@@ -619,6 +619,9 @@ async def ws_set_hidden_tabs(hass: HomeAssistant, connection, msg: dict) -> None
 # for a websocket message.
 # ---------------------------------------------------------------------------
 _EXPORT_PREFIXES = (f"{DOMAIN}.", f"{DOMAIN}_", f"lovelace.{DOMAIN}")
+# option keys kept out of the backup (secrets): the alarm PIN. On restore the
+# current entry's value for each is preserved, so a re-entered PIN is not lost.
+_SENSITIVE_OPTION_KEYS = ("alarm_pin",)
 
 
 def _build_backup_zip(storage: str, options: dict, info: dict) -> bytes:
@@ -636,7 +639,8 @@ def _build_backup_zip(storage: str, options: dict, info: dict) -> bytes:
                 if name.startswith(_EXPORT_PREFIXES) and os.path.isfile(path):
                     with open(path, "rb") as fh:
                         zf.writestr(f".storage/{name}", fh.read())
-        zf.writestr("options.json", json.dumps(options, indent = 2, ensure_ascii = False))
+        safe_options = {k: v for k, v in options.items() if k not in _SENSITIVE_OPTION_KEYS}
+        zf.writestr("options.json", json.dumps(safe_options, indent = 2, ensure_ascii = False))
         zf.writestr("backup.json", json.dumps(info, indent = 2, ensure_ascii = False))
     return buf.getvalue()
 
@@ -759,5 +763,10 @@ class InimRestoreView(HomeAssistantView):
             hass.data.pop(key, None)
         options = result.pop("options", None)
         if isinstance(options, dict):
-            hass.config_entries.async_update_entry(entry, options = options)
+            # keep the secrets (PIN) already set on this entry; the backup has none
+            merged = {k: v for k, v in options.items() if k not in _SENSITIVE_OPTION_KEYS}
+            for key in _SENSITIVE_OPTION_KEYS:
+                if key in entry.options:
+                    merged[key] = entry.options[key]
+            hass.config_entries.async_update_entry(entry, options = merged)
         return web.json_response(result)
