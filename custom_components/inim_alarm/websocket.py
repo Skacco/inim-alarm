@@ -665,6 +665,7 @@ class InimBackupView(HomeAssistantView):
         info = {
             "domain": DOMAIN,
             "serial": entry.unique_id,
+            "entry_id": entry.entry_id,
             "title": entry.title,
             "created": dt_util.utcnow().isoformat(),
         }
@@ -685,12 +686,14 @@ class InimBackupView(HomeAssistantView):
         )
 
 
-def _restore_backup_zip(storage: str, raw: bytes) -> dict:
+def _restore_backup_zip(storage: str, raw: bytes, new_entry_id: str) -> dict:
     """Validate the ZIP and write our .storage files back to disk (executor).
 
     Returns {"restored": int, "options": dict|None}. Only files whose basename
     matches this integration's prefixes are written, so a tampered ZIP cannot
-    place a file elsewhere.
+    place a file elsewhere. Stores suffixed with the old entry_id (scenario
+    areas, zone changes) are renamed to the current entry_id, which changes on
+    a reinstall.
     """
     import io  # noqa: PLC0415
     import json  # noqa: PLC0415
@@ -704,6 +707,7 @@ def _restore_backup_zip(storage: str, raw: bytes) -> dict:
             raise ValueError("not an Inim backup (backup.json missing)") from None
         if info.get("domain") != DOMAIN:
             raise ValueError(f"backup is for '{info.get('domain')}', not '{DOMAIN}'")
+        old_entry_id = info.get("entry_id")
         options = None
         try:
             options = json.loads(zf.read("options.json"))
@@ -717,6 +721,8 @@ def _restore_backup_zip(storage: str, raw: bytes) -> dict:
             name = os.path.basename(item)
             if not name or not name.startswith(_EXPORT_PREFIXES):
                 continue
+            if old_entry_id and new_entry_id and old_entry_id in name:
+                name = name.replace(old_entry_id, new_entry_id)
             with open(os.path.join(storage, name), "wb") as fh:
                 fh.write(zf.read(item))
             restored += 1
@@ -748,7 +754,7 @@ class InimRestoreView(HomeAssistantView):
         raw = await request.read()
         try:
             result = await hass.async_add_executor_job(
-                _restore_backup_zip, hass.config.path(".storage"), raw,
+                _restore_backup_zip, hass.config.path(".storage"), raw, entry.entry_id,
             )
         except ValueError as err:
             return web.json_response({"error": str(err)}, status = 400)
