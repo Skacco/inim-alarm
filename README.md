@@ -5,11 +5,11 @@
 ⭐ Se l'integrazione ti è utile, lascia una stella al repository: aiuta altri a trovarla.
 
 > [!TIP]
-> **Pannello Allarme nella barra laterale.** Dopo l'installazione trovi la voce **Allarme** nella barra laterale di Home Assistant: stato e comandi dell'allarme, aree, zone, uscite preferite, termostati, radio, terminali e registro eventi in un'unica pagina, pensata anche per un tablet a parete. Non c'è niente da configurare. → [Pannello Allarme](https://github.com/Skacco/inim-prime#pannello-allarme)
+> **Pannello Allarme nella barra laterale.** Dopo l'installazione trovi la voce **Allarme** nella barra laterale di Home Assistant: stato e comandi dell'allarme, aree, zone, uscite preferite, termostati, radio, terminali e registro eventi in un'unica pagina, pensata anche per un tablet a parete. Non c'è niente da configurare. → [Pannello Allarme](https://github.com/Skacco/inim-alarm#pannello-allarme)
 >
-> Preferisci le card di Home Assistant? C'è anche la **plancia automatica** (`strategy: custom:inim-prime`), da aggiungere alla barra laterale nelle Opzioni. → [Plancia automatica](https://github.com/Skacco/inim-prime#plancia-automatica)
+> Preferisci le card di Home Assistant? C'è anche la **plancia automatica** (`strategy: custom:inim-alarm`), da aggiungere alla barra laterale nelle Opzioni. → [Plancia automatica](https://github.com/Skacco/inim-alarm#plancia-automatica)
 >
-> **Card per le tue plance**, già registrate dall'integrazione: `custom:inim-zone-gauge` (resistenza di un terminale, come il "Tempo reale" di Prime/STUDIO) e `custom:inim-radio-card` (segnale e batteria di un rilevatore radio). → [Terminali](https://github.com/Skacco/inim-prime#terminali-resistenza-in-tempo-reale) · [Radio](https://github.com/Skacco/inim-prime#radio-solo-prime-native)
+> **Card per le tue plance**, già registrate dall'integrazione: `custom:inim-zone-gauge` (resistenza di un terminale, come il "Tempo reale" di Prime/STUDIO) e `custom:inim-radio-card` (segnale e batteria di un rilevatore radio). → [Terminali](https://github.com/Skacco/inim-alarm#terminali-resistenza-in-tempo-reale) · [Radio](https://github.com/Skacco/inim-alarm#radio-solo-prime-native)
 
 # Introduzione
 Questa integrazione personalizzata permette a Home Assistant di comunicare con le centrali di allarme **Inim Prime** e **Inim SmartLiving**.
@@ -80,12 +80,28 @@ Verifica sempre le operazioni critiche direttamente sulla centrale Inim Prime o 
 # Installazione in Home Assistant
 È il modo consigliato perché gestisce gli aggiornamenti. Il negozio delle integrazioni è ormai integrato in Home Assistant (Marketplace), quindi non serve installare altro.
 
-[![Apri in Home Assistant il repository nel Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Skacco&repository=inim-prime&category=integration)
+[![Apri in Home Assistant il repository nel Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Skacco&repository=inim-alarm&category=integration)
 
-Oppure apri il **Marketplace**, cerca `Inim` (trovi **Inim Prime & SmartLiving**), aprila e premi `DOWNLOAD`. Alla **prima installazione non serve riavviare**: puoi aggiungere subito l'integrazione (vedi sotto). Il riavvio viene richiesto solo per gli **aggiornamenti** successivi.
+Oppure apri il **Marketplace**, cerca `Inim` (trovi **Inim Alarm (Prime & SmartLiving)**), aprila e premi `DOWNLOAD`. Alla **prima installazione non serve riavviare**: puoi aggiungere subito l'integrazione (vedi sotto). Il riavvio viene richiesto solo per gli **aggiornamenti** successivi.
+
+## Aggiornare dalla 1.6 o precedenti (inim_prime)
+Dalla 2.0 l'integrazione si chiama **Inim Alarm** e il dominio è `inim_alarm` (prima `inim_prime`). Le centrali non si spostano da sole:
+
+1. Aggiorna dal Marketplace e riavvia Home Assistant.
+2. Vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità (stessi entity_id: storico, plance e automazioni restano), piantine, preferiti e la plancia della barra laterale.
+3. Cancella la cartella `custom_components/inim_prime` e riavvia di nuovo. Dal terminale (app Terminal & SSH):
+   ```
+   rm -r /config/custom_components/inim_prime
+   ```
+
+Da cambiare a mano:
+- le automazioni e gli script che chiamano i servizi `inim_prime.*`: diventano `inim_alarm.*`;
+- l'evento `inim_prime_alarm_command_result`: diventa `inim_alarm_alarm_command_result`;
+- le plance fatte a mano con `strategy: custom:inim-prime`: diventa `custom:inim-alarm`;
+- i link salvati: il pannello `/inim-prime-pannello` diventa `/inim-alarm`, la plancia `/inim-prime` diventa `/inim-alarm-plancia`.
 
 # Configurazione dell'integrazione in Home Assistant
-[![Aggiungi l'integrazione al tuo Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=inim_prime)
+[![Aggiungi l'integrazione al tuo Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=inim_alarm)
 
 Oppure vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim`.
 
@@ -107,7 +123,7 @@ La prima configurazione può richiedere un po': è normale, la centrale Inim Pri
 Al termine vedrai i dispositivi creati dall'integrazione, che puoi rinominare e assegnare a un'Area. Premi `Fine`.
 
 # Riconfigurazione
-Per cambiare host, HTTPS, chiave API, porta/password/PIN o cambiare modalità di integrazione: apri l'integrazione, clicca i tre puntini del dispositivo (nome di default `INIM Prime (numero_di_serie)`) e premi `Riconfigura`.
+Per cambiare host, HTTPS, chiave API, porta/password/PIN o cambiare modalità di integrazione: apri l'integrazione, clicca i tre puntini del dispositivo (nome di default `Inim (numero_di_serie)`) e premi `Riconfigura`.
 
 ## Cambiare la password della connessione Native
 Passare dalla password predefinita a una personale è consigliato, ma va fatto in quest'ordine:
@@ -316,8 +332,8 @@ Nella barra laterale di Home Assistant compare la voce **Allarme**: una pagina u
 
 Le schede sono in alto, come nelle plance di Home Assistant (su telefono solo le icone, con il titolo della scheda sotto). Aprendo la pagina si parte sempre dalla **Dashboard**; la ⚙️ in alto a destra apre le **Impostazioni**.
 
-<img width="900" alt="Pannello Allarme" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-allarme.png" />
-<img width="300" alt="Pannello Allarme su telefono" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-mobile.png" />
+<img width="900" alt="Pannello Allarme" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-allarme.png" />
+<img width="300" alt="Pannello Allarme su telefono" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-mobile.png" />
 
 ### Dashboard
 - **Stato** grande, con da quanto tempo e chi ha inserito o disinserito (l'utente di Home Assistant, oppure la tastiera o il telecomando dal registro della centrale), modello e firmware della centrale, tensione, scenario attivo e, con PrimeLAN, operatore e segnale GSM.
@@ -328,23 +344,23 @@ Le schede sono in alto, come nelle plance di Home Assistant (su telefono solo le
 - **Preferiti**: uscite, tapparelle, termostati e telecamere scelti con la ⭐ nelle altre schede; con *Riordina* li metti nell'ordine che vuoi.
 - **Registro eventi** con icone per tipo e filtro *Tutti / Allarmi*, e sotto il riepilogo degli **ultimi 7 giorni**. Aree, Casa e registro si possono chiudere: la scelta viene ricordata per ogni utente.
 
-<img width="900" alt="Dashboard completa: aree e zone, la Casa 3D con gli altri piani e le telecamere, preferiti, ultimi 7 giorni accanto al registro" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-dashboard-intera.png" />
+<img width="900" alt="Dashboard completa: aree e zone, la Casa 3D con gli altri piani e le telecamere, preferiti, ultimi 7 giorni accanto al registro" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-dashboard-intera.png" />
 
 ### Allarme in corso
 Quando scatta l'allarme il pannello diventa rosso a tutto schermo, con la zona che l'ha fatto scattare, la **telecamera dal vivo** di quella zona (con la foto scattata nel momento dell'allarme) e un grande *Disinserisci*. La stessa schermata compare sopra qualsiasi plancia che contiene una card Inim (vedi [Card per le tue plance](#card-per-le-tue-plance)).
 
-<img width="900" alt="Allarme in corso" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-scattato.png" />
+<img width="900" alt="Allarme in corso" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-scattato.png" />
 
 ### Zone
 Tutte le zone, filtri *Aperte / Escluse / Memorie / Recenti*, da quando sono nello stato attuale, pulsante *Escludi / Includi* con conferma dell'invio.
 
-<img width="900" alt="Scheda Zone" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-zone.png" />
+<img width="900" alt="Scheda Zone" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-zone.png" />
 
 ### Piantina
 Carichi un'immagine per ogni piano (Modifica → *Aggiungi piano*) e trascini le zone e le telecamere al loro posto; le zone si colorano in tempo reale (verde chiusa, rosso aperta, arancione memoria, grigio esclusa). I piani si riordinano con le frecce. Quattro impaginazioni: **un piano**, **uno grande e gli altri piccoli**, **tutti affiancati** e **3D** (piani impilati: tocca un piano per ingrandirlo, pizzica o usa la rotellina per lo zoom).
 
-<img width="900" alt="Piantina" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-piantina.png" />
-<img width="900" alt="Piantina 3D" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-piantina-3d.png" />
+<img width="900" alt="Piantina" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-piantina.png" />
+<img width="900" alt="Piantina 3D" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-piantina-3d.png" />
 
 ### Casa 3D
 La quinta impaginazione della Piantina: la casa in 3D, che giri e ingrandisci col dito o col mouse (due dita, tasto destro, shift o spazio per spostarla; doppio tocco per centrarla). Le stanze diventano rosse quando una zona è aperta, i rilevatori stanno sui muri con il loro fascio (volumetrico, a tenda o esterno), che si ferma a muri, finestre e porte chiuse.
@@ -357,25 +373,25 @@ Con la matita si modifica la casa, piano per piano:
 
 Si parte dalla piantina (*Trasforma in progetto*), importando un progetto **ArchiFacile** o **Sweet Home 3D** (anche senza immagine: dalla scheda Piantina, *Importa progetto* crea un piano per ogni livello) oppure da un foglio bianco (*Disegna da zero*).
 
-<img width="900" alt="Casa 3D" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-casa-3d.png" />
-<img width="900" alt="Modifica della Casa 3D: recinzione, anteprima e legenda" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-casa-editor.png" />
+<img width="900" alt="Casa 3D" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-casa-3d.png" />
+<img width="900" alt="Modifica della Casa 3D: recinzione, anteprima e legenda" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-casa-editor.png" />
 
 ### Uscite e tapparelle
 Tutte le uscite e le tapparelle. Con la ⭐ scegli quali mostrare anche nella Dashboard; con la **manina** scegli quali si comandano **tenendo premuto** (cancelli, porte: evita i tocchi involontari). Le scelte valgono per tutti i dispositivi e le fanno solo gli amministratori.
 
 Le tapparelle mostrano una finestrella con la posizione stimata e "In chiusura… 60%" mentre si muovono (vedi [Tapparelle](#tapparelle)); toccando la finestrella o il nome si aprono i dettagli.
 
-<img width="900" alt="Scheda Uscite" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-uscite.png" />
+<img width="900" alt="Scheda Uscite" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-uscite.png" />
 
 ### Telecamere
 Scegli quali telecamere usare e, con la ⭐, quali mostrare nella Dashboard e nella schermata d'allarme. Per ogni zona puoi indicare **quale telecamera mostrare in caso di allarme**; con *Automatica* usa la più vicina alla zona sulla piantina.
 
-<img width="900" alt="Scheda Telecamere" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-telecamere.png" />
+<img width="900" alt="Scheda Telecamere" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-telecamere.png" />
 
 ### Timer
 I timer della centrale, nel suo ordine, con il badge **Attivo** e l'interruttore per abilitarli. Sul Prime con firmware 4 si modificano anche gli orari: fino a due fasce per giorno, con i pulsanti per copiare un giorno da martedì a venerdì o su tutta la settimana, timer **astronomici** (scostamento in minuti da alba e tramonto) ed **eccezioni** (periodi con orari diversi). *Annulla* ripristina gli orari letti dalla centrale.
 
-<img width="300" alt="Scheda Timer" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-timer.png" />
+<img width="300" alt="Scheda Timer" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-timer.png" />
 
 ### Periferiche
 Solo Prime Native, firmware 4 e 5. Le periferiche del bus come nella pagina Periferiche di Prime/STUDIO: **tastiere**, **espansioni**, **lettori**, **moduli domotici**, **sonde di temperatura**, **sirene** (stati di allarme, guasto, IN e LED, verde quando il LED è acceso), **isolatori** (stato, tensione e corrente) e **Nexus** (segnale, credito, rete). Per ognuna firmware e tensione; in rosso quelle con un problema. Si leggono aprendo la scheda e poi ogni minuto (*Aggiorna* per rileggerle subito); con la ⭐ una periferica compare anche nella Dashboard.
@@ -388,7 +404,7 @@ Solo Prime Native, firmware 4 e 5. Le periferiche del bus come nella pagina Peri
 - **Notifiche** (solo amministratori): per **ogni telefono** con l'app di Home Assistant scegli cosa riceve: *allarme scattato* (notifica critica, suona anche col telefono in silenzioso, con la zona e la foto della telecamera), *allarme inserito*, *allarme disinserito* (con chi l'ha fatto), *guasti e sabotaggi*. Toccando la notifica si apre il pannello sulla Dashboard. *Invia una prova* manda una notifica di test.
 - **Schede visibili** (solo amministratori): quali schede vede ogni persona.
 
-<img width="900" alt="Impostazioni" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-impostazioni.png" />
+<img width="900" alt="Impostazioni" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-impostazioni.png" />
 
 Solo gli amministratori di Home Assistant possono cambiare preferiti, pressione lunga, telecamere, notifiche e piantine; gli altri utenti vedono e comandano.
 
@@ -436,10 +452,10 @@ La card tapparella mostra la posizione stimata e il movimento ("In chiusura… 6
 
 La card allarme (e il pannello) lampeggia in rosso quando l'impianto è inserito; quella compatta, da disinserita, ha un solo pulsante che apre un popup con le modalità (e il tastierino, se serve il PIN). Le uscite comandate con un tocco aprono i dettagli tenendo premuto.
 
-<img width="600" alt="Card compatte" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/card-compatte.png" />
-<img width="700" alt="Stili delle icone: soft, filled, outline" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/card-stili.png" />
-<img width="300" alt="Popup della card allarme" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/card-popup.png" />
-<img width="600" alt="Card a grandezza piena" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/card-grandi.png" />
+<img width="600" alt="Card compatte" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/card-compatte.png" />
+<img width="700" alt="Stili delle icone: soft, filled, outline" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/card-stili.png" />
+<img width="300" alt="Popup della card allarme" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/card-popup.png" />
+<img width="600" alt="Card a grandezza piena" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/card-grandi.png" />
 
 ## Plancia automatica
 L'integrazione può generare da sola la plancia dell'allarme. Non devi scegliere entità né scrivere card: la plancia legge le entità dell'integrazione ogni volta che la apri, quindi resta aggiornata se aggiungi zone o espansioni o se rinomini qualcosa.
@@ -454,19 +470,19 @@ In alternativa, per una plancia tua:
 4. Cancella tutto il contenuto e incolla:
    ```yaml
    strategy:
-     type: custom:inim-prime
+     type: custom:inim-alarm
    ```
 5. **Salva** e chiudi l'editor.
 
 > [!NOTE]
-> Se compare *"Timeout waiting for strategy element ll-strategy-dashboard-inim-prime"*, ricarica la pagina del browser (o chiudi e riapri l'app). Succede solo se la pagina era già aperta quando l'integrazione è stata installata o Home Assistant è stato riavviato: il browser non ha ancora caricato la plancia.
+> Se compare *"Timeout waiting for strategy element ll-strategy-dashboard-inim-alarm"*, ricarica la pagina del browser (o chiudi e riapri l'app). Succede solo se la pagina era già aperta quando l'integrazione è stata installata o Home Assistant è stato riavviato: il browser non ha ancora caricato la plancia.
 
 ### Cosa contiene
 La plancia ha fino a cinque viste, che trovi come icone in alto.
 
 #### Vista Allarme (🛡️, sempre presente)
 
-<img width="900" alt="Plancia automatica, vista Allarme" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/plancia-allarme.png" />
+<img width="900" alt="Plancia automatica, vista Allarme" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/plancia-allarme.png" />
 | Riquadro | Cosa mostra |
 |---|---|
 | **Allarme** | Stato della centrale e pulsanti per inserire nelle modalità che supporta (casa, totale, notte…) e disinserire. Se hai attivato il [pannello con PIN](#pannello-allarme-con-pin-facoltativo-per-un-tablet-a-parete), la plancia usa quello e chiede il PIN. Se è installato card-mod, il riquadro lampeggia in rosso quando l'impianto è inserito. |
@@ -482,22 +498,22 @@ La plancia ha fino a cinque viste, che trovi come icone in alto.
 - **Uscite**: una tile per ogni uscita, in ordine alfabetico (così "Apri sala 1/2", "Apri sala 1/4"… stanno vicine); un tocco la accende o la spegne.
 - **Tapparelle**: una tile per ogni modulo tapparella, con i pulsanti apri / chiudi / stop.
 
-<img width="850" alt="Plancia automatica, vista Uscite" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/plancia-uscite.png" />
+<img width="850" alt="Plancia automatica, vista Uscite" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/plancia-uscite.png" />
 
 #### Vista Radio (📡, solo se ci sono rilevatori radio)
 
-<img width="900" alt="Plancia automatica, vista Radio" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/plancia-radio.png" />
+<img width="900" alt="Plancia automatica, vista Radio" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/plancia-radio.png" />
 Una card per rilevatore con nome della zona, modello, **segnale** (7 barre, come il "x/7" di Prime/STUDIO) e **batteria**: verde se il valore è buono, arancione se è basso (segnale 3, batteria fino al 40%), rosso se è critico (segnale 0–2, batteria fino al 20%). La stessa card si può usare da sola ([vedi sopra](#radio-solo-prime-native)).
 
 #### Vista Termostati (🌡️, solo se la centrale ha termostati)
 - **Temperature**: una tile per ogni termostato con la temperatura attuale.
 - **Ultime 24 ore**: il grafico delle temperature di tutti i termostati.
 
-<img width="900" alt="Plancia automatica, vista Termostati" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/plancia-termostati.png" />
+<img width="900" alt="Plancia automatica, vista Termostati" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/plancia-termostati.png" />
 
 #### Vista Terminali (〰️, solo con la lettura delle resistenze attiva)
 
-<img width="900" alt="Plancia automatica, vista Terminali" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/plancia-terminali.png" />
+<img width="900" alt="Plancia automatica, vista Terminali" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/plancia-terminali.png" />
 In alto la tabella **Terminali non a riposo**: zona, terminale fisico e stato di ogni linea che non è a riposo (scuri e finestre aperti, volumetrici in allarme, corti, tagli). Se è tutto a posto c'è "✅ Tutti i terminali a riposo".
 
 Sotto, una card per ogni terminale, raggruppate per **Centrale** ed **Espansione 01, 02…** nell'ordine dei morsetti. Ogni card è la barra del "Tempo reale" di Prime/STUDIO:
@@ -528,7 +544,7 @@ views:
 ### Opzioni (facoltative)
 ```yaml
 strategy:
-  type: custom:inim-prime
+  type: custom:inim-alarm
   compact: false       # card dei terminali grandi (default: compatte)
   entry_id: 01ABC...   # solo con più centrali: quale usare
 ```
@@ -538,17 +554,17 @@ Per personalizzarla a mano: *⋮ → Prendi il controllo*. La plancia diventa no
 ## Timer
 Device unico con i timer della centrale: un binary sensor "attivo" e uno switch "abilitato" per ciascuno (su SmartLiving l'abilitazione è un binary sensor, in sola lettura). Creato **solo se la centrale ha dei timer** (come Termostati, Tapparelle e Uscite).
 
-Sul Prime con firmware 4 gli orari si modificano dalla scheda **Timer** del pannello o con l'azione `inim_prime.set_timer_schedule`: timer, giorni, fasce `HH:MM-HH:MM` (fino a due), abilitato, tipo (*ordinario* o *astronomico* con gli scostamenti da tramonto e alba) ed eccezioni `gg/mm-gg/mm HH:MM-HH:MM` (fino a 15). Scrive solo i dati indicati e li rilegge dalla centrale.
+Sul Prime con firmware 4 gli orari si modificano dalla scheda **Timer** del pannello o con l'azione `inim_alarm.set_timer_schedule`: timer, giorni, fasce `HH:MM-HH:MM` (fino a due), abilitato, tipo (*ordinario* o *astronomico* con gli scostamenti da tramonto e alba) ed eccezioni `gg/mm-gg/mm HH:MM-HH:MM` (fino a 15). Scrive solo i dati indicati e li rilegge dalla centrale.
 
 ## GSM
 Operatore, Potenza segnale, Credito, Tensione alimentazione. Con il Nexus si leggono anche in Native, senza PrimeLAN, e su SmartLiving 10100.
 
 # Azioni
-## Cadute di connessione (`inim_prime.connection_drops`)
+## Cadute di connessione (`inim_alarm.connection_drops`)
 Elenca le cadute di connessione con la centrale registrate nello storico di Home Assistant, dalla più recente. Si lancia da **Strumenti per sviluppatori → Azioni**. Un solo campo, facoltativo: **Giorni** (1-365), quanto indietro guardare. Vuoto: 1 giorno.
 
 ```yaml
-action: inim_prime.connection_drops
+action: inim_alarm.connection_drops
 data:
   days: 2
 ```
@@ -569,19 +585,19 @@ La card **Markdown** integrata può mostrare il registro come tabella leggendo l
 type: markdown
 title: Registro centrale
 entity_id:
-  - event.inim_prime_panel_log_events
+  - event.inim_alarm_panel_log_events
 content: >
   | Ora | Evento | Chi | Come |
 
   |---|---|---|---|
 
-  {% for e in state_attr('event.inim_prime_panel_log_events', 'events') or [] -%}
+  {% for e in state_attr('event.inim_alarm_panel_log_events', 'events') or [] -%}
 
   | {{ as_timestamp(e.timestamp) | timestamp_custom('%d/%m %H:%M:%S') }} | {{ e.type }} | {{ e.location or '' }} | {{ e.agent or '' }} |
 
   {% endfor %}
 ```
-Sostituisci `event.inim_prime_panel_log_events` con l'id dell'entità evento della tua centrale. L'attributo `events` contiene gli ultimi eventi, ciascuno con `timestamp`, `type`, `location` e `agent`; adatta colonne e formato data a piacere. Per la larghezza intera usa una vista di tipo **Pannello**.
+Sostituisci `event.inim_alarm_panel_log_events` con l'id dell'entità evento della tua centrale. L'attributo `events` contiene gli ultimi eventi, ciascuno con `timestamp`, `type`, `location` e `agent`; adatta colonne e formato data a piacere. Per la larghezza intera usa una vista di tipo **Pannello**.
 
 ### Registro in un box con scroll (card-mod)
 Il registro può diventare lungo e "spaginare" la vista. Per racchiuderlo in un **box ad altezza fissa con scroll interno** (titolo fermo, tabella che scorre) usa [card-mod](https://github.com/thomasloven/lovelace-card-mod) (installabile da HACS). Stessa card Markdown di sopra, con `grid_options` e `card_mod` aggiunti:
@@ -589,13 +605,13 @@ Il registro può diventare lungo e "spaginare" la vista. Per racchiuderlo in un 
 type: markdown
 title: Registro centrale
 entity_id:
-  - event.inim_prime_panel_log_events
+  - event.inim_alarm_panel_log_events
 content: >
   | Ora | Evento | Chi | Come |
 
   |---|---|---|---|
 
-  {% for e in state_attr('event.inim_prime_panel_log_events', 'events') or [] -%}
+  {% for e in state_attr('event.inim_alarm_panel_log_events', 'events') or [] -%}
 
   | {{ as_timestamp(e.timestamp) | timestamp_custom('%d/%m %H:%M:%S') }} | {{ e.type }} | {{ e.location or '' }} | {{ e.agent or '' }} |
 

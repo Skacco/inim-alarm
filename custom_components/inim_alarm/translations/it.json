@@ -287,7 +287,7 @@
       },
       "migrate": {
         "title": "Sposta dalla versione precedente",
-        "description": "Dalla 2.0 l'integrazione si chiama Inim Alarm (dominio inim_alarm, prima inim_prime). Centrali da spostare: {panels}.\n\nVengono spostati configurazione, opzioni, dispositivi ed entità (stessi entity_id: storico, plance e automazioni restano), piantine e preferiti. Le automazioni che chiamano i servizi inim_prime.* vanno cambiate in inim_alarm.*.\n\nDopo, cancella la cartella custom_components/inim_prime e riavvia Home Assistant."
+        "description": "Dalla 2.0 l'integrazione si chiama Inim Alarm. Centrali da spostare: {panels}.\n\nVengono spostati configurazione, opzioni, dispositivi ed entità (stessi entity_id: storico, plance e automazioni restano), piantine e preferiti. Le automazioni che chiamano i servizi inim_prime.* vanno cambiate in inim_alarm.*.\n\nDopo, cancella la cartella custom_components/inim_prime e riavvia Home Assistant."
       }
     },
     "error": {
@@ -814,7 +814,7 @@
     },
     "old_folder": {
       "title": "Cancella la vecchia cartella inim_prime",
-      "description": "La cartella {folder} della versione precedente è ancora presente. Cancellala e riavvia Home Assistant: finché c'è, Home Assistant carica anche la vecchia integrazione."
+      "description": "La cartella {folder} della versione precedente è ancora presente: finché c'è, Home Assistant carica anche la vecchia integrazione. Cancellala e riavvia Home Assistant.\n\nDal terminale (app Terminal & SSH):\n\n`rm -r {folder}`"
     },
     "migrate_from_old_domain": {
       "title": "Centrali da spostare in Inim Alarm",

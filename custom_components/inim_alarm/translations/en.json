@@ -287,7 +287,7 @@
       },
       "migrate": {
         "title": "Move from the previous version",
-        "description": "From 2.0 the integration is called Inim Alarm (domain inim_alarm, previously inim_prime). Panels to move: {panels}.\n\nConfiguration, options, devices and entities (same entity_ids: history, dashboards and automations stay), floor plans and favorites are moved. Automations calling the inim_prime.* services must be changed to inim_alarm.*.\n\nAfterwards delete the custom_components/inim_prime folder and restart Home Assistant."
+        "description": "From 2.0 the integration is called Inim Alarm. Panels to move: {panels}.\n\nConfiguration, options, devices and entities (same entity_ids: history, dashboards and automations stay), floor plans and favorites are moved. Automations calling the inim_prime.* services must be changed to inim_alarm.*.\n\nAfterwards delete the custom_components/inim_prime folder and restart Home Assistant."
       }
     },
     "error": {
@@ -814,7 +814,7 @@
     },
     "old_folder": {
       "title": "Delete the old inim_prime folder",
-      "description": "The folder {folder} of the previous version is still there. Delete it and restart Home Assistant: while it is there, Home Assistant also loads the old integration."
+      "description": "The {folder} folder of the previous version is still there: while it is, Home Assistant also loads the old integration. Delete it and restart Home Assistant.\n\nFrom the terminal (Terminal & SSH app):\n\n`rm -r {folder}`"
     },
     "migrate_from_old_domain": {
       "title": "Panels to move to Inim Alarm",

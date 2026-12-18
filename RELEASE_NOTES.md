@@ -1,3 +1,27 @@
+## Novità 2.0.0
+
+**L'integrazione ora si chiama Inim Alarm.** Il repository è diventato `Skacco/inim-alarm` (il vecchio indirizzo funziona ancora) e il dominio è `inim_alarm`, prima `inim_prime`. Il nome nuovo vale per tutte le centrali, Prime e SmartLiving.
+
+### Cosa fare per aggiornare
+
+1. Aggiorna dal Marketplace e riavvia Home Assistant.
+2. Vai in `Impostazioni` → `Dispositivi e servizi` → `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi ed entità, con gli stessi entity_id, quindi storico, plance e automazioni restano. Vengono spostati anche piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
+3. Cancella la cartella `custom_components/inim_prime` e riavvia di nuovo. Finché la cartella c'è, in **Riparazioni** compare un avviso. Dal terminale (app Terminal & SSH):
+   ```
+   rm -r /config/custom_components/inim_prime
+   ```
+
+### Da cambiare a mano
+
+- Le automazioni e gli script che chiamano i servizi `inim_prime.*`: diventano `inim_alarm.*`.
+- L'evento `inim_prime_alarm_command_result`: diventa `inim_alarm_alarm_command_result`.
+- Le plance fatte a mano con `strategy: custom:inim-prime`: diventa `custom:inim-alarm`.
+- I link salvati, per esempio sul tablet a parete: il pannello `/inim-prime-pannello` diventa `/inim-alarm` e la plancia `/inim-prime` diventa `/inim-alarm-plancia`.
+
+Le card (`inim-alarm-card`, `inim-zone-gauge`, ecc.) non cambiano.
+
+È una beta (2.0.0b1): per installarla in HACS attiva *Mostra versioni beta* nell'integrazione.
+
 ## Novità 1.6.0
 
 - **Pannello Allarme**: nuova voce **Allarme** nella barra laterale, una pagina fatta apposta per l'allarme che segue il tema di Home Assistant e va bene su computer, telefono e tablet a parete. Schede **Dashboard**, **Zone**, **Piantina**, **Uscite**, **Termostati**, **Timer**, **Periferiche**, **Telecamere**, **Radio**, **Terminali** e **Impostazioni**. Si nasconde o si rinomina in *Parametri generali*. [Dettagli nel README](https://github.com/Skacco/inim-prime/blob/1.6.0b16/README.md#pannello-allarme).

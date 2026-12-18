@@ -5,11 +5,11 @@
 ⭐ If you find this integration useful, star the repository: it helps others find it.
 
 > [!TIP]
-> **Alarm panel in the sidebar.** After installing, you'll find **Alarm** in the Home Assistant sidebar: alarm status and commands, areas, zones, favourite outputs, thermostats, radio, terminals and event log on a single page, made for wall tablets too. Nothing to configure. → [Alarm panel](https://github.com/Skacco/inim-prime/blob/main/README.en.md#alarm-panel-sidebar)
+> **Alarm panel in the sidebar.** After installing, you'll find **Alarm** in the Home Assistant sidebar: alarm status and commands, areas, zones, favourite outputs, thermostats, radio, terminals and event log on a single page, made for wall tablets too. Nothing to configure. → [Alarm panel](https://github.com/Skacco/inim-alarm/blob/main/README.en.md#alarm-panel-sidebar)
 >
-> Prefer Home Assistant cards? There's also the **automatic dashboard** (`strategy: custom:inim-prime`), which can be added to the sidebar in the Options.
+> Prefer Home Assistant cards? There's also the **automatic dashboard** (`strategy: custom:inim-alarm`), which can be added to the sidebar in the Options.
 >
-> **Cards for your own dashboards**, registered by the integration: `custom:inim-zone-gauge` (a terminal's resistance, like Prime/STUDIO's "Tempo reale") and `custom:inim-radio-card` (signal and battery of a wireless detector). → [Terminals](https://github.com/Skacco/inim-prime#terminali-resistenza-in-tempo-reale) · [Wireless](https://github.com/Skacco/inim-prime#radio-solo-prime-native) (Italian README)
+> **Cards for your own dashboards**, registered by the integration: `custom:inim-zone-gauge` (a terminal's resistance, like Prime/STUDIO's "Tempo reale") and `custom:inim-radio-card` (signal and battery of a wireless detector). → [Terminals](https://github.com/Skacco/inim-alarm#terminali-resistenza-in-tempo-reale) · [Wireless](https://github.com/Skacco/inim-alarm#radio-solo-prime-native) (Italian README)
 
 # Introduction
 This custom integration lets Home Assistant communicate with **Inim Prime** and **Inim SmartLiving** alarm panels.
@@ -75,12 +75,28 @@ Always verify critical operations directly on the Inim Prime panel or through th
 # Installation in Home Assistant
 This is the recommended way because it handles updates. The integrations store is now built into Home Assistant (Marketplace), so there is nothing else to install.
 
-[![Open this repository in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Skacco&repository=inim-prime&category=integration)
+[![Open this repository in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Skacco&repository=inim-alarm&category=integration)
 
-Or open the **Marketplace**, search for `Inim` (you'll find **Inim Prime & SmartLiving**), open it and press `DOWNLOAD`. On the **first install no restart is needed**: you can add the integration right away (see below). A restart is only required for later **updates**.
+Or open the **Marketplace**, search for `Inim` (you'll find **Inim Alarm (Prime & SmartLiving)**), open it and press `DOWNLOAD`. On the **first install no restart is needed**: you can add the integration right away (see below). A restart is only required for later **updates**.
+
+## Upgrading from 1.6 or earlier (inim_prime)
+From 2.0 the integration is called **Inim Alarm** and its domain is `inim_alarm` (previously `inim_prime`). Panels are not moved by themselves:
+
+1. Update from the Marketplace and restart Home Assistant.
+2. Go to `Settings` → `Devices & services` → `Add integration`, search for `Inim Alarm` and choose **Move the panels from the previous version**. Configuration, options, devices, entities (same entity_ids: history, dashboards and automations stay), floor plans, favourites and the sidebar dashboard are moved.
+3. Delete the `custom_components/inim_prime` folder and restart again. From the terminal (Terminal & SSH app):
+   ```
+   rm -r /config/custom_components/inim_prime
+   ```
+
+To change by hand:
+- automations and scripts calling the `inim_prime.*` services: they become `inim_alarm.*`;
+- the `inim_prime_alarm_command_result` event: it becomes `inim_alarm_alarm_command_result`;
+- hand-made dashboards with `strategy: custom:inim-prime`: it becomes `custom:inim-alarm`;
+- saved links: the panel `/inim-prime-pannello` becomes `/inim-alarm`, the dashboard `/inim-prime` becomes `/inim-alarm-plancia`.
 
 # Integration setup in Home Assistant
-[![Add the integration to your Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=inim_prime)
+[![Add the integration to your Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=inim_alarm)
 
 Or go to `Settings` → `Devices & services` → `Add integration`, search for `Inim`.
 
@@ -102,7 +118,7 @@ The first setup can take a while: that is normal, the Inim Prime panel is not ve
 At the end you will see the devices created by the integration, which you can rename and assign to an Area. Press `Finish`.
 
 # Reconfiguration
-To change host, HTTPS, API key, port/password/PIN or to change the integration mode: open the integration, click the three dots on the device (default name `INIM Prime (serial_number)`) and press `Reconfigure`.
+To change host, HTTPS, API key, port/password/PIN or to change the integration mode: open the integration, click the three dots on the device (default name `Inim (serial_number)`) and press `Reconfigure`.
 
 ## Changing the Native connection password
 Moving from the default password to your own is recommended, but do it in this order:
@@ -194,7 +210,7 @@ It helps to give these outputs recognisable names (e.g. "Open living room blind"
 **Movement.** The module doesn't report its position: after each command Home Assistant simulates the travel (17 s up, 16.5 s down, proportional for 1/4 · 1/2 · 3/4), so the shutter shows *Opening / Closing* and its position moves until it gets there. After a restart the position is unknown until the first command.
 
 ## Sidebar
-Two switches in *General parameters*: **Show the Alarm panel in the sidebar** (on by default) and **Also show the automatic dashboard in the sidebar** (off by default; the dashboard made of Home Assistant cards, `strategy: custom:inim-prime`, shown as *Alarm (dashboard)*). **Name in the sidebar** sets the panel entry's name (empty: *Alarm*).
+Two switches in *General parameters*: **Show the Alarm panel in the sidebar** (on by default) and **Also show the automatic dashboard in the sidebar** (off by default; the dashboard made of Home Assistant cards, `strategy: custom:inim-alarm`, shown as *Alarm (dashboard)*). **Name in the sidebar** sets the panel entry's name (empty: *Alarm*).
 
 ## Hide unused areas
 Hides the areas never named on the panel (with the default name like `AREA 013`) and their entities.
@@ -274,8 +290,8 @@ The **Alarm** entry in the sidebar is a single page made for the alarm. It follo
 
 Tabs sit at the top, like Home Assistant dashboards (icons only on a phone, with the tab title below). The page always opens on the **Dashboard**; the ⚙️ at the top right opens **Settings**.
 
-<img width="900" alt="Alarm panel" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-allarme-en.png" />
-<img width="300" alt="Alarm panel on a phone" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-mobile-en.png" />
+<img width="900" alt="Alarm panel" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-allarme-en.png" />
+<img width="300" alt="Alarm panel on a phone" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-mobile-en.png" />
 
 - **Dashboard**: large status with since when and who armed/disarmed (the Home Assistant user, or the keypad/remote from the panel log), panel model and firmware, voltage, active scenario and, with PrimeLAN, GSM operator and signal; Away / Home / Night / Vacation buttons, **held** to confirm (a keypad when the alarm panel has a PIN); areas, open zones, memories, bypassed zones and faults two per row; the **House 3D** of the chosen floor with the other floors small beside it and the favourite cameras; favourite outputs, shutters, thermostats and cameras (*Reorder* sets their order); event log with an *All / Alarms* filter and the **last 7 days** under it. Areas, House and log can be folded, remembered per user.
 - **Alarm going off**: the panel turns red full screen with the zone, the **live camera** of that zone (plus the snapshot taken at the alarm) and a big *Disarm*. The same screen shows up over any dashboard holding an Inim card.
@@ -289,12 +305,12 @@ Tabs sit at the top, like Home Assistant dashboards (icons only on a phone, with
 
 Only Home Assistant admins can change favourites, long press, cameras, notifications and floor plans. On a wall tablet, the panel goes back to the Dashboard after 2 minutes without touches.
 
-<img width="900" alt="Alarm going off" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-scattato.png" />
-<img width="900" alt="3D floor plan" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-piantina-3d.png" />
-<img width="900" alt="House 3D" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-casa-3d.png" />
-<img width="900" alt="Editing the House 3D: fence, preview and legend" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-casa-editor.png" />
-<img width="900" alt="Cameras tab" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-telecamere.png" />
-<img width="900" alt="Full Dashboard with favourite cameras" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/pannello-dashboard-intera.png" />
+<img width="900" alt="Alarm going off" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-scattato.png" />
+<img width="900" alt="3D floor plan" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-piantina-3d.png" />
+<img width="900" alt="House 3D" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-casa-3d.png" />
+<img width="900" alt="Editing the House 3D: fence, preview and legend" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-casa-editor.png" />
+<img width="900" alt="Cameras tab" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-telecamere.png" />
+<img width="900" alt="Full Dashboard with favourite cameras" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-dashboard-intera.png" />
 
 ### Cards for your dashboards
 The integration registers these cards (no resource to add):
@@ -338,15 +354,15 @@ The shutter card shows the estimated position and the movement ("Closing… 60%"
 
 The alarm card (and the panel) blinks red while armed; when disarmed the compact one has a single button opening a popup with the modes (and the keypad when a PIN is needed). Outputs switched with a tap open their details with a long press.
 
-<img width="600" alt="Compact cards" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/card-compatte.png" />
-<img width="700" alt="Icon styles: soft, filled, outline" src="https://raw.githubusercontent.com/Skacco/inim-prime/main/docs/card-stili.png" />
+<img width="600" alt="Compact cards" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/card-compatte.png" />
+<img width="700" alt="Icon styles: soft, filled, outline" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/card-stili.png" />
 
 # Actions
-## Connection drops (`inim_prime.connection_drops`)
+## Connection drops (`inim_alarm.connection_drops`)
 Lists the connection drops recorded in Home Assistant's history, newest first. Run it from **Developer tools → Actions**. One optional field: **Days** (1-365), how far back to look. Empty: 1 day.
 
 ```yaml
-action: inim_prime.connection_drops
+action: inim_alarm.connection_drops
 data:
   days: 2
 ```
@@ -367,19 +383,19 @@ The built-in **Markdown** card can show the log as a table by reading the `event
 type: markdown
 title: Panel log
 entity_id:
-  - event.inim_prime_panel_log_events
+  - event.inim_alarm_panel_log_events
 content: >
   | Time | Event | Who | How |
 
   |---|---|---|---|
 
-  {% for e in state_attr('event.inim_prime_panel_log_events', 'events') or [] -%}
+  {% for e in state_attr('event.inim_alarm_panel_log_events', 'events') or [] -%}
 
   | {{ as_timestamp(e.timestamp) | timestamp_custom('%d/%m %H:%M:%S') }} | {{ e.type }} | {{ e.location or '' }} | {{ e.agent or '' }} |
 
   {% endfor %}
 ```
-Replace `event.inim_prime_panel_log_events` with the id of your panel's event entity. The `events` attribute holds the latest events, each with `timestamp`, `type`, `location` and `agent`; adapt columns and date format as you like. For full width use a **Panel** type view.
+Replace `event.inim_alarm_panel_log_events` with the id of your panel's event entity. The `events` attribute holds the latest events, each with `timestamp`, `type`, `location` and `agent`; adapt columns and date format as you like. For full width use a **Panel** type view.
 
 ### Log in a scrolling box (card-mod)
 The log can get long and stretch the view. To wrap it in a **fixed-height box with internal scrolling** (fixed title, scrolling table) use [card-mod](https://github.com/thomasloven/lovelace-card-mod) (installable from HACS). Same Markdown card as above, with `grid_options` and `card_mod` added:
@@ -387,13 +403,13 @@ The log can get long and stretch the view. To wrap it in a **fixed-height box wi
 type: markdown
 title: Panel log
 entity_id:
-  - event.inim_prime_panel_log_events
+  - event.inim_alarm_panel_log_events
 content: >
   | Time | Event | Who | How |
 
   |---|---|---|---|
 
-  {% for e in state_attr('event.inim_prime_panel_log_events', 'events') or [] -%}
+  {% for e in state_attr('event.inim_alarm_panel_log_events', 'events') or [] -%}
 
   | {{ as_timestamp(e.timestamp) | timestamp_custom('%d/%m %H:%M:%S') }} | {{ e.type }} | {{ e.location or '' }} | {{ e.agent or '' }} |
 
