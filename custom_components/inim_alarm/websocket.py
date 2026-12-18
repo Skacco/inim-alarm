@@ -8,11 +8,13 @@ import re
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
+from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from .models.terminal_map import output_position, terminal_position, zone_positions
 from .const import DOMAIN
@@ -85,6 +87,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_refresh_status)
     websocket_api.async_register_command(hass, ws_icons)
     websocket_api.async_register_command(hass, ws_set_icon)
+    hass.http.register_view(InimBackupView())
+    hass.http.register_view(InimRestoreView())
 
     @callback
     def _listener(event: Event) -> None:
@@ -604,3 +608,156 @@ async def ws_set_hidden_tabs(hass: HomeAssistant, connection, msg: dict) -> None
     fav["data"][f"{msg['entry_id']}:hidden_tabs"] = hidden
     await fav["store"].async_save(fav["data"])
     connection.send_result(msg["id"], {"hidden_tabs": hidden})
+
+
+# ---------------------------------------------------------------------------
+# Backup export: a ZIP of the integration's Home Assistant data (floor plans,
+# favourites, colours, cameras, the sidebar dashboard and the config-entry
+# options), so it can be restored after a reinstall. It never includes the
+# panel password (that is in the entry data, which is left out). Served over
+# HTTP (not the websocket) because floor-plan images make the file too large
+# for a websocket message.
+# ---------------------------------------------------------------------------
+_EXPORT_PREFIXES = (f"{DOMAIN}.", f"{DOMAIN}_", f"lovelace.{DOMAIN}")
+
+
+def _build_backup_zip(storage: str, options: dict, info: dict) -> bytes:
+    """Zip every .storage file of this integration plus its options (executor)."""
+    import io  # noqa: PLC0415
+    import json  # noqa: PLC0415
+    import os  # noqa: PLC0415
+    import zipfile  # noqa: PLC0415
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        if os.path.isdir(storage):
+            for name in sorted(os.listdir(storage)):
+                path = os.path.join(storage, name)
+                if name.startswith(_EXPORT_PREFIXES) and os.path.isfile(path):
+                    with open(path, "rb") as fh:
+                        zf.writestr(f".storage/{name}", fh.read())
+        zf.writestr("options.json", json.dumps(options, indent = 2, ensure_ascii = False))
+        zf.writestr("backup.json", json.dumps(info, indent = 2, ensure_ascii = False))
+    return buf.getvalue()
+
+
+class InimBackupView(HomeAssistantView):
+    """Download the integration's backup ZIP (administrators only)."""
+
+    url = f"/api/{DOMAIN}/backup/{{entry_id}}"
+    name = f"api:{DOMAIN}:backup"
+    requires_auth = True
+
+    async def get(self, request, entry_id: str):
+        from aiohttp import web  # noqa: PLC0415
+
+        hass = request.app["hass"]
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return web.Response(status = 403)
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.domain != DOMAIN:
+            return web.Response(status = 404)
+        info = {
+            "domain": DOMAIN,
+            "serial": entry.unique_id,
+            "title": entry.title,
+            "created": dt_util.utcnow().isoformat(),
+        }
+        try:
+            data = await hass.async_add_executor_job(
+                _build_backup_zip, hass.config.path(".storage"), dict(entry.options), info,
+            )
+        except Exception as err:  # noqa: BLE001 - reported to the caller
+            _LOGGER.error("%s: backup export failed: %r", DOMAIN, err)
+            return web.Response(status = 500)
+        serial = entry.unique_id or entry.entry_id
+        return web.Response(
+            body = data,
+            headers = {
+                "Content-Type": "application/zip",
+                "Content-Disposition": f'attachment; filename="inim-backup-{serial}.zip"',
+            },
+        )
+
+
+def _restore_backup_zip(storage: str, raw: bytes) -> dict:
+    """Validate the ZIP and write our .storage files back to disk (executor).
+
+    Returns {"restored": int, "options": dict|None}. Only files whose basename
+    matches this integration's prefixes are written, so a tampered ZIP cannot
+    place a file elsewhere.
+    """
+    import io  # noqa: PLC0415
+    import json  # noqa: PLC0415
+    import os  # noqa: PLC0415
+    import zipfile  # noqa: PLC0415
+
+    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+        try:
+            info = json.loads(zf.read("backup.json"))
+        except KeyError:
+            raise ValueError("not an Inim backup (backup.json missing)") from None
+        if info.get("domain") != DOMAIN:
+            raise ValueError(f"backup is for '{info.get('domain')}', not '{DOMAIN}'")
+        options = None
+        try:
+            options = json.loads(zf.read("options.json"))
+        except KeyError:
+            pass
+        os.makedirs(storage, exist_ok = True)
+        restored = 0
+        for item in zf.namelist():
+            if not item.startswith(".storage/") or item.endswith("/"):
+                continue
+            name = os.path.basename(item)
+            if not name or not name.startswith(_EXPORT_PREFIXES):
+                continue
+            with open(os.path.join(storage, name), "wb") as fh:
+                fh.write(zf.read(item))
+            restored += 1
+    return {"restored": restored, "options": options}
+
+
+class InimRestoreView(HomeAssistantView):
+    """Restore the integration's backup ZIP (administrators only).
+
+    Writes the .storage files back and updates the entry options. A restart is
+    required afterwards so Home Assistant reloads the floor plans, favourites
+    and dashboard from disk.
+    """
+
+    url = f"/api/{DOMAIN}/restore/{{entry_id}}"
+    name = f"api:{DOMAIN}:restore"
+    requires_auth = True
+
+    async def post(self, request, entry_id: str):
+        from aiohttp import web  # noqa: PLC0415
+
+        hass = request.app["hass"]
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return web.Response(status = 403)
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.domain != DOMAIN:
+            return web.Response(status = 404)
+        raw = await request.read()
+        try:
+            result = await hass.async_add_executor_job(
+                _restore_backup_zip, hass.config.path(".storage"), raw,
+            )
+        except ValueError as err:
+            return web.json_response({"error": str(err)}, status = 400)
+        except Exception as err:  # noqa: BLE001 - reported to the caller
+            _LOGGER.error("%s: backup restore failed: %r", DOMAIN, err)
+            return web.Response(status = 500)
+        # drop the cached stores so nothing stale is saved over the restored
+        # files, and so a reload reads them fresh from disk
+        from .alarm_notify import _NOTIFY  # noqa: PLC0415
+
+        for key in (_FAVORITES, _PLANS, _LAST_USER, _NOTIFY):
+            hass.data.pop(key, None)
+        options = result.pop("options", None)
+        if isinstance(options, dict):
+            hass.config_entries.async_update_entry(entry, options = options)
+        return web.json_response(result)
