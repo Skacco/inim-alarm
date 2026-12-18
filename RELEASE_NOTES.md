@@ -2,6 +2,12 @@
 
 **L'integrazione ora si chiama Inim Alarm.** Il repository è diventato `Skacco/inim-alarm` (il vecchio indirizzo funziona ancora) e il dominio è `inim_alarm`, prima `inim_prime`. Il nome nuovo vale per tutte le centrali, Prime e SmartLiving.
 
+### Funzioni nuove
+
+- backup ZIP dei dati integrazione: esporta/ripristina dalle Impostazioni (PIN escluso e preservato)
+- fotografia TXT della programmazione centrale (aree, zone, terminali, scenari, uscite, timer…)
+- [PRIME] moduli domotici compatibile anche con fw 5.x
+
 ### Cosa fare per aggiornare
 
 Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `inim_prime`. Il Marketplace non aggiorna un'integrazione che cambia dominio: mostra «changed its domain… uninstall it and install it again». Ci sono due strade.
