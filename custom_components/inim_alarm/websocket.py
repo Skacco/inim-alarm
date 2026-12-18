@@ -89,6 +89,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_set_icon)
     hass.http.register_view(InimBackupView())
     hass.http.register_view(InimRestoreView())
+    hass.http.register_view(InimPanelExportView())
 
     @callback
     def _listener(event: Event) -> None:
@@ -776,3 +777,36 @@ class InimRestoreView(HomeAssistantView):
                     merged[key] = entry.options[key]
             hass.config_entries.async_update_entry(entry, options = merged)
         return web.json_response(result)
+
+
+class InimPanelExportView(HomeAssistantView):
+    """Download the panel configuration photograph (TXT, administrators only)."""
+
+    url = f"/api/{DOMAIN}/panel-export/{{entry_id}}"
+    name = f"api:{DOMAIN}:panel-export"
+    requires_auth = True
+
+    async def get(self, request, entry_id: str):
+        from aiohttp import web  # noqa: PLC0415
+        from .panel_export import build_panel_txt  # noqa: PLC0415
+
+        hass = request.app["hass"]
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return web.Response(status = 403)
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.domain != DOMAIN:
+            return web.Response(status = 404)
+        try:
+            text = await build_panel_txt(hass, entry)
+        except Exception as err:  # noqa: BLE001 - reported to the caller
+            _LOGGER.error("%s: panel export failed: %r", DOMAIN, err)
+            return web.Response(status = 500)
+        serial = entry.unique_id or entry.entry_id
+        return web.Response(
+            body = text.encode("utf-8"),
+            headers = {
+                "Content-Type": "text/plain; charset=utf-8",
+                "Content-Disposition": f'attachment; filename="inim-centrale-{serial}.txt"',
+            },
+        )

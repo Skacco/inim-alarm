@@ -622,6 +622,8 @@ const EN = {
   "Fotografia della centrale (TXT)": "Panel snapshot (TXT)",
   "Un file di testo con la configurazione della centrale (zone, aree, uscite, scenari…) da usare per riprogrammarla dopo un reset. In arrivo.": "A text file with the panel configuration (zones, areas, outputs, scenarios…) to reprogram it after a reset. Coming soon.",
   "In arrivo": "Coming soon",
+  "Un file di testo con la configurazione della centrale (zone, aree, uscite, scenari…) da usare come promemoria per riprogrammarla dopo un reset. Non contiene codici né PIN.": "A text file with the panel configuration (zones, areas, outputs, scenarios…) as a reminder for re-programming after a reset. It contains no codes or PINs.",
+  "Fotografia scaricata": "Snapshot downloaded",
   "Notifiche silenziate fino alle": "Notifications silenced until",
   "Manutenzione": "Maintenance",
   "Suona come un allarme vero, anche col telefono in silenzioso.": "It rings like a real alarm, also with the phone on silent.",
@@ -5761,9 +5763,9 @@ class InimAlarmPanel extends HTMLElement {
   _txtBackupCard() {
     return `<div class="card ncard">
       <h3><ha-icon icon="mdi:file-document-outline"></ha-icon><span>${t("Backup centrale")}</span></h3>
-      <div class="nrow"><ha-icon icon="mdi:cctv"></ha-icon>
-        <span><b>${t("Fotografia della centrale (TXT)")}</b><br><small>${t("Un file di testo con la configurazione della centrale (zone, aree, uscite, scenari…) da usare per riprogrammarla dopo un reset. In arrivo.")}</small></span>
-        <button class="small" data-txt-export disabled>${t("In arrivo")}</button>
+      <div class="nrow"><ha-icon icon="mdi:file-document-outline"></ha-icon>
+        <span><b>${t("Fotografia della centrale (TXT)")}</b><br><small>${t("Un file di testo con la configurazione della centrale (zone, aree, uscite, scenari…) da usare come promemoria per riprogrammarla dopo un reset. Non contiene codici né PIN.")}</small></span>
+        <button class="small" data-txt-export><ha-icon icon="mdi:download"></ha-icon>${t("Esporta")}</button>
       </div>
     </div>`;
   }
@@ -6896,6 +6898,21 @@ class InimAlarmPanel extends HTMLElement {
         a.href = path; a.rel = "noopener"; a.download = "";
         document.body.appendChild(a); a.click(); a.remove();
         this._toast(t("Backup scaricato"));
+      } catch (err) {
+        this._toast(`${t("Export non riuscito")}: ${err?.message || t("errore")}`);
+      } finally { btn.disabled = false; }
+    });
+    root.querySelector("[data-txt-export]")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const { path } = await this._hass.connection.sendMessagePromise({
+          type: "auth/sign_path", path: `/api/inim_alarm/panel-export/${this._p.entry_id}`, expires: 60,
+        });
+        const a = document.createElement("a");
+        a.href = path; a.rel = "noopener"; a.download = "";
+        document.body.appendChild(a); a.click(); a.remove();
+        this._toast(t("Fotografia scaricata"));
       } catch (err) {
         this._toast(`${t("Export non riuscito")}: ${err?.message || t("errore")}`);
       } finally { btn.disabled = false; }
