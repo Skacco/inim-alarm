@@ -601,6 +601,12 @@ const EN = {
   "Riattiva": "Turn back on",
   "Tutte tranne l'allarme scattato, per 1 ora. Utile durante lavori o prove.": "All but the alarm going off, for 1 hour. Handy during works or tests.",
   "Silenzia notifiche": "Silence notifications",
+  "Backup": "Backup",
+  "Esporta backup (ZIP)": "Export backup (ZIP)",
+  "Salva piantine, preferiti, colori, telecamere e le impostazioni dell'integrazione. Utile prima di reinstallare o aggiornare. Non contiene password.": "Saves floor plans, favourites, colours, cameras and the integration settings. Handy before reinstalling or updating. It contains no passwords.",
+  "Esporta": "Export",
+  "Backup scaricato": "Backup downloaded",
+  "Export non riuscito": "Export failed",
   "Notifiche silenziate fino alle": "Notifications silenced until",
   "Manutenzione": "Maintenance",
   "Suona come un allarme vero, anche col telefono in silenzioso.": "It rings like a real alarm, also with the phone on silent.",
@@ -5729,7 +5735,19 @@ class InimAlarmPanel extends HTMLElement {
     </div>`;
     if (!this._hass.user?.is_admin) return device;
     this._loadNotify(p);
-    return `<div class="setgrid">${device}<div class="setcol">${this._suspendCard(p)}${this._muteCard()}</div></div>` + this._adminSettings(p);
+    return `<div class="setgrid">${device}<div class="setcol">${this._suspendCard(p)}${this._muteCard()}${this._backupCard()}</div></div>` + this._adminSettings(p);
+  }
+
+  // a ZIP backup of the Home Assistant data (floor plans, favourites, colours,
+  // cameras, options): download it before reinstalling or moving to the new domain
+  _backupCard() {
+    return `<div class="card ncard">
+      <h3><ha-icon icon="mdi:content-save-outline"></ha-icon><span>${t("Backup")}</span></h3>
+      <div class="nrow"><ha-icon icon="mdi:folder-zip-outline"></ha-icon>
+        <span><b>${t("Esporta backup (ZIP)")}</b><br><small>${t("Salva piantine, preferiti, colori, telecamere e le impostazioni dell'integrazione. Utile prima di reinstallare o aggiornare. Non contiene password.")}</small></span>
+        <button class="small" data-export><ha-icon icon="mdi:download"></ha-icon>${t("Esporta")}</button>
+      </div>
+    </div>`;
   }
 
   _adminSettings(p) {
@@ -6830,6 +6848,22 @@ class InimAlarmPanel extends HTMLElement {
         const r = await this._hass.connection.sendMessagePromise(msg);
         this._toast(r.sent ? `${t("Notifica di prova inviata")}: ${r.sent}` : t("Nessun telefono ha questa notifica attiva"));
       } catch (err) { this._toast(`${t("Notifica non inviata")}: ${err?.message || ""}`); }
+    });
+    root.querySelector("[data-export]")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        // a short-lived signed URL, so the file downloads over HTTP without a token header
+        const { path } = await this._hass.connection.sendMessagePromise({
+          type: "auth/sign_path", path: `/api/inim_prime/backup/${this._p.entry_id}`, expires: 60,
+        });
+        const a = document.createElement("a");
+        a.href = path; a.rel = "noopener"; a.download = "";
+        document.body.appendChild(a); a.click(); a.remove();
+        this._toast(t("Backup scaricato"));
+      } catch (err) {
+        this._toast(`${t("Export non riuscito")}: ${err?.message || t("errore")}`);
+      } finally { btn.disabled = false; }
     });
     root.querySelector("[data-nmute-min]")?.addEventListener("change", (e) => {
       this._muteMinutes = Number(e.target.value);
