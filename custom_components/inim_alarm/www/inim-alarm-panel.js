@@ -7355,8 +7355,11 @@ const STYLE = `
   @media (max-width: 700px) {
     .pl-main { flex-direction: column; align-items: stretch; }
     .thumbs { flex-direction: row; flex-wrap: wrap; }
-    .pl-main .big .pdot, .pl-single .pdot, .pl-grid .pdot { width: 20px; height: 20px; border-width: 1.5px; }
-    .pl-main .big .pdot ha-icon, .pl-single .pdot ha-icon, .pl-grid .pdot ha-icon { --mdc-icon-size: 12px; }
+    .pl-main .big .pdot, .pl-single .pdot, .pl-grid .pdot { width: 15px; height: 15px; border-width: 1px; }
+    .pl-main .big .pdot ha-icon, .pl-single .pdot ha-icon, .pl-grid .pdot ha-icon { --mdc-icon-size: 9px; }
+    .pl-w3 .pdot { width: 15px; height: 15px; border-width: 1px; }
+    .pl-w3 .pdot ha-icon { display: none; }
+    .pl-w3 .pdot.ring::before { inset: -4px; -webkit-mask: radial-gradient(circle closest-side, transparent 9px, #000 9.5px); mask: radial-gradient(circle closest-side, transparent 9px, #000 9.5px); }
     .plab { font-size: 10px; }
     .thumbs .plan { flex: 1; }
     .thumbs .plan img { max-height: 110px; margin: 0 auto; }

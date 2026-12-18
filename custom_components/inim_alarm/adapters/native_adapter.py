@@ -1139,7 +1139,7 @@ class NativeAdapter:
                             if commands:
                                 extra = {**(extra or {}), "sms_commands": commands}
                         elif kind == "domotic":
-                            config = await self._domotic_config(major, index)
+                            config = await self._domotic_config(index)
                             if config:
                                 extra = {**(extra or {}), **config}
                     elif kind == "siren":
@@ -1167,10 +1167,20 @@ class NativeAdapter:
             return found
         return await self._on_link(_do, "peripherals")
 
-    async def _domotic_config(self, major: str, index: int) -> dict | None:
-        """Function, mode and shutter times of a home automation module."""
-        base = per.DOMOTIC_CONFIG_ADDRESS.get(major)
-        if base is None:
+    async def _domotic_config(self, index: int) -> dict | None:
+        """Function, mode and shutter times of a home automation module.
+
+        The config block's base address is kept in the panel's pointer table
+        (DOMOTIC_CONFIG_POINTER): the panel fills it per firmware (verified
+        4.07: 0x140F6788, 5.00: 0x1413A1A4), so reading it there works on any
+        firmware.
+        """
+        try:
+            base = int.from_bytes(await self._read_memory(per.DOMOTIC_CONFIG_POINTER, 4), "little")
+        except Exception as err:  # noqa: BLE001 - optional detail
+            _LOGGER.debug("Home automation config pointer not read: %r", err)
+            return None
+        if not 0x14000000 <= base < 0x14800000:   # unset slot (0xFFFFFFFF) or implausible
             return None
         try:
             raw = await self._read_memory(base + (index - 1) * per.DOMOTIC_CONFIG_LENGTH, per.DOMOTIC_CONFIG_LENGTH)
