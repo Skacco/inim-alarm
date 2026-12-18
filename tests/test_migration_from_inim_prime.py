@@ -1,4 +1,4 @@
-"""Moving the entries of the domain before 1.7 (inim_prime) over to inim_alarm.
+"""Moving the entries of the domain before 2.0 (inim_prime) over to inim_alarm.
 
 Fictional panel: one Native entry with its panel device, an entity, options
 and a favorites store keyed by the old entry id.
@@ -67,6 +67,9 @@ async def _setup_old_world(hass: HomeAssistant):
 
 async def test_entries_devices_entities_and_stores_move_over(hass: HomeAssistant):
     old, device, entity = await _setup_old_world(hass)
+    # the panel was open during the move: it had already read the new stores, empty
+    hass.data[f"{DOMAIN}_favorites"] = {}
+    hass.data[f"{DOMAIN}_floorplans"] = {}
     with patch("custom_components.inim_alarm.async_setup_entry", return_value = True):
         moved = await async_migrate(hass)
         await hass.async_block_till_done()
@@ -96,6 +99,9 @@ async def test_entries_devices_entities_and_stores_move_over(hass: HomeAssistant
         dashboard = json.load(f)
     assert dashboard["key"] == f"lovelace.{DOMAIN}"
     assert dashboard["data"]["config"]["strategy"]["type"] == "custom:inim-alarm"
+    # read again from the copied files on the next request
+    assert f"{DOMAIN}_favorites" not in hass.data
+    assert f"{DOMAIN}_floorplans" not in hass.data
 
 
 async def test_add_integration_offers_the_move_first(hass: HomeAssistant):

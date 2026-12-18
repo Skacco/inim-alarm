@@ -183,7 +183,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     from .websocket import async_register as async_register_websocket
     await async_register_card(hass)
     async_register_websocket(hass)
-    # entries left under the domain from before 1.7, or its folder: a repair each
+    # entries left under the domain from before 2.0, or its folder: a repair each
     from .migration import async_check_old_folder, async_check_pending
     async_check_pending(hass)
     await async_check_old_folder(hass)

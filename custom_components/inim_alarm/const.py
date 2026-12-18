@@ -3,7 +3,7 @@ from typing import Final
 import inim.prime.native.const
 
 DOMAIN: Final[str] = "inim_alarm"
-# the domain before 1.7: its config entries are moved over at startup (migration.py)
+# the domain before 2.0: its config entries are moved over at startup (migration.py)
 OLD_DOMAIN: Final[str] = "inim_prime"
 
 

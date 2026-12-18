@@ -1,4 +1,4 @@
-"""Moving over from the domain this integration had before 1.7 (inim_prime).
+"""Moving over from the domain this integration had before 2.0 (inim_prime).
 
 Home Assistant only loads an integration that has config entries, so after the
 update nothing would start this code by itself: the move is started by hand,
@@ -93,6 +93,22 @@ def _move_shots(www: Path) -> None:
         os.replace(old, new)
 
 
+@callback
+def _drop_cached_stores(hass: HomeAssistant) -> None:
+    """Forget the stores the panel already read, empty, before the copy.
+
+    Favorites, floor plans, last user and notifications are loaded once per
+    process into hass.data: when the panel was open during the move they hold
+    the empty data read before the files were copied, so the next read must
+    load the files again.
+    """
+    from .alarm_notify import _NOTIFY  # noqa: PLC0415
+    from .websocket import _FAVORITES, _LAST_USER, _PLANS  # noqa: PLC0415
+
+    for key in (_FAVORITES, _PLANS, _LAST_USER, _NOTIFY):
+        hass.data.pop(key, None)
+
+
 async def async_migrate(hass: HomeAssistant) -> list[ConfigEntry]:
     """Move every old entry over. Returns the new entries."""
     olds = old_entries(hass)
@@ -147,6 +163,7 @@ async def async_migrate(hass: HomeAssistant) -> list[ConfigEntry]:
     ids = {old.entry_id: new.entry_id for old, new in moved}
     copied = await hass.async_add_executor_job(_copy_stores, Path(hass.config.path(".storage")), ids)
     await hass.async_add_executor_job(_move_shots, Path(hass.config.path("www")))
+    _drop_cached_stores(hass)
     _LOGGER.info("%s: moved %d entries from %s, stores %s", DOMAIN, len(moved), OLD_DOMAIN, copied)
 
     for old, new in moved:

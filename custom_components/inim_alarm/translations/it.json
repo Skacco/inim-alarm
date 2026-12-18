@@ -287,7 +287,7 @@
       },
       "migrate": {
         "title": "Sposta dalla versione precedente",
-        "description": "Dalla 1.7 l'integrazione si chiama Inim Alarm (dominio inim_alarm, prima inim_prime). Centrali da spostare: {panels}.\n\nVengono spostati configurazione, opzioni, dispositivi ed entità (stessi entity_id: storico, plance e automazioni restano), piantine e preferiti. Le automazioni che chiamano i servizi inim_prime.* vanno cambiate in inim_alarm.*.\n\nDopo, cancella la cartella custom_components/inim_prime e riavvia Home Assistant."
+        "description": "Dalla 2.0 l'integrazione si chiama Inim Alarm (dominio inim_alarm, prima inim_prime). Centrali da spostare: {panels}.\n\nVengono spostati configurazione, opzioni, dispositivi ed entità (stessi entity_id: storico, plance e automazioni restano), piantine e preferiti. Le automazioni che chiamano i servizi inim_prime.* vanno cambiate in inim_alarm.*.\n\nDopo, cancella la cartella custom_components/inim_prime e riavvia Home Assistant."
       }
     },
     "error": {

@@ -196,7 +196,7 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
     # ------------------------------------------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
         """First the panel family, then (Prime) how to connect to it. With panels
-        still under the domain from before 1.7 (inim_prime), moving them over
+        still under the domain from before 2.0 (inim_prime), moving them over
         comes first."""
         from ..migration import old_entries
         if old_entries(self.hass):
