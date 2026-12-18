@@ -183,6 +183,10 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     from .websocket import async_register as async_register_websocket
     await async_register_card(hass)
     async_register_websocket(hass)
+    # entries left under the domain from before 1.7, or its folder: a repair each
+    from .migration import async_check_old_folder, async_check_pending
+    async_check_pending(hass)
+    await async_check_old_folder(hass)
     return True
 
 
@@ -587,6 +591,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     debug_services.async_register(hass)
     connection_drops.async_register(hass)
     timer_services.async_register(hass)
+    # inim_prime.* (the domain before 1.7) still answers, for old automations
+    from .migration import async_alias_old_services
+    async_alias_old_services(hass)
     # the port check now runs only in the connection form
     clear_port_exposed_notice(hass, entry.entry_id)
     _setup_realtime_webhook(hass, entry)

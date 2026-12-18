@@ -6,12 +6,13 @@
         "title": "Add Inim panel",
         "description": "Choose the panel type.",
         "menu_options": {
+          "migrate": "Move the panels from the previous version (inim_prime)",
           "prime": "Inim Prime",
           "smartliving": "Inim SmartLiving"
         }
       },
       "prime": {
-        "title": "Configure Inim Alarm",
+        "title": "Configure Inim Prime",
         "description": "Choose which integration mode(s) to use for this panel.\n\n• Native — zones, partitions, arm/disarm, outputs, timers, roller shutters, scenarios, faults and the event log. Fast local polling.\n• PrimeLAN — adds GSM status and realtime notifications.\n• Both — all of the above (Native is used where it can, PrimeLAN for the rest).\n\nNative only still covers the essentials; PrimeLAN requires the PrimeLAN card and its API key.",
         "menu_options": {
           "native_only": "Native only",
@@ -283,6 +284,10 @@
       "smartliving_experimental": {
         "title": "Experimental model",
         "description": "The {model} has not been tried on a real panel with this integration yet: some information (zone areas, event log, alarm state) may be missing or wrong.\n\nIf something looks wrong, open an issue with the integration's diagnostics attached."
+      },
+      "migrate": {
+        "title": "Move from the previous version",
+        "description": "From 1.7 the integration is called Inim Alarm (domain inim_alarm, previously inim_prime). Panels to move: {panels}.\n\nConfiguration, options, devices and entities (same entity_ids: history, dashboards and automations stay), floor plans and favorites are moved. Automations calling the inim_prime.* services keep working.\n\nAfterwards delete the custom_components/inim_prime folder and restart Home Assistant."
       }
     },
     "error": {
@@ -305,7 +310,9 @@
       "already_configured": "This Inim panel is already configured.",
       "reconfigure_successful": "The Inim panel was reconfigured successfully.",
       "reconfigure_successful_port_closed": "The Inim panel was reconfigured successfully. Native port check passed: port {port} cannot be reached from the Internet.",
-      "smartliving_other_panel": "A different panel answers at that address."
+      "smartliving_other_panel": "A different panel answers at that address.",
+      "migrated": "Moved: {panels}. Now delete the custom_components/inim_prime folder and restart Home Assistant.",
+      "migrate_nothing": "No panel to move: they are all in Inim Alarm already."
     },
     "create_entry": {
       "plancia": "Done. In the sidebar you'll find **Alarm**: status, arming, areas, zones, outputs and event log on a single page. You can hide it, or also add the automatic dashboard made of Home Assistant cards, in Options → General parameters. Details in the [README]({readme_url})."
@@ -804,6 +811,14 @@
     "primelan_dropped": {
       "title": "PrimeLAN is no longer used together with Native",
       "description": "The panel «{title}» was set up with both Native and PrimeLAN. The two connections are now exclusive: the integration uses Native only, which already reads everything (zones, areas, scenarios, outputs, faults, event log).\n\nWhat changes: the outputs are no longer filtered by PrimeLAN, so all the ones programmed in the panel appear (or only those of the user chosen in «Output user», in the options). The outputs you had stay the same. The PrimeLAN API key stays saved: to go back to PrimeLAN, Reconfigure → PrimeLAN only finds it already filled in. Nothing to do: you can dismiss this notice."
+    },
+    "old_folder": {
+      "title": "Delete the old inim_prime folder",
+      "description": "The folder {folder} of the previous version is still there. Delete it and restart Home Assistant: while it is there, Home Assistant also loads the old integration."
+    },
+    "migrate_from_old_domain": {
+      "title": "Panels to move to Inim Alarm",
+      "description": "Some panels are still configured with the previous version (inim_prime) and do not work. Go to Settings → Devices & services → Add integration → Inim Alarm and choose «Move the panels from the previous version»."
     }
   },
   "exceptions": {

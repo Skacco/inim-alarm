@@ -6,12 +6,13 @@
         "title": "Aggiungi centrale Inim",
         "description": "Scegli il tipo di centrale.",
         "menu_options": {
+          "migrate": "Sposta le centrali dalla versione precedente (inim_prime)",
           "prime": "Inim Prime",
           "smartliving": "Inim SmartLiving"
         }
       },
       "prime": {
-        "title": "Configura Inim Alarm",
+        "title": "Configura Inim Prime",
         "description": "Scegli quali modalità di integrazione usare per questa centrale.\n\n• Native — zone, aree, inserimento/disinserimento, uscite, timer, tapparelle, scenari, guasti e registro eventi. Polling locale veloce.\n• PrimeLAN — aggiunge stato GSM e notifiche in tempo reale.\n• Entrambi — tutto quanto sopra (Native dove può, PrimeLAN per il resto).\n\nSolo Native copre comunque l'essenziale; PrimeLAN richiede la scheda PrimeLAN e la sua chiave API.",
         "menu_options": {
           "native_only": "Solo Native",
@@ -283,6 +284,10 @@
       "smartliving_experimental": {
         "title": "Modello sperimentale",
         "description": "La {model} non è ancora stata provata su una centrale vera con questa integrazione: alcune informazioni (aree delle zone, registro eventi, stato di allarme) potrebbero mancare o essere sbagliate.\n\nSe qualcosa non torna, apri una segnalazione allegando la diagnostica dell'integrazione."
+      },
+      "migrate": {
+        "title": "Sposta dalla versione precedente",
+        "description": "Dalla 1.7 l'integrazione si chiama Inim Alarm (dominio inim_alarm, prima inim_prime). Centrali da spostare: {panels}.\n\nVengono spostati configurazione, opzioni, dispositivi ed entità (stessi entity_id: storico, plance e automazioni restano), piantine e preferiti. Le automazioni che chiamano i servizi inim_prime.* continuano a funzionare.\n\nDopo, cancella la cartella custom_components/inim_prime e riavvia Home Assistant."
       }
     },
     "error": {
@@ -305,7 +310,9 @@
       "already_configured": "Questa centrale Inim è già configurata.",
       "reconfigure_successful": "La centrale Inim è stata riconfigurata con successo.",
       "reconfigure_successful_port_closed": "La centrale Inim è stata riconfigurata con successo. Controllo porta Native superato: la porta {port} non è raggiungibile da Internet.",
-      "smartliving_other_panel": "A quell'indirizzo risponde un'altra centrale."
+      "smartliving_other_panel": "A quell'indirizzo risponde un'altra centrale.",
+      "migrated": "Spostate: {panels}. Ora cancella la cartella custom_components/inim_prime e riavvia Home Assistant.",
+      "migrate_nothing": "Nessuna centrale da spostare: sono già tutte in Inim Alarm."
     },
     "create_entry": {
       "plancia": "Fatto. Nella barra laterale trovi **Allarme**: stato, inserimento, aree, zone, uscite e registro eventi in un'unica pagina. Puoi nasconderlo, o aggiungere anche la plancia automatica con le card di Home Assistant, in Opzioni → Parametri generali. Dettagli nel [README]({readme_url})."
@@ -804,6 +811,14 @@
     "primelan_dropped": {
       "title": "PrimeLAN non viene più usata insieme a Native",
       "description": "La centrale «{title}» era configurata con Native e PrimeLAN insieme. Ora le due connessioni si escludono: l'integrazione usa solo Native, che legge già tutto (zone, aree, scenari, uscite, guasti, registro eventi).\n\nCosa cambia: le uscite non sono più filtrate da PrimeLAN, quindi compaiono tutte quelle programmate nella centrale (o solo quelle dell'utente scelto in «Utente per le uscite», nelle opzioni). Le uscite che c'erano restano uguali. La chiave API di PrimeLAN resta salvata: se vuoi tornare a PrimeLAN, Riconfigura → Solo PrimeLAN la ritrova già compilata. Non devi fare niente: puoi chiudere questo avviso."
+    },
+    "old_folder": {
+      "title": "Cancella la vecchia cartella inim_prime",
+      "description": "La cartella {folder} della versione precedente è ancora presente. Cancellala e riavvia Home Assistant: finché c'è, Home Assistant carica anche la vecchia integrazione."
+    },
+    "migrate_from_old_domain": {
+      "title": "Centrali da spostare in Inim Alarm",
+      "description": "Alcune centrali sono ancora configurate con la versione precedente (inim_prime) e non funzionano. Vai in Impostazioni → Dispositivi e servizi → Aggiungi integrazione → Inim Alarm e scegli «Sposta le centrali dalla versione precedente»."
     }
   },
   "exceptions": {

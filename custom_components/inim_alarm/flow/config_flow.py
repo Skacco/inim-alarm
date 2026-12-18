@@ -195,10 +195,29 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
     # Step 1: backend choice
     # ------------------------------------------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
-        """First the panel family, then (Prime) how to connect to it."""
+        """First the panel family, then (Prime) how to connect to it. With panels
+        still under the domain from before 1.7 (inim_prime), moving them over
+        comes first."""
+        from ..migration import old_entries
+        if old_entries(self.hass):
+            return self.async_show_menu(step_id = "user", menu_options = ["migrate", "prime", "smartliving"])
         return self.async_show_menu(
             step_id = "user",
             menu_options = ["prime", "smartliving"],
+        )
+
+    async def async_step_migrate(self, user_input: dict[str, Any] | None = None):
+        """Move the inim_prime entries over (see migration.py)."""
+        if user_input is None:
+            from ..migration import old_entries
+            names = ", ".join(e.title for e in old_entries(self.hass))
+            return self.async_show_form(step_id = "migrate", description_placeholders = {"panels": names})
+        from ..migration import async_migrate
+        moved = await async_migrate(self.hass)
+        if not moved:
+            return self.async_abort(reason = "migrate_nothing")
+        return self.async_abort(
+            reason = "migrated", description_placeholders = {"panels": ", ".join(e.title for e in moved)},
         )
 
     async def async_step_prime(self, user_input: dict[str, Any] | None = None):
