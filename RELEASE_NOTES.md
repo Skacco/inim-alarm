@@ -15,18 +15,18 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 **Modo semplice: riparti da zero.** Riconfiguri la centrale a mano (perdi opzioni, piantine, preferiti e le automazioni basate sul dispositivo; le automazioni e le plance basate sulle entità restano, se elimini la vecchia integrazione **prima** di aggiungere la nuova).
 
 1. In `Impostazioni` → `Dispositivi e servizi` elimina la vecchia integrazione. Se chiede «Elimina e disinstalla?», qui va bene.
-2. Nel Marketplace apri **Inim Alarm**, menu ⋮ → **Disinstalla**, poi **Installa** la 2.0.0b1 e riavvia.
+2. Nel Marketplace apri **Inim Alarm**, menu ⋮ → **Disinstalla**, poi **Installa** l'ultima beta e riavvia.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e riconfigura la centrale.
 
 **Per non perdere la configurazione: dal terminale.** Mantiene opzioni, piantine, preferiti ed entità (stessi entity_id: storico, plance e automazioni restano). **Non usare** *Disinstalla* né *Elimina e disinstalla* finché le centrali sono configurate.
 
 1. Nel terminale (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b1/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b2/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
 2. Riavvia Home Assistant.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
-4. Ora la vecchia non ha più centrali: nel Marketplace **Disinstalla** (cancella `custom_components/inim_prime`), poi **Installa** la 2.0.0b1 e riavvia.
+4. Ora la vecchia non ha più centrali: nel Marketplace **Disinstalla** (cancella `custom_components/inim_prime`), poi **Installa** l'ultima beta e riavvia.
 
 ### Da cambiare a mano
 
@@ -37,7 +37,7 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 
 Le card (`inim-alarm-card`, `inim-zone-gauge`, ecc.) non cambiano.
 
-È una beta (2.0.0b1): per installarla in HACS attiva *Mostra versioni beta* nell'integrazione.
+È una beta: per installarla in HACS attiva *Mostra versioni beta* nell'integrazione.
 
 ## Novità 1.6.0
 
