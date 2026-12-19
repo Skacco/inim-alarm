@@ -6368,12 +6368,10 @@ class InimAlarmPanel extends HTMLElement {
     // phone book (numbers the panel calls / sends SMS to)
     const book = (prog?.phonebook || []).filter((x) => x.number);
     if (book.length) {
-      const calls = prog?.phone_events || {};
       parts.rubrica = `<div class="card"><table class="pbook"><thead><tr><th></th><th>${t("Nome")}</th><th>${t("Numero")}</th>
-        <th>${t("Tipo")}</th><th>${t("Ricevi SMS")}</th><th>${t("Chiamato per")}</th></tr></thead><tbody>${book.map((x) => `<tr>
+        <th>${t("Tipo")}</th><th>${t("Ricevi SMS")}</th></tr></thead><tbody>${book.map((x) => `<tr>
         <td class="pbn">${x.index}</td><td>${esc(x.name)}</td><td class="pbnum">${esc(x.number)}</td>
-        <td>${esc(t(x.type))}</td><td>${x.sms ? `<ha-icon icon="mdi:check"></ha-icon>` : ""}</td>
-        <td class="pbev">${(calls[x.index] || []).map((l) => `<div>${esc(l)}</div>`).join("") || "—"}</td></tr>`).join("")}</tbody></table></div>`;
+        <td>${esc(t(x.type))}</td><td>${x.sms ? `<ha-icon icon="mdi:check"></ha-icon>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
     }
     // user codes (no PIN), readers and sirens, as Prime/STUDIO programs them
     const aNames = (ids) => {
@@ -8256,8 +8254,6 @@ const STYLE = `
   .pbook ha-icon { --mdc-icon-size: 18px; color: var(--primary-color); }
   .pbook .pbn { width: 24px; color: var(--secondary-text-color); }
   .pbook .pbnum { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .pbook .pbev { font-size: 12px; color: var(--secondary-text-color); max-width: 420px; }
-  .pbook .pbev div + div { margin-top: 2px; }
   .sctwrap { overflow-x: auto; }
   .sct { border-collapse: collapse; width: 100%; font-size: 13px; }
   .sct th.sca { height: 92px; vertical-align: bottom; padding: 0 1px 4px; }
