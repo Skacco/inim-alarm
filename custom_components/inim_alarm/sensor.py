@@ -35,7 +35,10 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
 
         entities.append(PartitionsAlarmMemoryCountSensor(partitions_coordinator))
 
-    if system_faults_coordinator is not None:
+    if system_faults_coordinator is not None and system_faults_coordinator.gateway.smartliving_panel_flags:
+        # SmartLiving 6.x: battery voltage only (no supply measure)
+        entities.append(PanelBatteryVoltageSensor(system_faults_coordinator))
+    elif system_faults_coordinator is not None:
         entities.append(PanelSupplyVoltageSensor(system_faults_coordinator))
         # native link only. Temperature and internal resistance: added when the
         # panel first reports them (the system status is read after setup, and

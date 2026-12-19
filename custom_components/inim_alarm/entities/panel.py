@@ -408,6 +408,11 @@ PANEL_FLAG_INFO: dict[str, tuple[str, str, BinarySensorDeviceClass | None]] = {
     "battery_disconnected": ("Batteria non presente", "mdi:battery-off-outline", BinarySensorDeviceClass.PROBLEM),
     "battery_inefficient": ("Batteria inefficiente", "mdi:battery-alert-variant-outline", BinarySensorDeviceClass.PROBLEM),
 }
+# SmartLiving only (its "Stato centrale"); not created for the Prime
+SMARTLIVING_FLAG_INFO: dict[str, tuple[str, str, BinarySensorDeviceClass | None]] = {
+    "zone_fuse": ("Fusibile zone interrotto", "mdi:fuse-alert", BinarySensorDeviceClass.PROBLEM),
+    "ibus_fuse": ("Fusibile I-BUS interrotto", "mdi:fuse-alert", BinarySensorDeviceClass.PROBLEM),
+}
 
 
 class PanelFlagBinarySensor(
@@ -419,7 +424,7 @@ class PanelFlagBinarySensor(
     def __init__(self, coordinator: InimPrimeSystemFaultsUpdateCoordinator, flag: str):
         super().__init__(coordinator)
         self._flag = flag
-        name, icon, device_class = PANEL_FLAG_INFO[flag]
+        name, icon, device_class = PANEL_FLAG_INFO.get(flag) or SMARTLIVING_FLAG_INFO[flag]
         self._attr_name = name
         self._attr_icon = icon
         self._attr_device_class = device_class

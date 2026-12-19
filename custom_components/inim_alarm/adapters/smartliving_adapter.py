@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 from ..const import LINK_SUSPENDED_MESSAGE
 from ..models.gsm import UnifiedGSM
+from ..models.system_faults import UnifiedSystemFault, UnifiedSystemFaults
 from ..models.log_events import UnifiedLogEvent
 from ..models.thermostats import UnifiedThermostat
 from ..models.timers import UnifiedTimer
@@ -96,6 +97,8 @@ class SmartLivingAdapter:
         self._thermostats: dict[int, UnifiedThermostat] = {}
         self._radio: dict = {}
         self._gsm: UnifiedGSM | None = None
+        self._system_faults: UnifiedSystemFaults | None = None
+        self._peripherals: list | None = None
         # Suspended by the user (see suspend): closed, and no reconnection
         # until unsuspend() (the client reconnects by itself at each request)
         self._suspended = False
@@ -225,6 +228,61 @@ class SmartLivingAdapter:
             signal_strength = nexus.signal, credit = None if nexus.credit is None else str(nexus.credit),
         ) if nexus is not None else None
         return self._gsm
+
+    # ------------------------------------------------------------------
+    # Panel status and bus peripherals (SmartLeague's "Stato centrale" and
+    # "Dettaglio periferiche"; firmware 6.x)
+    # ------------------------------------------------------------------
+    @property
+    def system_faults(self) -> UnifiedSystemFaults | None:
+        return self._system_faults
+
+    async def update_system_faults(self) -> UnifiedSystemFaults:
+        status = await self._client.read_panel_status()
+        if status is None:
+            raise ConnectionError("SmartLiving: panel status not readable")
+        f = status.flags
+        faults = {fault for fault, on in (
+            (UnifiedSystemFault.LOW_BATTERY, f["battery"]),
+            (UnifiedSystemFault.NETWORK_FAULT, f["mains"]),
+            (UnifiedSystemFault.NO_TELEPHONE_LINE, f["phone_line"]),
+            (UnifiedSystemFault.RADIO_JAMMING, f["jamming"]),
+            (UnifiedSystemFault.LOW_BATTERY_WIRELESS, f["wireless_battery"]),
+            (UnifiedSystemFault.WIRELESS_DEVICE_DISAPPEARANCE, f["wireless_missing"]),
+            (UnifiedSystemFault.POWER_SUPPLY_FAULT, f["zone_fuse"] or f["ibus_fuse"]),
+            # internet: a fault when access is enabled but the panel is not connected
+            (UnifiedSystemFault.INTERNET_FAULT, f["internet_access"] and not f["internet"]),
+        ) if on}
+        self._system_faults = UnifiedSystemFaults(
+            supply_voltage = None,
+            faults = frozenset(faults),
+            battery_voltage = status.battery_voltage,
+            flags = {
+                "panel_dislodged": f["tamper_wrench"], "panel_open": f["tamper_open"],
+                "tamper_readers": f["readers_tamper"], "tamper_keypads": f["keypads_tamper"],
+                "tamper_expansions": f["expansions_tamper"], "service_jumper": f["service_jumper"],
+                "programming": f["programming"], "battery_inefficient": f["battery"],
+                "zone_fuse": f["zone_fuse"], "ibus_fuse": f["ibus_fuse"],
+            },
+        )
+        return self._system_faults
+
+    @property
+    def peripherals(self) -> list | None:
+        return self._peripherals
+
+    async def update_peripherals(self) -> list:
+        """As the Prime's peripherals: kind, index, name, voltage, firmware and
+        extra["status"] = [missing, tampered]."""
+        found = await self._client.read_peripherals()
+        self._peripherals = [
+            SimpleNamespace(
+                kind = p.kind, index = p.index, name = p.name, voltage = p.voltage, firmware = p.firmware,
+                extra = {"status": [p.missing, p.tampered], "model": p.model},
+            )
+            for p in found
+        ]
+        return self._peripherals
 
     @property
     def serial_number(self) -> str | None:

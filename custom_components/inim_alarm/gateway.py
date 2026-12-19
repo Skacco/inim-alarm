@@ -25,7 +25,7 @@ from .models.log_events import UnifiedLogEvent
 from .models.outputs import UnifiedOutput
 from .models.scenarios import UnifiedScenario
 from .models.partitions import UnifiedPartition, UnifiedArmingStatus
-from .models.system_faults import UnifiedSystemFaults
+from .models.system_faults import UnifiedSystemFaults, SMARTLIVING_SYSTEM_FAULTS, SMARTLIVING_PANEL_FLAGS
 from .models.zones import UnifiedZoneState, UnifiedZone
 
 from .const import LINK_SUSPEND_DEFAULT_MINUTES
@@ -183,7 +183,7 @@ class InimPrimeGateway:
 
     @property
     def supports_system_faults(self) -> bool:
-        return self._native is not None or self._primelan is not None
+        return self._native is not None or self._primelan is not None or self._smartliving_extras
 
     @property
     def supports_log_events(self) -> bool:
@@ -386,6 +386,21 @@ class InimPrimeGateway:
         return self._native is not None
 
     @property
+    def system_faults_known(self) -> frozenset | None:
+        """The faults this panel reports (None: all); SmartLiving reports fewer."""
+        if self._native is None and self._primelan is None and self._smartliving_extras:
+            return SMARTLIVING_SYSTEM_FAULTS
+        return None
+
+    @property
+    def smartliving_panel_flags(self) -> tuple:
+        """The panel flags a SmartLiving 6.x reports (the Prime's come with
+        supports_line_resistances)."""
+        if self._native is None and self._primelan is None and self._smartliving_extras:
+            return SMARTLIVING_PANEL_FLAGS
+        return ()
+
+    @property
     def supports_line_resistances(self) -> bool:
         return self._native is not None
 
@@ -408,10 +423,12 @@ class InimPrimeGateway:
 
     @property
     def supports_peripherals(self) -> bool:
-        return self._native is not None
+        return self._native is not None or self._smartliving_extras
 
     async def update_peripherals(self, force: bool = False) -> list:
-        """Bus peripherals (native only); read on demand, cached a minute."""
+        """Bus peripherals (native, SmartLiving 6.x); read on demand, cached a minute."""
+        if self._native is None and self._smartliving_extras:
+            return await self._smartliving.update_peripherals()
         if self._native is None:
             return []
         if self._polling_held() and self._native.peripherals is not None:
@@ -638,6 +655,8 @@ class InimPrimeGateway:
     def system_faults(self) -> UnifiedSystemFaults | None:
         if self._native is not None:
             return self._native.system_faults
+        if self._primelan is None and self._smartliving_extras:
+            return self._smartliving.system_faults
         return self._primelan.system_faults if self._primelan is not None else None
 
     @property
@@ -769,6 +788,9 @@ class InimPrimeGateway:
         if self._native is not None:
             await self._wait_polling_released()
             return await self._native.update_system_faults()
+        if self._primelan is None and self._smartliving_extras:
+            await self._wait_polling_released()
+            return await self._smartliving.update_system_faults()
         if self._primelan is None:
             raise InimPrimeFeatureNotSupportedError("System faults require Native or PrimeLAN")
         await self._wait_polling_released()

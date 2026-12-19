@@ -35,7 +35,10 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
             entities.append(PartitionAlarmMemoryBinarySensor(partitions_coordinator, partition))
 
     if system_faults_coordinator is not None:
+        known = system_faults_coordinator.gateway.system_faults_known
         for exposedSystemFault in UNIFIED_EXPOSED_SYSTEM_FAULTS:
+            if known is not None and exposedSystemFault not in known:
+                continue
             entities.append(
                 SystemFaultBinarySensor(system_faults_coordinator, exposedSystemFault, entry.runtime_data.coordinators.panel_log_events)
             )
@@ -43,6 +46,9 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
         if system_faults_coordinator.gateway.supports_line_resistances:
             for flag in PANEL_FLAG_INFO:
                 entities.append(PanelFlagBinarySensor(system_faults_coordinator, flag))
+        # SmartLiving 6.x: the flags of its "Stato centrale"
+        for flag in system_faults_coordinator.gateway.smartliving_panel_flags:
+            entities.append(PanelFlagBinarySensor(system_faults_coordinator, flag))
 
     timers_coordinator = entry.runtime_data.coordinators.timers
     if timers_coordinator is not None and timers_coordinator.gateway.timers:

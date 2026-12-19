@@ -37,6 +37,22 @@ UNIFIED_EXPOSED_SYSTEM_FAULTS: FrozenSet[UnifiedSystemFault] = frozenset({
     UnifiedSystemFault.INTERNET_FAULT,
 })
 
+# what a SmartLiving 6.x reports (inim.smartliving extras.STATUS_BITS)
+SMARTLIVING_SYSTEM_FAULTS: FrozenSet[UnifiedSystemFault] = frozenset({
+    UnifiedSystemFault.LOW_BATTERY,
+    UnifiedSystemFault.NETWORK_FAULT,
+    UnifiedSystemFault.NO_TELEPHONE_LINE,
+    UnifiedSystemFault.RADIO_JAMMING,
+    UnifiedSystemFault.LOW_BATTERY_WIRELESS,
+    UnifiedSystemFault.WIRELESS_DEVICE_DISAPPEARANCE,
+    UnifiedSystemFault.POWER_SUPPLY_FAULT,
+    UnifiedSystemFault.INTERNET_FAULT,
+})
+SMARTLIVING_PANEL_FLAGS: tuple[str, ...] = (
+    "panel_dislodged", "panel_open", "tamper_readers", "tamper_keypads",
+    "tamper_expansions", "service_jumper", "programming", "zone_fuse", "ibus_fuse",
+)
+
 # Panel flags read on the native link only (keys of UnifiedSystemFaults.flags)
 PANEL_FLAGS: tuple[str, ...] = (
     "panel_dislodged", "panel_open", "tamper_readers", "tamper_keypads",

@@ -103,7 +103,10 @@ class PeripheralVoltageSensor(_PeripheralEntity, SensorEntity):
         p = self._peripheral
         if p is None:
             return {}
-        return {"tipo": KIND_NAMES.get(p.kind, p.kind), "indirizzo": p.index, "firmware": p.firmware}
+        attrs = {"tipo": KIND_NAMES.get(p.kind, p.kind), "indirizzo": p.index, "firmware": p.firmware}
+        if (p.extra or {}).get("model"):
+            attrs["modello"] = p.extra["model"]
+        return attrs
 
 
 class PeripheralTamperBinarySensor(_PeripheralEntity, BinarySensorEntity):
