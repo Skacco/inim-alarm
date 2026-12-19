@@ -59,6 +59,7 @@ _PANEL_ROLES = {
 _ZONE = re.compile(r"^zone_(\d+)_(triggered|esclusione|alarm_memory)$")
 _LINE = re.compile(r"^line_(\d+)(_config)?$")
 _OUTPUT = re.compile(r"^output_(\d+)$")
+_SCENARIO_BUTTON = re.compile(r"^scenario_(\d+)_activate$")
 _SHUTTER = re.compile(r"^shutter_(\d+)$")
 _THERMOSTAT = re.compile(r"^thermostat_(\d+)$")
 # the climate entity of a thermostat (mode, set points, programs)
@@ -188,6 +189,8 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
             panel[_PANEL_ROLES[key]] = entity.entity_id
         elif key.startswith(_FAULT_PREFIX):
             faults.append(entity.entity_id)
+        elif match := _SCENARIO_BUTTON.match(key):
+            panel.setdefault("scenario_buttons", {})[match[1]] = entity.entity_id
         elif key.startswith("panel_flag_"):
             system["flags"][key.removeprefix("panel_flag_")] = entity.entity_id
         elif key.startswith("panel_power_"):

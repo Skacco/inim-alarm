@@ -6329,7 +6329,8 @@ class InimAlarmPanel extends HTMLElement {
       const legend = Object.values(MODE).map(([l, c]) => `<span class="smode ${c}">${t(l)}</span>`).join("");
       parts.scenari = `<div class="card sscen">
         <div class="slegend">${legend}<span class="smode none">${t("Invariata")}</span></div>
-        ${scen.map(([, sc]) => `<div class="sscrow"><div class="sscname">${esc(sc.name)}</div><div class="sscareas">${
+        ${scen.map(([sid, sc]) => `<div class="sscrow"><div class="sschd"><span class="sscname">${esc(sc.name)}</span>${
+          p.panel.scenario_buttons?.[sid] ? `<button class="small" data-icon="mdi:play" data-press="${esc(p.panel.scenario_buttons[sid])}"><ha-icon icon="mdi:play"></ha-icon>${t("Attiva")}</button>` : ""}</div><div class="sscareas">${
           areasP.map((a) => {
             const m = MODE[sc.modes?.[a.partition_id]];
             return `<span class="smode ${m ? m[1] : "none"}" title="${esc(m ? t(m[0]) : t("Invariata"))}">${esc(a.name || `${t("Area")} ${a.partition_id}`)}</span>`;
@@ -8125,7 +8126,8 @@ const STYLE = `
   .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .sscen .slegend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .sscrow { padding: 8px 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
-  .sscname { font-weight: 600; margin-bottom: 6px; }
+  .sschd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .sscname { font-weight: 600; }
   .sscareas { display: flex; flex-wrap: wrap; gap: 4px; }
   .smode { font-size: 12px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; background: rgba(127,127,127,.12); color: var(--secondary-text-color); }
   .smode.tot { background: rgba(229,57,53,.18); color: #e53935; }
