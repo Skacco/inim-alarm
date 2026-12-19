@@ -192,11 +192,17 @@ async def _read_memory(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
     hex_parts: list[str] = []
     ascii_parts: list[str] = []
     unreadable: list[str] = []
+    link_error: Exception | None = None
     for offset in range(0, length, _FIND_CHUNK):
         size = min(_FIND_CHUNK, length - offset)
         try:
             data = await read(start + offset, size)
-        except Exception:  # noqa: BLE001 - an unreadable area is reported, not raised
+        except Exception as err:  # noqa: BLE001 - an unreadable area is reported, not raised
+            if isinstance(err, ConnectionError) and "sospes" in str(err):
+                # link suspended and no connection possible (e.g. Prime/STUDIO
+                # holds it): say so, don't report the area as unreadable
+                link_error = err
+                break
             unreadable.append(f"{hex(start + offset)}-{hex(start + offset + size - 1)}")
             hex_parts.append(" ".join(["--"] * size))
             ascii_parts.append("?" * size)
@@ -205,6 +211,8 @@ async def _read_memory(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
             continue
         hex_parts.append(data.hex(" "))
         ascii_parts.append(data.decode("latin-1").replace("\x00", "."))
+    if link_error is not None:
+        raise HomeAssistantError(str(link_error)) from link_error
     if len(unreadable) * _FIND_CHUNK >= length:
         raise HomeAssistantError(
             translation_domain = DOMAIN, translation_key = "memory_unreadable",

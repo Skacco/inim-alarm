@@ -667,9 +667,27 @@ class NativeAdapter:
             self, coro_factory, resend_started_answer: bool = True, kind: str = "other",
     ):
         self._raise_if_password_rejected()
+        if kind == "debug" and self._suspended:
+            return await self._call_while_suspended(coro_factory)
         return await self._on_link(
             lambda: self._call_now(coro_factory, resend_started_answer), kind,
         )
+
+    async def _call_while_suspended(self, coro_factory):
+        """A debug request while the user suspended the link: open the
+        connection just for it and close it again, so the suspension stays.
+        Fails if the panel's single connection is taken (e.g. by Prime/STUDIO)."""
+        async with self._link:
+            try:
+                await self._client.connect()
+            except (ConnectionError, TimeoutError, OSError) as err:
+                raise ConnectionError(
+                    f"Collegamento sospeso e centrale non raggiungibile (Prime/STUDIO collegato?): {err}",
+                ) from err
+            try:
+                return await coro_factory()
+            finally:
+                self._client.disconnect()
 
     async def _call_now(self, coro_factory, resend_started_answer: bool):
         try:
