@@ -11,6 +11,8 @@ instead of breaking the whole file.
 """
 from __future__ import annotations
 
+import re
+
 import datetime
 from typing import Any
 
@@ -171,6 +173,292 @@ async def _read_fw4(entry, base_by_major: dict[str, int], size: int) -> bytes | 
         return raw if len(raw) >= size else None
     except Exception:  # noqa: BLE001 - the section degrades gracefully
         return None
+
+
+# ---------------------------------------------------------------------------
+# Tables decoded from Prime/STUDIO itself (Centrale6.dll and its Italian text
+# file), not checked on a panel that uses them: readers, sirens, user codes.
+# Addresses from STUDIO's own memory map ("exf_prg_proxi", "exf_prg_sirena",
+# "exf_prg_codici").
+
+# label tables: a 4-byte pointer per kind at 0x1A002400 + offset (as STUDIO)
+_LABEL_POINTERS = 0x1A002400
+_LABEL_OFFSET = {"user": 28, "reader": 32, "keypad": 36, "key": 44, "phone": 48, "timer": 56, "siren": 68}
+
+# STUDIO's keypad/reader functions ("macro"), 1-based in the records
+_MACROS = [
+    "Esegui inserimenti", "Ferma allarmi", "Cancella telefonate", "Cancella memoria",
+    "Attivazione uscita", "Disattivazione uscita", "Straordinario", "Vai a menu impostazioni",
+    "Informazioni vocali", "Ascolto ambiente", "Chiamata citofono", "Menu inserimenti",
+    "Menu gestione allarmi", "Menu funzioni vocali", "Menu attivazioni", "Menu stato Nexus",
+    "Stato aree", "Menu imposta tastiera", "Menu attivazione zone", "Casella vocale",
+    "Menu gestione uscite", "Abilitazione risponditore", "Attiva scenario uscite",
+    "Abilitazione codici", "Abilitazione chiavi", "Abilitazione timer", "Attivazione auto-inserimenti",
+    "Visualizzazione registro eventi", "Visualizzazione registro allarmi",
+    "Visualizzazione registro guasti", "Visualizzazione registro inserimenti",
+    "Visualizzazione stato impianto", "Visualizzazione stato zone", "Cambio codice PIN",
+    "Ora/data", "Visualizzazione guasti", "Menu termostato", "Panico",
+]
+
+# readers: 20 bytes each: [0:4] areas, then four functions (red, yellow, green,
+# blue LED), each type u16 (macro, 1-based) + parameter u16
+_READER_ADDRESS = {"4": 0x1407BFF8, "5": 0x140977B4}
+_READER_SIZE = 20
+_READER_LEDS = ("Rosso", "Giallo", "Verde", "Blu")
+
+# sirens: 40 bytes each: 5 events for the green LED, 5 for the red LED and
+# 5 that switch the siren off (u16: event number, bit 15 = inverted, 0x7FFF = none)
+_SIREN_ADDRESS = {"4": 0x1407C4A8, "5": 0x14097C64}
+_SIREN_SIZE = 40
+
+# user codes (no PIN in this table): [0:4] areas, [4:6] enabled menus,
+# [6:54] 12 function keys and [54:94] 10 keys (type, 0, parameter u16),
+# [94] options, [95] timer, [96:96+mask] outputs the code may control (bit =
+# output id), then the code type
+_CODE_LAYOUT = {"4": (0x14088164, 224, 127), "5": (0x140A2190, 288, 189)}
+_CODE_COUNT = 50
+_CODE_ENABLED = {"4": 0x57E4, "5": 0x63B4}  # one bit per code
+_CODE_OPTIONS = {0x01: "Filtro su aree", 0x08: "Aiuto vocale", 0x10: "Accesso remoto",
+                 0x20: "Ronda", 0x40: "Codice fisso", 0x80: "Utente primario"}
+_CODE_MENUS = ["Gestione allarmi", "Inserimenti", "Funzioni vocali", "Attivazioni", "Visualizzazione",
+               "Controllo uscite", "Data/ora", "Imposta tastiera", "Cambio PIN", "Numeri telefono",
+               "Richiesta teleassistenza", "Richiesta straordinario", "Termostato",
+               "Teleassistenza Nexus", "Codici", "Timer"]
+
+# event numbers (STUDIO's programmable-event list): ranges of objects, in
+# this order, then single events. Object counts per firmware: zones, terminals.
+_EVENT_RANGES = [
+    ("Allarme zona", "zone2"), ("Sabotaggio terminale", "zone"), ("Allarme area", "area"),
+    ("Allarme area perimetrale", "area"), ("Sabotaggio area", "area"), ("Esclusione zona", "zone2"),
+    ("Tempo reale zona", "zone2"), ("Area non pronta all'inserimento", "area"),
+    ("Richiesta inserimento area", "area"), ("Richiesta inserimento parziale area", "area"),
+    ("Inserimento effettivo area", "area"), ("Inserimento effettivo parziale area", "area"),
+    ("Reset memorie area", "area"), ("Tempo di uscita area", "area"), ("Tempo di ingresso area", "area"),
+    ("Tempo di preavviso area", "area"), ("Richiesta straordinario area", "area"),
+    ("Campanello area", "area"), ("Forzatura inserimento area", "area"), ("Mancato inserimento area", "area"),
+    ("Codice utente valido", "user"), ("Chiave valida", "key"), ("Codice su tastiera", "keypad"),
+    ("Chiave su lettore", "reader"), ("Codice su area", "area"), ("Chiave su area", "area"),
+    ("Telefonata fallita", "phone"), ("Timer", "timer"), ("Termostato su tastiera", "keypad"),
+    ("Applicazione scenario", "scenario"), ("Evento programmabile", "prog"), ("Tasto di emergenza", "super"),
+]
+_EVENT_SINGLE = [
+    "Sabotaggio centrale (antiapertura)", "Sabotaggio centrale (antistrappo)", "Guasto fusibile zone",
+    "Guasto fusibile I-BUS", "Batteria inefficiente", "Mancanza rete", "Sabotaggio espansione",
+    "Sabotaggio tastiera", "Sabotaggio lettore", "Sabotaggio sirena", "Sabotaggio Nexus",
+    "Sabotaggio videomonitor", "Sabotaggio video", "Scomparsa espansione", "Scomparsa tastiera",
+    "Scomparsa lettore", "Scomparsa sirena", "Scomparsa Nexus", "Scomparsa videomonitor",
+    "Scomparsa video", "Oscuramento radio", "Batteria bassa zona radio", "Scomparsa zona radio",
+    "Codice installatore", "Codice falso", "Chiave falsa", "Guasto GSM", "Guasto linea telefonica",
+    "Test periodico", "Perdita data/ora", "Coda telefonica piena", "Telefonata OK",
+    "Ingresso in programmazione", "Telefonata in corso", "Invio SMS fallito", "Malfunzionamento uscita",
+]
+_EVENT_SUPER = ["Emergenza incendio", "Emergenza sanitaria", "Emergenza pubblica sicurezza"]
+_FIRST_PANEL_OUTPUT = {"4": 1005, "5": 1505}
+
+
+def _major(entry) -> str:
+    gw = _gw(entry)
+    native = getattr(gw, "_native", None) if gw else None
+    client = getattr(native, "_client", None) if native else None
+    fw = str(getattr(client, "_firmware", None) or getattr(client, "firmware", None) or "") if client else ""
+    return fw.split(".")[0]
+
+
+async def _labels(entry, kind: str, count: int) -> dict[int, str]:
+    """{0-based index: label} from the panel's label pointer table."""
+    gw = _gw(entry)
+    native = getattr(gw, "_native", None) if gw else None
+    if native is None:
+        return {}
+    try:
+        ptr = await _mem(entry, native, _LABEL_POINTERS + _LABEL_OFFSET[kind], 4)
+        address = int.from_bytes(ptr[:4], "little")
+        if not 0x14000000 <= address < 0x14200000:
+            return {}
+        raw = await _mem(entry, native, address, 16 * count)
+    except Exception:  # noqa: BLE001
+        return {}
+    return {
+        i: raw[i * 16:(i + 1) * 16].split(b"\0")[0].decode("latin-1").strip()
+        for i in range(min(count, len(raw) // 16))
+    }
+
+
+class _Names:
+    """Object names for functions and events (zones, areas, scenarios, outputs, ...)."""
+
+    def __init__(self, entry, parts: dict[int, str]):
+        self.entry = entry
+        self.gw = _gw(entry)
+        self.parts = parts
+        self.major = _major(entry)
+        self.cache: dict[str, dict[int, str]] = {}
+
+    async def load(self, *kinds: str) -> None:
+        counts = {"user": _CODE_COUNT, "key": 50, "keypad": 30, "reader": 60, "phone": 15, "timer": 40, "siren": 10}
+        for kind in kinds:
+            if kind not in self.cache:
+                self.cache[kind] = await _labels(self.entry, kind, counts[kind])
+
+    def _label(self, mapping, key, default: str) -> str:
+        obj = mapping.get(key) if mapping else None
+        name = getattr(obj, "label", None) or (obj if isinstance(obj, str) else None)
+        return (name or default).strip()
+
+    def zone(self, i: int) -> str:
+        return self._label(getattr(self.gw, "zones", None) or {}, i, f"Zona {i}")
+
+    def area(self, i: int) -> str:
+        return self.parts.get(i, f"Area {i + 1}")
+
+    def scenario(self, i: int) -> str:
+        return self._label(getattr(self.gw, "scenarios", None) or {}, i, f"Scenario {i + 1}")
+
+    def output(self, i: int) -> str:
+        return self._label(getattr(self.gw, "outputs", None) or {}, i, f"Uscita {i}")
+
+    def other(self, kind: str, i: int, default: str) -> str:
+        return (self.cache.get(kind) or {}).get(i) or default
+
+    def macro(self, kind: int, param: int) -> str:
+        if kind in (0, 0xFF, 0xFFFF) or kind > len(_MACROS):
+            return "—"
+        text = _MACROS[kind - 1]
+        if kind == 1:
+            text += f": {self.scenario(param)}"
+        elif kind in (5, 6):
+            text += f": {self.output(param)}"
+        return text
+
+    def event(self, value: int) -> str:
+        if value in (0x7FFF, 0xFFFF):
+            return ""
+        inverted, ev = bool(value & 0x8000), value & 0x7FFF
+        zones = 1505 if self.major == "5" else 1005
+        counts = {"zone2": 2 * zones, "zone": zones, "area": 10, "user": 50, "key": 50, "keypad": 30,
+                  "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3}
+        base = 0
+        text = None
+        for title, kind in _EVENT_RANGES:
+            n = counts[kind]
+            if ev < base + n:
+                i = ev - base
+                obj = {
+                    "zone2": lambda: self.zone(i), "zone": lambda: self.zone(i), "area": lambda: self.area(i),
+                    "user": lambda: self.other("user", i, f"Codice {i + 1}"),
+                    "key": lambda: self.other("key", i, f"Chiave {i + 1}"),
+                    "keypad": lambda: self.other("keypad", i, f"Tastiera {i + 1}"),
+                    "reader": lambda: self.other("reader", i, f"Lettore {i + 1}"),
+                    "phone": lambda: self.other("phone", i, f"Telefono {i + 1}"),
+                    "timer": lambda: self.other("timer", i, f"Timer {i + 1}"),
+                    "scenario": lambda: self.scenario(i), "prog": lambda: f"{i + 1}",
+                    "super": lambda: _EVENT_SUPER[i],
+                }[kind]()
+                text = f"{title} ({obj})"
+                break
+            base += n
+        else:
+            k = ev - base
+            text = _EVENT_SINGLE[k] if 0 <= k < len(_EVENT_SINGLE) else f"Evento {ev}"
+        return text + (" [invertito]" if inverted else "")
+
+
+async def _peripheral_indexes(entry, kind: str) -> list[int]:
+    per = _coord(entry, "peripherals")
+    pdata = (getattr(per, "data", None) or {}) if per else {}
+    return sorted(
+        int(getattr(p, "index", 0) or 0) for p in pdata.values()
+        if getattr(p, "kind", "") == kind and getattr(p, "index", None)
+    )
+
+
+async def _readers(entry, names: "_Names") -> list[dict]:
+    idxs = await _peripheral_indexes(entry, "reader")
+    if not idxs:
+        return []
+    raw = await _read_fw4(entry, _READER_ADDRESS, _READER_SIZE * max(idxs))
+    if raw is None:
+        return []
+    await names.load("reader")
+    out = []
+    for idx in idxs:
+        rec = raw[(idx - 1) * _READER_SIZE:idx * _READER_SIZE]
+        mask = int.from_bytes(rec[0:4], "little")
+        funcs = {}
+        for k, led in enumerate(_READER_LEDS):
+            kind = int.from_bytes(rec[4 + 4 * k:6 + 4 * k], "little")
+            param = int.from_bytes(rec[6 + 4 * k:8 + 4 * k], "little")
+            funcs[led] = names.macro(kind, param)
+        out.append({
+            "index": idx, "name": names.other("reader", idx - 1, f"Lettore {idx}"),
+            "areas": [b for b in range(32) if mask & (1 << b)], "functions": funcs,
+        })
+    return out
+
+
+async def _sirens(entry, names: "_Names") -> list[dict]:
+    idxs = await _peripheral_indexes(entry, "siren")
+    if not idxs:
+        return []
+    raw = await _read_fw4(entry, _SIREN_ADDRESS, _SIREN_SIZE * max(idxs))
+    if raw is None:
+        return []
+    await names.load("siren", "user", "key", "keypad", "reader", "phone", "timer")
+    out = []
+    for idx in idxs:
+        rec = raw[(idx - 1) * _SIREN_SIZE:idx * _SIREN_SIZE]
+        ev = [int.from_bytes(rec[2 * k:2 * k + 2], "little") for k in range(15)]
+        groups = {}
+        for title, part in (("LED verde", ev[0:5]), ("LED rosso", ev[5:10]), ("Spegnimento", ev[10:15])):
+            groups[title] = [t for t in (names.event(v) for v in part) if t]
+        out.append({"index": idx, "name": names.other("siren", idx - 1, f"Sirena {idx}"), "events": groups})
+    return out
+
+
+async def _codes(entry, names: "_Names") -> list[dict]:
+    layout = _CODE_LAYOUT.get(names.major)
+    if layout is None:
+        return []
+    base, size, mask_size = layout
+    raw = await _read_fw4(entry, {names.major: base}, size * _CODE_COUNT)
+    if raw is None:
+        return []
+    await names.load("user")
+    enabled = None
+    gw = _gw(entry)
+    native = getattr(gw, "_native", None) if gw else None
+    try:
+        en_at = _CODE_ENABLED.get(names.major)
+        if en_at is not None and native is not None:
+            enabled = await _mem(entry, native, en_at, (_CODE_COUNT + 7) // 8)
+    except Exception:  # noqa: BLE001
+        enabled = None
+    outputs = getattr(gw, "outputs", None) or {}
+    out = []
+    for i in range(_CODE_COUNT):
+        label = (names.cache.get("user") or {}).get(i, "")
+        if not label or re.fullmatch(r"CODICE\s+\d+", label, re.IGNORECASE):
+            continue
+        rec = raw[i * size:(i + 1) * size]
+        mask = int.from_bytes(rec[0:4], "little")
+        menus = int.from_bytes(rec[4:6], "little")
+        opts = rec[94]
+        keys = []
+        for k in range(12):
+            kind, param = rec[6 + 4 * k], int.from_bytes(rec[8 + 4 * k:10 + 4 * k], "little")
+            if kind not in (0, 0xFF):
+                keys.append(f"F{k + 1}: {names.macro(kind, param)}")
+        outmask = rec[96:96 + mask_size]
+        outs = [names.output(o) for o in sorted(outputs) if 0 <= o < 8 * len(outmask) and outmask[o // 8] & (1 << (o % 8))]
+        out.append({
+            "index": i + 1, "name": label,
+            "enabled": None if enabled is None else bool(enabled[i // 8] & (1 << (i % 8))),
+            "areas": [b for b in range(32) if mask & (1 << b)],
+            "options": [n for b, n in _CODE_OPTIONS.items() if opts & b],
+            "menus": [n for b, n in enumerate(_CODE_MENUS) if menus & (1 << b)],
+            "timer": rec[95], "keys": keys, "outputs": outs,
+        })
+    return out
 
 
 # keypads (fw 4.x / 5.x): 73 bytes each, [0:4] areas bitmask. Rest not decoded.
@@ -598,6 +886,66 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         out.append(f"  (non disponibile: {err})")
     out.append("")
 
+    names = _Names(entry, parts)
+
+    def _areas_txt(ids) -> str:
+        missing = [pid for pid in sorted(parts) if pid not in ids]
+        if ids and not missing:
+            return "tutte"
+        return ", ".join(parts.get(i, str(i + 1)) for i in ids) or "nessuna"
+
+    # --- LETTORI ---
+    out.append(_line("LETTORI"))
+    try:
+        readers = await _readers(entry, names)
+        for r in readers:
+            out.append(f"  {r['index']:>3}  {r['name']:<20.20} Aree: {_areas_txt(r['areas'])}")
+            for led, text in r["functions"].items():
+                if text != "—":
+                    out.append(f"        Tasto {led.lower():<7} {text}")
+        if not readers:
+            out.append("  (nessun lettore letto)")
+    except Exception as err:  # noqa: BLE001
+        out.append(f"  (non disponibile: {err})")
+    out.append("")
+
+    # --- SIRENE ---
+    out.append(_line("SIRENE"))
+    try:
+        sirens = await _sirens(entry, names)
+        for sv in sirens:
+            out.append(f"  {sv['index']:>3}  {sv['name']}")
+            for title, evs in sv["events"].items():
+                out.append(f"        {title + ':':<13} {', '.join(evs) if evs else 'nessun evento'}")
+        if not sirens:
+            out.append("  (nessuna sirena letta)")
+    except Exception as err:  # noqa: BLE001
+        out.append(f"  (non disponibile: {err})")
+    out.append("")
+
+    # --- CODICI UTENTE ---
+    out.append(_line("CODICI UTENTE (senza PIN)"))
+    try:
+        codes = await _codes(entry, names)
+        for c in codes:
+            state = "" if c["enabled"] is None else ("" if c["enabled"] else "  [disabilitato]")
+            out.append(f"  {c['index']:>3}  {c['name']:<20.20} Aree: {_areas_txt(c['areas'])}{state}")
+            if c["options"]:
+                out.append(f"        Opzioni: {', '.join(c['options'])}")
+            if c["menus"]:
+                out.append(f"        Menu: {', '.join(c['menus'])}")
+            if c["timer"]:
+                out.append(f"        Timer: {names.other('timer', c['timer'] - 1, str(c['timer']))}")
+            if c["outputs"]:
+                out.append(f"        Uscite: {', '.join(c['outputs'])}")
+            for k in c["keys"]:
+                out.append(f"        {k}")
+        if not codes:
+            out.append("  (nessun codice con nome)")
+    except Exception as err:  # noqa: BLE001
+        out.append(f"  (non disponibile: {err})")
+    out.append("")
+
     # --- PERIFERICHE ---
     out.append(_line("PERIFERICHE"))
     try:
@@ -639,7 +987,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("")
 
     out.append("=" * 66)
-    out.append("Sezioni ancora da completare: altre opzioni di zone e uscite. (in arrivo)")
+    out.append("Lettori, sirene e codici: letti come li legge Prime/STUDIO, non ancora verificati su una centrale.")
     out.append("=" * 66)
     return "\n".join(out) + "\n"
 
