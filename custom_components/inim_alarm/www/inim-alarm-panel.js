@@ -6546,7 +6546,12 @@ class InimAlarmPanel extends HTMLElement {
       <div class="pstates"><span class="psl">IN-OUT</span>${[["input", "IN", "on"], ["led", "LED", "on"]].map(pill).join("")}</div>` : "";
     const rows = [
       x.firmware ? `<span>Firmware</span><b>${esc(x.firmware)}</b>` : "",
-      x.voltage != null ? `<span>${t("Tensione")}</span><b>${num(x.voltage, 2)} V</b>` : "",
+      x.voltage != null && x.battery == null ? `<span>${t("Tensione")}</span><b>${num(x.voltage, 2)} V</b>` : "",
+      x.line_voltage != null ? `<span>${t("Tensione linea")}</span><b>${num(x.line_voltage, 2)} V</b>` : "",
+      x.battery != null ? `<span>${t("Tensione batteria")}</span><b>${num(x.battery, 2)} V</b>` : "",
+      x.temperature != null ? `<span>${t("Temperatura")}</span><b>${num(x.temperature, 1)} °C</b>` : "",
+      x.foam_left != null ? `<span>FOAM ${t("sx / dx")}</span><b>${Math.min(30, x.foam_left)} / ${Math.min(30, x.foam_right)}</b>` : "",
+      x.tamper_level != null ? `<span>Tamper</span><b>${x.tamper_level}</b>` : "",
       x.current != null ? `<span>${t("Corrente")}</span><b>${x.current} mA</b>` : "",
       x.operator ? `<span>${t("Operatore")}</span><b>${esc(x.operator)}</b>` : "",
       x.signal != null ? `<span>${t("Segnale")}</span><b>${x.signal}%${x.signal_dbm != null ? ` <i>${x.signal_dbm} dBm</i>` : ""}</b>` : "",

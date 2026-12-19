@@ -1173,6 +1173,10 @@ class NativeAdapter:
                             firmware, voltage = per.parse_siren(fw[0], volts[0])
                             status = await self._read_memory(per.siren_address(index, per.SIREN_STATUS_OFFSET), 2)
                             extra = {"states": per.parse_siren_status(status)}
+                            try:
+                                extra.update(await self._siren_realtime(index))
+                            except Exception as err:  # noqa: BLE001 - optional detail
+                                _LOGGER.debug("Siren %d real-time values not read: %r", index, err)
                             if extra["states"]["alarm"] or extra["states"]["fault"]:
                                 faulty.add(index)
                         except Exception as err:  # noqa: BLE001 - one device
@@ -1797,6 +1801,32 @@ class NativeAdapter:
         except Exception:  # noqa: BLE001 - fall back to the known address
             pass
         return TIMER_LABELS_ADDRESS
+
+    async def _siren_realtime(self, index: int) -> dict:
+        """Prime/STUDIO's siren "Tempo reale" page (LeggiTRSirena): 15 bytes at 0x106
+        of the siren: battery and line (x 0.0650390625 V), tamper, left and right
+        foam (each as a difference of two bytes), temperature (b8*4 + b9, converted
+        with the siren's own offset at 0x11E when the type bits of 0x8080 say so)."""
+        raw = await self._read_memory(per.siren_address(index, 0x106), 15)
+        head = await self._read_memory(per.siren_address(index, 0x8080), 1)
+        if len(raw) < 10 or raw[1] == 0xFF:
+            return {}
+        out = {
+            "battery": round(raw[0] * 0.0650390625, 2),
+            "line_voltage": round(raw[1] * 0.0650390625, 2),
+            "tamper_level": raw[3] - raw[2],
+            "foam_left": raw[5] - raw[4],
+            "foam_right": raw[7] - raw[6],
+        }
+        value = raw[8] * 4 + raw[9]
+        kind = (head[0] & 0xC0) >> 6 if head else 0
+        if kind == 2:
+            out["temperature"] = round(value / 10, 1)
+        else:
+            corr = (await self._read_memory(per.siren_address(index, 0x11E), 1))[0]
+            corr = corr - 256 if corr > 127 else corr
+            out["temperature"] = round((int(value * 10000 / 4482) - 300 + corr) / 10, 1)
+        return out
 
     async def update_timers(self) -> MappingProxyType[int, UnifiedTimer]:
         async def _do() -> MappingProxyType[int, UnifiedTimer]:
