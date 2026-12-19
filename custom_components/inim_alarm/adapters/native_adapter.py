@@ -67,16 +67,10 @@ from inim.prime.native import peripherals as per
 from inim.prime.native.timers import (  # noqa: F401 - re-exported for the tests
     TIMER_ASTRO_ADDRESS, TIMER_ASTRO_UNSET, TIMER_EXCEPTIONS, TIMER_EXCEPTIONS_OFFSET, TIMER_LABEL_SIZE,
     TIMER_LABELS_ADDRESS, TIMER_PROGRAM_ADDRESS, TIMER_PROGRAM_SIZE, TIMERS_ACTIVE_ADDRESS, TIMERS_COUNT,
-    TIMERS_ENABLED_ADDRESS, TIMERS_MASK_SIZE,
+    TIMERS_ENABLED_ADDRESS, TIMERS_ENABLED_ADDRESS_BY_MAJOR, TIMERS_MASK_SIZE,
     build_exceptions as _build_exceptions, day_offset as _day_offset, parse_ddmm as _parse_ddmm,
     parse_exceptions as _parse_exceptions, parse_hhmm as _parse_hhmm, parse_timer_program as _parse_timer_program,
 )
-# Firmware 5 tables, from Prime/STUDIO's own address map (Centrale6.dll), checked on a
-# Prime060 5.00: timer programming and astronomical offsets, and the timers' enable
-# mask, which sits at another EEPROM address than on firmware 4 (0x57DC).
-TIMER_PROGRAM_ADDRESS = {**TIMER_PROGRAM_ADDRESS, "5": 0x140A0570}
-TIMER_ASTRO_ADDRESS = {**TIMER_ASTRO_ADDRESS, "5": 0x1413BF18}
-_TIMERS_ENABLED_BY_MAJOR = {"4": TIMERS_ENABLED_ADDRESS, "5": 0x63AC}
 from inim.prime.native.users import USER_OUTPUTS_OFFSET, USER_OUTPUTS_SIZE, USER_TABLE
 from ..models.gsm import UnifiedGSM
 from ..models.outputs import (
@@ -1786,7 +1780,7 @@ class NativeAdapter:
 
     def _timers_enabled_address(self) -> int | None:
         firmware, _ = self.panel_firmware_and_model
-        return _TIMERS_ENABLED_BY_MAJOR.get((firmware or "").strip().split(".", 1)[0])
+        return TIMERS_ENABLED_ADDRESS_BY_MAJOR.get((firmware or "").strip().split(".", 1)[0])
 
     async def _timer_labels_address(self) -> int:
         """Timer labels from the panel's label pointer table (as STUDIO does),
