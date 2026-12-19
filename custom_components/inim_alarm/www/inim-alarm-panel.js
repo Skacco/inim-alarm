@@ -4163,6 +4163,12 @@ class InimAlarmPanel extends HTMLElement {
     const radios = cardFavs("radio:", (f) => (p.radio || []).some((r) => String(r.field) === f));
     const terms = cardFavs("term:", (id) => (p.terminals || []).some((x) => x.resistance === id));
     // peripherals starred in their tab (read from the panel when the Dashboard shows them)
+    // scenarios starred on the Centrale page: one button each (tap twice to confirm)
+    const scenTiles = edit ? "" : (p.favorites || []).filter((k) => k.startsWith("scen:") && p.panel.scenario_buttons?.[k.slice(5)])
+      .map((k) => {
+        const id = p.panel.scenario_buttons[k.slice(5)];
+        return `<button class="otile mini" data-icon="mdi:palette-outline" data-press="${esc(id)}">${mv(k)}<ha-icon class="oic" icon="mdi:palette-outline"></ha-icon><span class="oname">${esc(this._name(id))}</span></button>`;
+      }).join("");
     const perFavs = edit ? [] : (p.favorites || []).filter((k) => k.startsWith("per:"));
     if (perFavs.length) this._loadPeripherals(p);
     const periphs = perFavs.map((k) => {
@@ -4177,7 +4183,7 @@ class InimAlarmPanel extends HTMLElement {
       ? `<h2>${t("Temperature, ultime 24 ore")}</h2><div class="slot" data-card="${THERMO_GRAPH}"></div>` : "";
     const outFilter = edit || !(p.outputs || []).length ? "" : `<div class="evf outf">${[["fav", "Preferite"], ["on", "Accese"], ["both", "Entrambe"]]
       .map(([k, label]) => `<button class="evbtn ${of === k ? "sel" : ""}" data-outf="${k}">${t(label)}</button>`).join("")}</div>`;
-    if (!tiles && !outFilter && !shutters && !thermo && !timers && !graph && !cams && !radios && !terms && !periphs && !sysParts.length) return "";
+    if (!tiles && !outFilter && !shutters && !thermo && !timers && !graph && !cams && !radios && !terms && !periphs && !sysParts.length && !scenTiles) return "";
     // "Riordina" next to each section title (one mode for all of them)
     // only the icon; the words stay in the tooltip
     const reorderBtn = edit || !this._hass.user?.is_admin ? "" : `<button class="small rbtn ${this._reorder ? "sel" : ""}" data-reorder
@@ -4190,6 +4196,7 @@ class InimAlarmPanel extends HTMLElement {
       ${tiles || outFilter ? `${head("Uscite").replace("</span>", `</span>${outFilter}`)}${tiles
         ? `<div class="ogrid ${edit ? "" : "mini"}">${tiles}</div>`
         : `<div class="muted outnone">${t(of === "on" ? "Nessuna uscita accesa" : "Nessuna uscita tra i preferiti")}</div>`}` : ""}
+      ${scenTiles ? `${head("Scenari")}<div class="ogrid mini">${scenTiles}</div>` : ""}
       ${shutters ? `${head("Tapparelle")}<div class="slist">${shutters}</div>` : ""}
       ${thermo ? `${head("Termostati")}<div class="tgrid">${thermo}</div>` : ""}
       ${timers ? `${head("Timer")}<div class="tmgrid">${timers}</div>` : ""}
@@ -6327,14 +6334,19 @@ class InimAlarmPanel extends HTMLElement {
       const MODE = { total: ["Totale", "tot"], partial: ["Parziale", "par"], instant: ["Istantaneo", "ist"], disarmed: ["Disinserito", "dis"] };
       const areasP = (p.partitions || []).slice().sort((a, b) => a.partition_id - b.partition_id);
       const legend = Object.values(MODE).map(([l, c]) => `<span class="smode ${c}">${t(l)}</span>`).join("");
+      const head = areasP.map((a) => `<th class="sca"><span>${esc(a.name || `${t("Area")} ${a.partition_id}`)}</span></th>`).join("");
       parts.scenari = `<div class="card sscen">
         <div class="slegend">${legend}<span class="smode none">${t("Invariata")}</span></div>
-        ${scen.map(([sid, sc]) => `<div class="sscrow"><div class="sschd"><span class="sscname">${esc(sc.name)}</span>${
-          p.panel.scenario_buttons?.[sid] ? `<button class="small" data-icon="mdi:play" data-press="${esc(p.panel.scenario_buttons[sid])}"><ha-icon icon="mdi:play"></ha-icon>${t("Attiva")}</button>` : ""}</div><div class="sscareas">${
-          areasP.map((a) => {
-            const m = MODE[sc.modes?.[a.partition_id]];
-            return `<span class="smode ${m ? m[1] : "none"}" title="${esc(m ? t(m[0]) : t("Invariata"))}">${esc(a.name || `${t("Area")} ${a.partition_id}`)}</span>`;
-          }).join("")}</div></div>`).join("")}
+        <div class="sctwrap"><table class="sct"><thead><tr><th></th>${head}<th></th></tr></thead><tbody>
+        ${scen.map(([sid, sc]) => {
+          const btn = p.panel.scenario_buttons?.[sid];
+          return `<tr><td class="scn">${btn ? this._star(p, `scen:${sid}`) : ""}<span>${esc(sc.name)}</span></td>${
+            areasP.map((a) => {
+              const m = MODE[sc.modes?.[a.partition_id]];
+              return `<td class="scc"><span class="smode ${m ? m[1] : "none"}" title="${esc(`${a.name || ""}: ${m ? t(m[0]) : t("Invariata")}`)}">${m ? t(m[0]).charAt(0) : "–"}</span></td>`;
+            }).join("")}<td class="scb">${btn ? `<button class="small" data-icon="mdi:play" data-press="${esc(btn)}" title="${t("Attiva")}"><ha-icon icon="mdi:play"></ha-icon></button>` : ""}</td></tr>`;
+        }).join("")}
+        </tbody></table></div>
       </div>`;
     }
     if (part) return parts[part] || "";
@@ -8132,6 +8144,17 @@ const STYLE = `
   .pkv i { font-style: normal; color: var(--secondary-text-color); font-weight: 400; }
   .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .sscen .slegend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .sctwrap { overflow-x: auto; }
+  .sct { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .sct th.sca { height: 92px; vertical-align: bottom; padding: 0 1px 4px; }
+  .sct th.sca span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-weight: 500; font-size: 11px; color: var(--secondary-text-color); }
+  .sct td { padding: 3px 1px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+  .sct td.scn { display: flex; align-items: center; gap: 2px; min-width: 110px; font-weight: 500; white-space: nowrap; }
+  .sct td.scn .star { position: static; width: 26px; height: 26px; flex: none; }
+  .sct td.scc { text-align: center; }
+  .sct td.scc .smode { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 6px; font-weight: 600; font-size: 11px; }
+  .sct td.scb { text-align: right; }
+  .sct td.scb button { padding: 4px 8px; }
   .sscrow { padding: 8px 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
   .sschd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .sscname { font-weight: 600; }
