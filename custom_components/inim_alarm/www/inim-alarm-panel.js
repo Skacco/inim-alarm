@@ -4110,7 +4110,7 @@ class InimAlarmPanel extends HTMLElement {
       const x = prog?.outputs?.[o.output_id];
       if (!x) return "";
       return this._infoBtn(`out:${o.output_id}`, o.name || this._name(o.entity), [
-        [t("Tempo monostabile"), x.time == null ? "—" : `${num(x.time, 1)} s`],
+        [t("Tempo monostabile"), x.time == null ? "—" : `${String(Math.round(x.time * 10) / 10).replace(".", ",")} s`],
         ...(x.monostable == null ? [] : [[t("Monostabile"), t(x.monostable ? "sì" : "no")], [t("Normalmente chiusa"), t(x.normally_closed ? "sì" : "no")]]),
       ]);
     };
@@ -6528,7 +6528,7 @@ class InimAlarmPanel extends HTMLElement {
         ...(x.extra_time ? [[t("Tempo aggiuntivo"), secs(x.extra_time)]] : [])]];
       btns.push(`<button class="small" data-perinfo="${key}:times"><ha-icon icon="mdi:timer-outline"></ha-icon>${t("Tempi")}</button>`);
     }
-    const kpAreas = kind === "keypad" ? this._progKeypads?.[x.index] : null;
+    const kpAreas = kind === "keypad" && this._progAreaName ? this._progKeypads?.[x.index] : null;
     if (kpAreas) {
       btns.push(this._infoBtn(`${key}:areas`, `${name} · ${t("Aree")}`,
         kpAreas.map((pid) => [this._progAreaName(pid), "✓"]), t("Aree"), "mdi:shield-home-outline"));
