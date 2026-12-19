@@ -71,6 +71,12 @@ from inim.prime.native.timers import (  # noqa: F401 - re-exported for the tests
     build_exceptions as _build_exceptions, day_offset as _day_offset, parse_ddmm as _parse_ddmm,
     parse_exceptions as _parse_exceptions, parse_hhmm as _parse_hhmm, parse_timer_program as _parse_timer_program,
 )
+# Firmware 5 tables, from Prime/STUDIO's own address map (Centrale6.dll), checked on a
+# Prime060 5.00: timer programming and astronomical offsets, and the timers' enable
+# mask, which sits at another EEPROM address than on firmware 4 (0x57DC).
+TIMER_PROGRAM_ADDRESS = {**TIMER_PROGRAM_ADDRESS, "5": 0x140A0570}
+TIMER_ASTRO_ADDRESS = {**TIMER_ASTRO_ADDRESS, "5": 0x1413BF18}
+_TIMERS_ENABLED_BY_MAJOR = {"4": TIMERS_ENABLED_ADDRESS, "5": 0x63AC}
 from inim.prime.native.users import USER_OUTPUTS_OFFSET, USER_OUTPUTS_SIZE, USER_TABLE
 from ..models.gsm import UnifiedGSM
 from ..models.outputs import (
@@ -1679,7 +1685,10 @@ class NativeAdapter:
             raise ValueError(f"Invalid timer {timer_id}")
 
         async def _do() -> None:
-            address = TIMERS_ENABLED_ADDRESS + timer_id // 8
+            base = self._timers_enabled_address()
+            if base is None:
+                raise ValueError("Timer enable not supported on this firmware")
+            address = base + timer_id // 8
             current = (await self._read_memory(address, 1))[0]
             bit = 1 << (timer_id % 8)
             new = current | bit if enabled else current & ~bit
@@ -1771,10 +1780,30 @@ class NativeAdapter:
             self._timer_program_at = None
         await self._call_command(_do, ("timer_exceptions", timer_id, data))
 
+    def _timers_enabled_address(self) -> int | None:
+        firmware, _ = self.panel_firmware_and_model
+        return _TIMERS_ENABLED_BY_MAJOR.get((firmware or "").strip().split(".", 1)[0])
+
+    async def _timer_labels_address(self) -> int:
+        """Timer labels from the panel's label pointer table (as STUDIO does),
+        the firmware 4 address if the pointer does not look right."""
+        try:
+            ptr = await self._read_memory(
+                extras.LABEL_POINTERS_ADDRESS + extras.LABEL_POINTERS["timer"], 4,
+            )
+            address = int.from_bytes(ptr, "little")
+            if 0x14000000 <= address < 0x14200000:
+                return address
+        except Exception:  # noqa: BLE001 - fall back to the known address
+            pass
+        return TIMER_LABELS_ADDRESS
+
     async def update_timers(self) -> MappingProxyType[int, UnifiedTimer]:
         async def _do() -> MappingProxyType[int, UnifiedTimer]:
             if self._timer_labels is None:
-                raw = await self._read_stable(TIMER_LABELS_ADDRESS, TIMERS_COUNT * TIMER_LABEL_SIZE)
+                raw = await self._read_stable(
+                    await self._timer_labels_address(), TIMERS_COUNT * TIMER_LABEL_SIZE,
+                )
                 labels = {
                     i: raw[i * TIMER_LABEL_SIZE:(i + 1) * TIMER_LABEL_SIZE]
                     .decode("latin-1").replace("\x00", "").strip()
@@ -1794,7 +1823,11 @@ class NativeAdapter:
                     return self.timers
                 self._timer_labels = labels
             active = await self._read_memory(TIMERS_ACTIVE_ADDRESS, TIMERS_MASK_SIZE)
-            enabled = await self._read_memory(TIMERS_ENABLED_ADDRESS, TIMERS_MASK_SIZE)
+            enabled_at = self._timers_enabled_address()
+            enabled = (
+                await self._read_memory(enabled_at, TIMERS_MASK_SIZE)
+                if enabled_at is not None else bytes(TIMERS_MASK_SIZE)
+            )
             await self._load_timer_program()
             self._timers = {
                 i: UnifiedTimer(i, label, _bit(active, i), _bit(enabled, i),
