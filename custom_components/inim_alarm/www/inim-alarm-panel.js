@@ -3863,6 +3863,22 @@ class InimAlarmPanel extends HTMLElement {
     return tabs.filter((tab) => !hidden.has(tab.id) || tab.id === "allarme" || tab.id === "notifiche");
   }
 
+  // Downloads a file inside the page (session auth) and saves it from a blob:
+  // no second request by the browser's download manager, which on Android
+  // Chrome fails behind remote access and saves an empty file named after the URL.
+  async _downloadFile(path, fallbackName) {
+    const resp = await this._hass.fetchWithAuth(path);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const blob = await resp.blob();
+    const cd = resp.headers.get("Content-Disposition") || "";
+    const name = (cd.match(/filename="?([^";]+)"?/i) || [])[1] || fallbackName;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   _zonesTab(p) {
     const zones = p.zones || [];
     const on = (id) => this._s(id)?.state === "on";
@@ -6890,13 +6906,7 @@ class InimAlarmPanel extends HTMLElement {
       const btn = e.currentTarget;
       btn.disabled = true;
       try {
-        // a short-lived signed URL, so the file downloads over HTTP without a token header
-        const { path } = await this._hass.connection.sendMessagePromise({
-          type: "auth/sign_path", path: `/api/inim_alarm/backup/${this._p.entry_id}`, expires: 60,
-        });
-        const a = document.createElement("a");
-        a.href = path; a.rel = "noopener"; a.download = "";
-        document.body.appendChild(a); a.click(); a.remove();
+        await this._downloadFile(`/api/inim_alarm/backup/${this._p.entry_id}`, "inim-backup.zip");
         this._toast(t("Backup scaricato"));
       } catch (err) {
         this._toast(`${t("Export non riuscito")}: ${err?.message || t("errore")}`);
@@ -6906,12 +6916,7 @@ class InimAlarmPanel extends HTMLElement {
       const btn = e.currentTarget;
       btn.disabled = true;
       try {
-        const { path } = await this._hass.connection.sendMessagePromise({
-          type: "auth/sign_path", path: `/api/inim_alarm/panel-export/${this._p.entry_id}`, expires: 60,
-        });
-        const a = document.createElement("a");
-        a.href = path; a.rel = "noopener"; a.download = "";
-        document.body.appendChild(a); a.click(); a.remove();
+        await this._downloadFile(`/api/inim_alarm/panel-export/${this._p.entry_id}`, "inim-centrale.txt");
         this._toast(t("Fotografia scaricata"));
       } catch (err) {
         this._toast(`${t("Export non riuscito")}: ${err?.message || t("errore")}`);
