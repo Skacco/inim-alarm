@@ -506,6 +506,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                 tipo = _PHONE_TYPE.get(rec[20], f"Tipo {rec[20]}")
                 code = "".join(str(d) if d < 10 else "?" for d in rec[22:26])
                 sms = "sì" if rec[28] & 0x01 else "no"
+                if not number:
+                    continue
                 out.append(f"  {i + 1:>3}  {name:<16.16} {number or '—':<20.20} {tipo:<12.12} {sms:<4} {code}")
         else:
             out.append("  (non disponibile per questo firmware)")
