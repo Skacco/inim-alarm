@@ -6353,9 +6353,10 @@ class InimAlarmPanel extends HTMLElement {
     // phone book (numbers the panel calls / sends SMS to)
     const book = (prog?.phonebook || []).filter((x) => x.number);
     if (book.length) {
-      parts.rubrica = `<div class="card"><table class="pbook"><tbody>${book.map((x) => `<tr>
+      parts.rubrica = `<div class="card"><table class="pbook"><thead><tr><th></th><th>${t("Nome")}</th><th>${t("Numero")}</th>
+        <th>${t("Tipo")}</th><th>${t("Ricevi SMS")}</th></tr></thead><tbody>${book.map((x) => `<tr>
         <td class="pbn">${x.index}</td><td>${esc(x.name)}</td><td class="pbnum">${esc(x.number)}</td>
-        <td class="muted">${esc(t(x.type))}${x.sms ? " · SMS" : ""}</td></tr>`).join("")}</tbody></table></div>`;
+        <td>${esc(t(x.type))}</td><td>${x.sms ? `<ha-icon icon="mdi:check"></ha-icon>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
     }
     if (part) return parts[part] || "";
     // each section: its title with the ⭐ (also on the Dashboard)
@@ -8152,7 +8153,8 @@ const STYLE = `
   .sscen .slegend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .pbook { width: 100%; border-collapse: collapse; font-size: 14px; }
   .pbook td { padding: 6px 4px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
-  .pbook tr:first-child td { border-top: none; }
+  .pbook th { text-align: left; font-size: 12px; font-weight: 500; color: var(--secondary-text-color); padding: 0 4px 6px; }
+  .pbook ha-icon { --mdc-icon-size: 18px; color: var(--primary-color); }
   .pbook .pbn { width: 24px; color: var(--secondary-text-color); }
   .pbook .pbnum { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sctwrap { overflow-x: auto; }
