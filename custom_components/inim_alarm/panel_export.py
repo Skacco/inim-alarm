@@ -141,7 +141,7 @@ async def _read_fw4(entry, base_by_major: dict[str, int], size: int) -> bytes | 
 
 
 # keypads (fw 4.x / 5.x): 73 bytes each, [0:4] areas bitmask. Rest not decoded.
-_KEYPAD_ADDRESS = {"4": 0x1407B720, "5": 0x14096DDC}
+_KEYPAD_ADDRESS = {"4": 0x1407B320, "5": 0x14096DDC}
 _KEYPAD_SIZE = 73
 _KEYPAD_MAX = 16
 
