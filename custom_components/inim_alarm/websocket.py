@@ -461,9 +461,13 @@ def _loaded_gateway(hass: HomeAssistant, connection, msg: dict):
     return entry.runtime_data.gateway
 
 
+_ICONS_CACHE = f"{DOMAIN}_icons"
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/icons",
     vol.Required("entry_id"): str,
+    vol.Optional("refresh", default = False): bool,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -476,21 +480,49 @@ async def ws_icons(hass: HomeAssistant, connection, msg: dict) -> None:
     if not gateway.supports_icons:
         connection.send_result(msg["id"], {"supported": False, "icons": {}})
         return
-    try:
+    import time as _time  # noqa: PLC0415
+    cache = hass.data.setdefault(_ICONS_CACHE, {})
+    refreshing = hass.data.setdefault(f"{_ICONS_CACHE}_refresh", set())
+    entry_id = msg["entry_id"]
+
+    async def _read() -> dict:
         icons = await gateway.icons()
+        try:
+            # who shows each icon (scenarios, outputs on / off); without it the icons still load
+            users = await gateway.icon_users()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Icon users not read: %r", err)
+            users = {}
+        data = {
+            "supported": True, "icons": {str(n): icon_to_text(icon) for n, icon in icons.items()},
+            "users": {str(n): items for n, items in users.items()},
+        }
+        cache[entry_id] = (_time.monotonic(), data)
+        return data
+
+    cached = cache.get(entry_id)
+    if cached and not msg["refresh"]:
+        # answer at once with the last reading; older than a minute: read
+        # again in the background (the panel asks again shortly)
+        if _time.monotonic() - cached[0] >= 60 and entry_id not in refreshing:
+            refreshing.add(entry_id)
+
+            async def _refresh() -> None:
+                try:
+                    await _read()
+                except Exception:  # noqa: BLE001 - the next request reports it
+                    pass
+                finally:
+                    refreshing.discard(entry_id)
+            hass.async_create_task(_refresh())
+        connection.send_result(msg["id"], {**cached[1], "refreshing": entry_id in refreshing})
+        return
+    try:
+        data = await _read()
     except Exception as err:  # noqa: BLE001 - shown in the panel
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return
-    try:
-        # who shows each icon (scenarios, outputs on / off); without it the icons still load
-        users = await gateway.icon_users()
-    except Exception as err:  # noqa: BLE001
-        _LOGGER.debug("Icon users not read: %r", err)
-        users = {}
-    connection.send_result(msg["id"], {
-        "supported": True, "icons": {str(n): icon_to_text(icon) for n, icon in icons.items()},
-        "users": {str(n): items for n, items in users.items()},
-    })
+    connection.send_result(msg["id"], data)
 
 
 @websocket_api.websocket_command({
@@ -513,7 +545,12 @@ async def ws_set_icon(hass: HomeAssistant, connection, msg: dict) -> None:
     except Exception as err:  # noqa: BLE001 - shown in the panel
         connection.send_error(msg["id"], "write_failed", str(err) or type(err).__name__)
         return
-    connection.send_result(msg["id"], {"number": msg["number"], "rows": icon_to_text(icon) if icon else msg["rows"]})
+    rows = icon_to_text(icon) if icon else msg["rows"]
+    # keep the cached icons in step with the panel
+    cached = hass.data.get(_ICONS_CACHE, {}).get(msg["entry_id"])
+    if cached:
+        cached[1]["icons"][str(msg["number"])] = rows
+    connection.send_result(msg["id"], {"number": msg["number"], "rows": rows})
 
 
 @websocket_api.websocket_command({

@@ -6408,12 +6408,17 @@ class InimAlarmPanel extends HTMLElement {
   }
 
   // the panel's 80 icons: read once (on opening the tab), redrawn one by one
-  _loadIcons(p, refresh = false) {
+  _loadIcons(p, refresh = false, again = false) {
     const cur = this._icons;
-    if (cur?.loading || (!refresh && cur?.entry === p.entry_id && (cur.items || (cur.error && Date.now() - cur.at < 5000)))) return;
-    this._icons = { entry: p.entry_id, loading: true };
-    this._hass.connection.sendMessagePromise({ type: "inim_alarm/icons", entry_id: p.entry_id })
-      .then((res) => { this._icons = { entry: p.entry_id, items: res.icons || {}, users: res.users || {} }; })
+    if (cur?.loading || (!refresh && !again && cur?.entry === p.entry_id && (cur.items || (cur.error && Date.now() - cur.at < 5000)))) return;
+    // asked again (background refresh on the server): keep showing what we have
+    this._icons = again && cur?.items ? { ...cur, loading: true } : { entry: p.entry_id, loading: true };
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/icons", entry_id: p.entry_id, refresh })
+      .then((res) => {
+        this._icons = { entry: p.entry_id, items: res.icons || {}, users: res.users || {} };
+        // shown at once from the last reading, refreshed in the background: ask again shortly
+        if (res.refreshing) this._retryRead("icons", () => this._tab === "icone" && this._loadIcons(this._p || p, false, true));
+      })
       .catch((err) => {
         this._icons = { entry: p.entry_id, error: err?.message || String(err), at: Date.now() };
         this._retryRead("icons", () => this._tab === "icone" && this._loadIcons(this._p || p));
