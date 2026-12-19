@@ -113,8 +113,6 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(f"  Numero di serie: {serial}")
     out.append(f"  Indirizzo IP   : {host}")
     out.append(f"  Porta Native   : {port}")
-    out.append("  Nota: piantine, preferiti, colori, telecamere e la mappatura")
-    out.append("  inserimenti→scenari sono nel backup ZIP separato.")
     out.append("")
 
     parts = _partition_labels(entry)
