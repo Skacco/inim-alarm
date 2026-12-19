@@ -146,7 +146,15 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     try:
         zones = getattr(gw, "zones", {}) or {}
         out.append("  N.   Nome                 Terminale      Tipo         Aree")
-        for zid in sorted(zones):
+        order = sorted(zones)
+        doubles: dict = {}
+        if getattr(gw, "terminal_ids_are_physical", False):
+            from .models.terminal_map import double_zone_pairs, zone_order  # noqa: PLC0415
+            doubles = double_zone_pairs(
+                (getattr(z, "zone_id", k), getattr(z, "terminal_id", None)) for k, z in zones.items()
+            )
+            order = zone_order(zones, doubles)
+        for zid in order:
             z = zones[zid]
             label = getattr(z, "label", "") or ""
             tid = getattr(z, "terminal_id", None)
@@ -172,6 +180,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                     opt = "  [autoescludibile]"
             if area_ids is not None:
                 areas_txt = ", ".join(parts.get(b, str(b)) for b in area_ids)
+            if zid in doubles and doubles[zid] in zones:
+                opt += f"  [doppia della {doubles[zid]}]"
             out.append(f"  {zid:>3}  {label:<20.20} {term:<14.14} {tipo:<12.12} {areas_txt}{opt}")
     except Exception as err:  # noqa: BLE001
         out.append(f"  (non disponibile: {err})")

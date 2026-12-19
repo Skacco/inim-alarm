@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .models.terminal_map import output_position, terminal_position, zone_positions
+from .models.terminal_map import double_zone_pairs, output_position, terminal_position, zone_order, zone_positions
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -261,10 +261,17 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
     # native: where each zone and output is (panel, expansion, keypad... and clamp)
     if getattr(gateway, "terminal_ids_are_physical", False):
         # zones by the terminal the panel gives each one (not by their id)
-        zone_pos = zone_positions((z.zone_id, z.terminal_id) for z in gateway.zones.values())
+        pairs = [(z.zone_id, z.terminal_id) for z in gateway.zones.values()]
+        zone_pos = zone_positions(pairs)
         for zid, item in zones.items():
             if pos := zone_pos.get(zid):
                 item["pos"] = [pos.kind, pos.device, pos.terminal, pos.double]
+        # double zones right after their main zone (often two leaves of one window)
+        doubles = double_zone_pairs(pairs)
+        for zid, main in doubles.items():
+            if zid in zones:
+                zones[zid]["double_of"] = main
+        zone_ids = zone_order(zones, doubles)
         for items, key, where in ((outputs, "output_id", output_position), (lines, "terminal_id", terminal_position)):
             for item in items.values():
                 if pos := where(item[key]):
@@ -277,6 +284,7 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
         ]
     else:
         hidden = []
+        zone_ids = sorted(zones)
     native_panel = panel.pop("alarm_panel_native", None)
     if "alarm_panel" not in panel and native_panel:
         panel["alarm_panel"] = native_panel
@@ -289,7 +297,7 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
         "panel": panel,
         "faults": sorted(faults),
         "partitions": [partitions[k] for k in sorted(partitions) if "state" in partitions[k]],
-        "zones": [zones[k] for k in sorted(zones) if "state" in zones[k]],
+        "zones": [zones[k] for k in zone_ids if "state" in zones[k]],
         "terminals": [lines[k] for k in sorted(lines) if "resistance" in lines[k]],
         "outputs": [outputs[k] for k in sorted(outputs)],
         "hidden_outputs": hidden,

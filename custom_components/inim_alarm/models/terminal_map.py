@@ -92,6 +92,45 @@ def zone_positions(zones) -> dict[int, TerminalPosition]:
     return out
 
 
+def double_zone_pairs(zones) -> dict[int, int]:
+    """{double zone id: its main zone id} from (zone id, terminal id) pairs.
+
+    Same rule as zone_positions: two zones on one terminal, the higher zone id is
+    the double one ("T01D").
+    """
+    by_terminal: dict[int, list[int]] = {}
+    for zone_id, terminal_id in zones:
+        if terminal_id is not None:
+            by_terminal.setdefault(terminal_id, []).append(zone_id)
+    out: dict[int, int] = {}
+    for terminal_id, ids in by_terminal.items():
+        pos = terminal_position(terminal_id)
+        if pos is None or pos.double:
+            continue
+        ids = sorted(ids)
+        for zone_id in ids[1:]:
+            out[zone_id] = ids[0]
+    return out
+
+
+def zone_order(zone_ids, doubles: dict[int, int]) -> list[int]:
+    """Zone ids in panel order, each double zone right after its main zone
+    (often the two leaves of the same window)."""
+    ids = sorted(zone_ids)
+    present = set(ids)
+    by_main: dict[int, list[int]] = {}
+    for double, main in doubles.items():
+        if double in present and main in present:
+            by_main.setdefault(main, []).append(double)
+    out: list[int] = []
+    for zone_id in ids:
+        if doubles.get(zone_id) in present and zone_id in by_main.get(doubles[zone_id], []):
+            continue
+        out.append(zone_id)
+        out.extend(sorted(by_main.get(zone_id, [])))
+    return out
+
+
 def output_position(output_id: int) -> TerminalPosition | None:
     """Like terminal_position, but outputs 1005-1009 are the board's own
     outputs (an output has no double zone)."""
