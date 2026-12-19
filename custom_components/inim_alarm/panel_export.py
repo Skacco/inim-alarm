@@ -144,12 +144,60 @@ _PHONE_TYPE = {0: "Nullo", 1: "Vocale", 7: "Contact ID"}
 # outputs 1005..1009). Options byte: 0x01 normally closed, 0x02 monostable;
 # for terminal outputs byte 10 of a 12-byte record per terminal, for the
 # panel's outputs byte 1 of a 2-byte record.
-_OUTPUT_TIME_ADDRESS = {"4": 0x140F56E4}
-_OUTPUT_TIME_COUNT = 1010
-_TERMINAL_OPTIONS_ADDRESS = {"4": 0x140704F8}
+# per firmware major: (time table, terminal outputs + panel outputs count,
+# terminal options table, panel output options, first panel output id)
+_OUTPUT_LAYOUT = {
+    "4": (0x140F56E4, 1010, 0x140704F8, 0x140704EC, 1005),
+    "5": (0x14138930, 1510, 0x14087294, 0x14087288, 1505),
+}
 _TERMINAL_OPTIONS_SIZE = 12
-_PANEL_OUTPUT_OPTIONS_ADDRESS = {"4": 0x140704EC}
-_PANEL_OUTPUT_FIRST = 1005
+
+
+def _output_layout(entry):
+    gw = _gw(entry)
+    native = getattr(gw, "_native", None) if gw else None
+    client = getattr(native, "_client", None) if native else None
+    firmware = str(getattr(client, "_firmware", None) or getattr(client, "firmware", None) or "")
+    return _OUTPUT_LAYOUT.get(firmware.split(".")[0])
+
+
+async def _read_outputs(entry, output_ids) -> dict | None:
+    """{output id: (time s or None, monostable, normally closed)}; the time is
+    kept only for monostable outputs (STUDIO shows 0 for the others)."""
+    layout = _output_layout(entry)
+    if layout is None:
+        return None
+    time_at, count, term_at, panel_at, first = layout
+    gw = _gw(entry)
+    native = getattr(gw, "_native", None) if gw else None
+    if native is None:
+        return None
+
+    async def _read(address, size):
+        raw = await native._call_with_reconnect(  # noqa: SLF001
+            lambda: native._read_memory(address, size),  # noqa: SLF001
+        )
+        return bytes(raw)
+    try:
+        times = await _read(time_at, count * 4)
+        panel_opts = await _read(panel_at, 10)
+    except Exception:  # noqa: BLE001 - the section degrades gracefully
+        return None
+    out = {}
+    for oid in output_ids:
+        if first <= oid < count:
+            opts = panel_opts[(oid - first) * 2 + 1]
+        elif 0 <= oid < first:
+            try:
+                opts = (await _read(term_at + oid * _TERMINAL_OPTIONS_SIZE, _TERMINAL_OPTIONS_SIZE))[10]
+            except Exception:  # noqa: BLE001
+                opts = None
+        else:
+            continue
+        mono = None if opts is None else bool(opts & 0x02)
+        tenths = int.from_bytes(times[oid * 4:oid * 4 + 4], "little")
+        out[oid] = (tenths / 10 if mono else None, mono, None if opts is None else bool(opts & 0x01))
+    return out
 
 # scenario settings: 19 bytes each, one nibble per area (low nibble first)
 _SCENARIO_ADDRESS = {"4": 0x1407DFA8, "5": 0x14099368}
@@ -334,35 +382,22 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(_line("USCITE"))
     try:
         outputs = getattr(gw, "outputs", None) or {}
-        times = await _read_fw4(entry, _OUTPUT_TIME_ADDRESS, _OUTPUT_TIME_COUNT * 4) if outputs else None
-        panel_opts = await _read_fw4(entry, _PANEL_OUTPUT_OPTIONS_ADDRESS, 10) if outputs else None
-        if outputs and times is not None:
+        info = await _read_outputs(entry, sorted(outputs)) if outputs else None
+        layout = _output_layout(entry)
+        if outputs and info is not None:
             out.append("  Nome                 Terminale      Tempo     Monostabile  Norm.chiusa")
         for oid in sorted(outputs):
             o = outputs[oid]
             lbl = getattr(o, "label", None) or f"Uscita {oid}"
-            if times is None:
+            x = info.get(oid) if info is not None else None
+            if x is None:
                 out.append(f"  {lbl}")
                 continue
-            if _PANEL_OUTPUT_FIRST <= oid < _OUTPUT_TIME_COUNT:
-                term = ("Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2")[oid - _PANEL_OUTPUT_FIRST]
-                k = (oid - _PANEL_OUTPUT_FIRST) * 2 + 1
-                opts = panel_opts[k] if panel_opts is not None else None
-            elif 0 <= oid < _PANEL_OUTPUT_FIRST:
-                term = _terminal_label(lines, oid)
-                rec = await _read_fw4(
-                    entry,
-                    {m: a + oid * _TERMINAL_OPTIONS_SIZE for m, a in _TERMINAL_OPTIONS_ADDRESS.items()},
-                    _TERMINAL_OPTIONS_SIZE,
-                )
-                opts = rec[10] if rec is not None else None
-            else:
-                out.append(f"  {lbl}")
-                continue
-            tenths = int.from_bytes(times[oid * 4:oid * 4 + 4], "little")
-            t_txt = f"{tenths / 10:g} s"
-            mono = "—" if opts is None else ("sì" if opts & 0x02 else "no")
-            nc = "—" if opts is None else ("sì" if opts & 0x01 else "no")
+            first = layout[4]
+            term = ("Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2")[oid - first] if oid >= first else _terminal_label(lines, oid)
+            t_txt = f"{x[0]:g} s" if x[0] is not None else "—"
+            mono = "—" if x[1] is None else ("sì" if x[1] else "no")
+            nc = "—" if x[2] is None else ("sì" if x[2] else "no")
             out.append(f"  {lbl:<20.20} {term:<14.14} {t_txt:<9} {mono:<12} {nc}")
         if not outputs:
             out.append("  (nessuna uscita letta)")
@@ -496,8 +531,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("")
 
     out.append("=" * 66)
-    out.append("Sezioni ancora da completare: opzioni delle uscite oltre a")
-    out.append("monostabile/normalmente chiusa, tempi e opzioni uscite su fw 5. (in arrivo)")
+    out.append("Sezioni ancora da completare: altre opzioni di zone e uscite. (in arrivo)")
     out.append("=" * 66)
     return "\n".join(out) + "\n"
 
@@ -561,30 +595,11 @@ async def read_programming(entry) -> dict:
             result["scenarios"] = out
     outputs = getattr(gw, "outputs", None) or {}
     if outputs:
-        times = await _read_fw4(entry, _OUTPUT_TIME_ADDRESS, _OUTPUT_TIME_COUNT * 4)
-        panel_opts = await _read_fw4(entry, _PANEL_OUTPUT_OPTIONS_ADDRESS, 10)
-        if times is not None:
-            out = {}
-            for oid in outputs:
-                opts = None
-                if _PANEL_OUTPUT_FIRST <= oid < _OUTPUT_TIME_COUNT:
-                    if panel_opts is not None:
-                        opts = panel_opts[(oid - _PANEL_OUTPUT_FIRST) * 2 + 1]
-                elif 0 <= oid < _PANEL_OUTPUT_FIRST:
-                    rec = await _read_fw4(
-                        entry,
-                        {m: a + oid * _TERMINAL_OPTIONS_SIZE for m, a in _TERMINAL_OPTIONS_ADDRESS.items()},
-                        _TERMINAL_OPTIONS_SIZE,
-                    )
-                    opts = rec[10] if rec is not None else None
-                else:
-                    continue
-                out[oid] = {
-                    "time": int.from_bytes(times[oid * 4:oid * 4 + 4], "little") / 10,
-                    "monostable": None if opts is None else bool(opts & 0x02),
-                    "normally_closed": None if opts is None else bool(opts & 0x01),
-                }
-            result["outputs"] = out
+        info = await _read_outputs(entry, sorted(outputs))
+        if info is not None:
+            result["outputs"] = {
+                oid: {"time": x[0], "monostable": x[1], "normally_closed": x[2]} for oid, x in info.items()
+            }
     raw = await _read_fw4(entry, _KEYPAD_ADDRESS, _KEYPAD_SIZE * _KEYPAD_MAX)
     if raw is not None:
         keypads = {}

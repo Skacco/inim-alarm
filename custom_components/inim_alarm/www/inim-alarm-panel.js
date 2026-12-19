@@ -4110,7 +4110,7 @@ class InimAlarmPanel extends HTMLElement {
       const x = prog?.outputs?.[o.output_id];
       if (!x) return "";
       return this._infoBtn(`out:${o.output_id}`, o.name || this._name(o.entity), [
-        [t("Tempo monostabile"), `${num(x.time, 1)} s`],
+        [t("Tempo monostabile"), x.time == null ? "—" : `${num(x.time, 1)} s`],
         ...(x.monostable == null ? [] : [[t("Monostabile"), t(x.monostable ? "sì" : "no")], [t("Normalmente chiusa"), t(x.normally_closed ? "sì" : "no")]]),
       ]);
     };
