@@ -116,7 +116,7 @@ async def _area_times(entry, count: int) -> dict[int, bytes]:
             # sanity: undecoded bytes are zero on a valid table
             if len(rec) != _AREA_TIMES_SIZE or rec[4] or rec[6] or rec[7] or rec[8]:
                 return {}
-            out[i + 1] = rec
+            out[i] = rec
         return out
     except Exception:  # noqa: BLE001 - the section degrades gracefully
         return {}
@@ -275,20 +275,20 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(_line("AREE"))
     try:
         if parts:
-            times = await _area_times(entry, max(parts))
+            times = await _area_times(entry, max(parts) + 1)
             if times:
                 out.append("  N.   Nome                 Uscita  Ingresso  Preavviso  Ronda  Autoreset  Canc.coda  Autoins.parz.")
             for pid in sorted(parts):
                 rec = times.get(pid)
                 if rec:
                     out.append(
-                        f"  {pid:>3}  {parts[pid]:<20.20} {str(rec[0]) + 's':>6}  {str(rec[1]) + 's':>8}  "
+                        f"  {pid + 1:>3}  {parts[pid]:<20.20} {str(rec[0]) + 's':>6}  {str(rec[1]) + 's':>8}  "
                         f"{str(rec[3]) + ' min':>9}  {str(rec[5]) + ' min':>5}  "
                         f"{'sì' if rec[9] & 0x20 else 'no':>9}  {'sì' if rec[9] & 0x80 else 'no':>9}  "
                         f"{'sì' if rec[9] & 0x40 else 'no':>13}"
                     )
                 else:
-                    out.append(f"  {pid:>3}  {parts[pid]}")
+                    out.append(f"  {pid + 1:>3}  {parts[pid]}")
         else:
             out.append("  (nessuna area letta)")
     except Exception as err:  # noqa: BLE001
@@ -382,8 +382,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         if scenarios and table is not None and area_ids:
             out.append("  Modo per area: T totale, P parziale, I istantaneo, D disinserito, - invariata")
             for pid in area_ids:
-                out.append(f"       A{pid:<3} {parts[pid]}")
-            out.append(("  N.   Nome                 " + " ".join(f"A{pid:<3}" for pid in area_ids)).rstrip())
+                out.append(f"       A{pid + 1:<3} {parts[pid]}")
+            out.append(("  N.   Nome                 " + " ".join(f"A{pid + 1:<3}" for pid in area_ids)).rstrip())
         if scenarios:
             for sid in sorted(scenarios):
                 s = scenarios[sid]
@@ -392,7 +392,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                 if table is not None and area_ids and 0 <= sid < 50:
                     rec = table[sid * _SCENARIO_SIZE:(sid + 1) * _SCENARIO_SIZE]
                     nib = [n for b in rec[:15] for n in (b & 0x0F, b >> 4)]
-                    modes = " ".join(f"{_SCENARIO_MODE.get(nib[pid - 1], '?'):<4}" for pid in area_ids if pid - 1 < len(nib))
+                    modes = " ".join(f"{_SCENARIO_MODE.get(nib[pid], '?'):<4}" for pid in area_ids if 0 <= pid < len(nib))
                 out.append(f"  {sid + 1:>3}  {lbl:<20.20} {modes}".rstrip())
         else:
             out.append("  (nessuno scenario letto)")
@@ -477,14 +477,14 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                 if raw is not None and 1 <= idx <= _KEYPAD_MAX:
                     rec = raw[(idx - 1) * _KEYPAD_SIZE:idx * _KEYPAD_SIZE]
                     mask = int.from_bytes(rec[0:4], "little")
-                    ids = [b + 1 for b in range(32) if mask & (1 << b)]
+                    ids = [b for b in range(32) if mask & (1 << b)]
                     missing = [pid for pid in sorted(parts) if pid not in ids]
                     if ids and not missing:
                         areas_txt = "tutte"
                     elif ids and set(ids) <= set(parts) and len(missing) <= 3:
                         areas_txt = "tutte tranne " + ", ".join(parts[m] for m in missing)
                     else:
-                        areas_txt = ", ".join(parts.get(i, str(i)) for i in ids) or "nessuna"
+                        areas_txt = ", ".join(parts.get(i, str(i + 1)) for i in ids) or "nessuna"
                 out.append(f"  {idx:>3}  {name:<20.20} {areas_txt}")
         else:
             out.append("  (nessuna tastiera letta)")
@@ -580,7 +580,7 @@ async def read_programming(entry) -> dict:
     result: dict = {}
     parts = _partition_labels(entry)
     if parts:
-        times = await _area_times(entry, max(parts))
+        times = await _area_times(entry, max(parts) + 1)
         if times:
             result["areas"] = {
                 pid: {
@@ -613,7 +613,7 @@ async def read_programming(entry) -> dict:
                 nib = [n for b in rec[:15] for n in (b & 0x0F, b >> 4)]
                 out[sid] = {
                     "name": getattr(scenarios[sid], "label", None) or str(sid + 1),
-                    "modes": {pid: modes.get(nib[pid - 1], "?") for pid in parts if pid - 1 < len(nib)},
+                    "modes": {pid: modes.get(nib[pid], "?") for pid in parts if 0 <= pid < len(nib)},
                 }
             result["scenarios"] = out
     outputs = getattr(gw, "outputs", None) or {}
@@ -630,7 +630,7 @@ async def read_programming(entry) -> dict:
         for idx in range(1, _KEYPAD_MAX + 1):
             rec = raw[(idx - 1) * _KEYPAD_SIZE:idx * _KEYPAD_SIZE]
             mask = int.from_bytes(rec[0:4], "little")
-            keypads[idx] = [b + 1 for b in range(32) if mask & (1 << b)]
+            keypads[idx] = [b for b in range(32) if mask & (1 << b)]
         result["keypads"] = keypads
     labels = await _read_fw4(entry, _PHONE_LABEL_ADDRESS, 16 * _PHONE_COUNT)
     recs = await _read_fw4(entry, _PHONE_ADDRESS, _PHONE_SIZE * _PHONE_COUNT)
