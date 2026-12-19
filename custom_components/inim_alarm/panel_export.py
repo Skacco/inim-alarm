@@ -486,9 +486,11 @@ _EVENT_SIZE = 36
 _EVENT_OUT_ADD = {"4": 0x188, "5": 0x1CC}
 
 
-async def _event_outputs(entry, names: "_Names") -> dict[int, list[tuple[str, str]]]:
+async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> dict[int, list[tuple[str, str]]]:
     """{output id: [(event text, "attivazione" | "ripristino"), ...]} for the events
-    of the objects this panel has (zones, areas, codes, ...)."""
+    of the objects this panel has (zones, areas, codes, ...). With calls, also
+    {phone number 1-15: [(event text, when), ...]}: the numbers each event calls
+    (bits 0-14 of numtel_on / numtel_off; bit 15 is a flag of its own)."""
     base = _EVENT_ADDRESS.get(names.major)
     gw = _gw(entry)
     native = getattr(gw, "_native", None) if gw else None
@@ -553,7 +555,33 @@ async def _event_outputs(entry, names: "_Names") -> dict[int, list[tuple[str, st
                 add(extra_on[rec[16] - 1], ev, "attivazione")
             if 1 <= rec[18] <= len(extra_off):
                 add(extra_off[rec[18] - 1], ev, "ripristino")
+            if calls is not None:
+                for field, when in ((rec[0:2], "attivazione"), (rec[2:4], "ripristino")):
+                    mask = int.from_bytes(field, "little")
+                    if mask == 0xFFFF:
+                        continue
+                    text = None
+                    for bit in range(15):
+                        if mask >> bit & 1:
+                            text = text or names.event(ev, table=True)
+                            if text and (text, when) not in calls.setdefault(bit + 1, []):
+                                calls[bit + 1].append((text, when))
     return result
+
+
+def _group_events(events: list[tuple[str, str]]) -> list[str]:
+    """[(text, when)] -> lines grouped by kind: "Allarme zona: A, B", with
+    "Al ripristino - ..." for the restore ones."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    for text, when in events:
+        title, _, obj = text.partition(" (")
+        groups.setdefault((when, title), []).append(obj[:-1] if obj.endswith(")") else "")
+    lines = []
+    for (when, title), objs in groups.items():
+        objs = [o for o in objs if o]
+        line = f"{title}: {', '.join(objs)}" if objs else title
+        lines.append(line if when == "attivazione" else f"Al ripristino - {line}")
+    return lines
 
 
 # programmable events ("exf_equation_prg"): 60 equations of 128 bytes, tokens of
@@ -1179,8 +1207,9 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
 
     # --- EVENTI CHE ATTIVANO LE USCITE ---
     out.append(_line("EVENTI CHE ATTIVANO LE USCITE"))
+    calls: dict[int, list[tuple[str, str]]] = {}
     try:
-        evout = await _event_outputs(entry, names)
+        evout = await _event_outputs(entry, names, calls)
         outputs_all = getattr(gw, "outputs", None) or {}
         for oid in sorted(evout):
             out.append(f"  {names.output(oid)}")
@@ -1190,6 +1219,17 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
             out.append("  (nessun evento attiva un'uscita)" if outputs_all else "  (nessuna uscita)")
     except Exception as err:  # noqa: BLE001
         out.append(f"  (non disponibile: {err})")
+    out.append("")
+
+    # --- EVENTI CHE CHIAMANO I NUMERI ---
+    out.append(_line("EVENTI CHE CHIAMANO I NUMERI DELLA RUBRICA"))
+    if calls:
+        for phone in sorted(calls):
+            out.append(f"  {phone:>2}  {names.other('phone', phone - 1, f'Numero {phone}')}")
+            for line in _group_events(calls[phone]):
+                out.append(f"        {line}")
+    else:
+        out.append("  (nessun evento chiama un numero)")
     out.append("")
 
     # --- PERIFERICHE ---
@@ -1345,12 +1385,15 @@ async def read_programming(entry) -> dict:
         result["phonebook"] = book
     # readers, sirens and user codes (no PIN), from Prime/STUDIO's own tables
     names = _Names(entry, parts or {})
+    calls: dict[int, list[tuple[str, str]]] = {}
     try:
-        evout = await _event_outputs(entry, names)
+        evout = await _event_outputs(entry, names, calls)
     except Exception:  # noqa: BLE001 - optional section
         evout = {}
     if evout:
         result["output_events"] = {oid: [{"event": t, "when": w} for t, w in evs] for oid, evs in evout.items()}
+    if calls:
+        result["phone_events"] = {phone: _group_events(evs) for phone, evs in calls.items()}
     for key, reader in (("readers", _readers), ("sirens", _sirens), ("codes", _codes),
                         ("keys", _keys), ("prog_events", _prog_events)):
         try:
