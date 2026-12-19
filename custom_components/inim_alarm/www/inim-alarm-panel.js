@@ -7384,7 +7384,7 @@ const STYLE = `
     color: var(--secondary-text-color); border: 1px dashed var(--divider-color); }
   .hint ha-icon { --mdc-icon-size: 20px; color: var(--inim-partial); }
   .otile { position: relative; }
-  .otile .pinfo { position: absolute; top: 6px; right: 6px; margin: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; z-index: 2; }
+  .otile .pinfo { position: absolute; top: 7px; left: 38px; margin: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; z-index: 2; }
   .otile .pinfo ha-icon { --mdc-icon-size: 18px !important; width: 18px !important; height: 18px !important; margin: 0 !important; background: none !important; align-self: auto !important; }
   .star { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
     cursor: pointer; color: var(--secondary-text-color); }
