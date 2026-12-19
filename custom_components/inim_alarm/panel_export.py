@@ -16,7 +16,8 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-# zone setting: [0:4] partitions bitmask, [4] type, [5] option flags
+# zone setting: [0:4] partitions bitmask, [4] type, [5] option flags,
+# [7] alarm cycles, [8] duration/sensitivity (units of 15 ms), [9] time (s), [10] pulses
 _ZONE_TYPE = {0: "Immediata", 1: "Ritardata", 2: "Tipo 2", 3: "Percorso", 4: "24 Ore", 5: "Tecnologica"}
 _ZONE_OPT_AUTOEXCLUDE = 0x02  # byte[5]
 
@@ -238,7 +239,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(_line("ZONE"))
     try:
         zones = getattr(gw, "zones", {}) or {}
-        out.append("  N.   Nome                 Terminale      Tipo         Aree")
+        out.append("  N.   Nome                 Terminale      Tipo         Cicli Sens.   Tempo Imp. Aree")
         order = sorted(zones)
         doubles: dict = {}
         if getattr(gw, "terminal_ids_are_physical", False):
@@ -275,7 +276,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                 areas_txt = ", ".join(parts.get(b, str(b)) for b in area_ids)
             if zid in doubles and doubles[zid] in zones:
                 opt += f"  [doppia della {doubles[zid]}]"
-            out.append(f"  {zid:>3}  {label:<20.20} {term:<14.14} {tipo:<12.12} {areas_txt}{opt}")
+            det = f"{rec[7]:>5} {str(rec[8] * 15) + 'ms':<7} {str(rec[9]) + 's':>5} {rec[10]:>4}" if rec else f"{'':>5} {'':<7} {'':>5} {'':>4}"
+            out.append(f"  {zid:>3}  {label:<20.20} {term:<14.14} {tipo:<12.12} {det} {areas_txt}{opt}")
     except Exception as err:  # noqa: BLE001
         out.append(f"  (non disponibile: {err})")
     out.append("")
@@ -531,6 +533,16 @@ async def read_programming(entry) -> dict:
                 }
                 for pid, rec in times.items() if pid in parts
             }
+    settings = await _zone_settings(entry)
+    if settings:
+        result["zones"] = {
+            zid: {
+                "type": _ZONE_TYPE.get(rec[4], f"Tipo {rec[4]}"),
+                "autoexclude": bool(rec[5] & _ZONE_OPT_AUTOEXCLUDE),
+                "cycles": rec[7], "sensitivity_ms": rec[8] * 15, "time": rec[9], "pulses": rec[10],
+            }
+            for zid, rec in settings.items()
+        }
     scenarios = getattr(gw, "scenarios", None) or {}
     if scenarios and parts:
         table = await _read_fw4(entry, _SCENARIO_ADDRESS, _SCENARIO_SIZE * 50)

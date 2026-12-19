@@ -3918,6 +3918,21 @@ class InimAlarmPanel extends HTMLElement {
           (this._zoneChangedAt(b.state) || 0) - (this._zoneChangedAt(a.state) || 0)).slice(0, 12)],
       };
       const list = (groups[this._zoneFilter] || groups.all)[1];
+      const prog = this._loadProgramming(p);
+      const aName = (pid) => (p.partitions || []).find((a) => a.partition_id === Number(pid))?.name || `${t("Area")} ${pid}`;
+      const zoneInfo = (z) => {
+        const x = prog?.zones?.[z.zone_id];
+        if (!x) return "";
+        return this._infoBtn(`zone:${z.zone_id}`, this._zoneName(z), [
+          [t("Tipo"), t(x.type)],
+          ...((z.areas || []).length ? [[t("Aree"), z.areas.map(aName).join(", ")]] : []),
+          [t("Autoescludibile"), t(x.autoexclude ? "sì" : "no")],
+          [t("Cicli allarme"), String(x.cycles)],
+          [t("Durata/Sensibilità"), `${x.sensitivity_ms} ms`],
+          [t("Tempo"), `${x.time} s`],
+          [t("Impulsi"), String(x.pulses)],
+        ]);
+      };
       const rows = list.map((z) => {
         const open = on(z.state), byp = on(z.bypass), mem = on(z.alarm_memory);
         const cls = byp ? "grey" : open ? "red" : "ok";
@@ -3925,7 +3940,7 @@ class InimAlarmPanel extends HTMLElement {
           <div class="zrow ${cls}" data-more="${esc(z.state)}">
             <ha-icon icon="${byp ? "mdi:minus-circle-outline" : zoneIcon(this._zoneName(z), open)}"></ha-icon>
             <div class="zmain">
-              <div class="zname">${esc(this._zoneName(z))}</div>
+              <div class="zname">${esc(this._zoneName(z))}${zoneInfo(z)}</div>
               <div class="zsub">${t(byp ? "Esclusa" : open ? "Aperta" : "Chiusa")}${this._changed(z.state)}${mem ? ` · <b class="memo">${t("memoria")}</b>` : ""}</div>
             </div>
             ${!z.bypass ? "" : this._busy.has(z.bypass)
@@ -8095,6 +8110,9 @@ const STYLE = `
   .pkv b { font-weight: 500; text-align: right; }
   .pkv i { font-style: normal; color: var(--secondary-text-color); font-weight: 400; }
   .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .pinfo { display: inline-flex; align-items: center; margin-left: 6px; cursor: pointer; color: var(--secondary-text-color); vertical-align: middle; }
+  .pinfo ha-icon { --mdc-icon-size: 16px; }
+  .pinfo:hover { color: var(--primary-color); }
   .pfun { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
   .ptag { text-transform: uppercase; font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px;
     color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 15%, transparent); }
