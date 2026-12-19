@@ -357,6 +357,30 @@ async def ws_peripherals(hass: HomeAssistant, connection, msg: dict) -> None:
     if not gateway.supports_peripherals:
         connection.send_result(msg["id"], {"supported": False, "peripherals": []})
         return
+    native = getattr(gateway, "_native", None)
+    cached = getattr(native, "_peripherals", None) if native is not None else None
+    if cached and not msg["refresh"]:
+        # answer at once with the last reading; if it is older than a minute,
+        # read again in the background (the panel asks again shortly)
+        import time as _time  # noqa: PLC0415
+        stale = _time.monotonic() - getattr(native, "_peripherals_at", 0) >= 60
+        refreshing = hass.data.setdefault(f"{DOMAIN}_per_refresh", set())
+        if stale and entry.entry_id not in refreshing:
+            refreshing.add(entry.entry_id)
+
+            async def _refresh() -> None:
+                try:
+                    await gateway.update_peripherals()
+                except Exception:  # noqa: BLE001 - the next request reports it
+                    pass
+                finally:
+                    refreshing.discard(entry.entry_id)
+            hass.async_create_task(_refresh())
+        connection.send_result(msg["id"], {
+            "supported": True, "peripherals": [as_dict(p) for p in cached],
+            "refreshing": entry.entry_id in refreshing,
+        })
+        return
     try:
         items = await gateway.update_peripherals(force = msg["refresh"])
     except Exception as err:  # noqa: BLE001 - shown in the panel

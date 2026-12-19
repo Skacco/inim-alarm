@@ -6374,7 +6374,14 @@ class InimAlarmPanel extends HTMLElement {
     if (!refresh && cur?.entry === p.entry_id && Date.now() - cur.at < (cur.error ? 5000 : 60000)) return;
     this._per = { ...(cur?.entry === p.entry_id ? cur : {}), entry: p.entry_id, loading: true, at: Date.now() };
     this._hass.connection.sendMessagePromise({ type: "inim_alarm/peripherals", entry_id: p.entry_id, refresh })
-      .then((res) => { this._per = { entry: p.entry_id, at: Date.now(), items: res.peripherals || [] }; })
+      .then((res) => {
+        this._per = { entry: p.entry_id, at: Date.now(), items: res.peripherals || [] };
+        // shown at once from the last reading, refreshed in the background: ask again shortly
+        if (res.refreshing) {
+          this._per.at = Date.now() - 55000;
+          this._retryRead("per", () => this._tab === "periferiche" && this._loadPeripherals(this._p || p));
+        }
+      })
       .catch((err) => {
         this._per = { ...this._per, loading: false, error: err?.message || String(err), at: Date.now() };
         this._retryRead("per", () => this._tab === "periferiche" && this._loadPeripherals(this._p || p));
