@@ -162,7 +162,8 @@ def _output_layout(entry):
 
 
 async def _read_outputs(entry, output_ids) -> dict | None:
-    """{output id: (time s, monostable, normally closed)}, as STUDIO shows them."""
+    """{output id: (time s, monostable, normally closed, flashing)}, as STUDIO shows them.
+    Options byte: 0x01 normally closed, 0x02 monostable, 0x08 flashing."""
     layout = _output_layout(entry)
     if layout is None:
         return None
@@ -195,7 +196,11 @@ async def _read_outputs(entry, output_ids) -> dict | None:
             continue
         mono = None if opts is None else bool(opts & 0x02)
         tenths = int.from_bytes(times[oid * 4:oid * 4 + 4], "little")
-        out[oid] = (tenths / 10, mono, None if opts is None else bool(opts & 0x01))
+        out[oid] = (
+            tenths / 10, mono,
+            None if opts is None else bool(opts & 0x01),
+            None if opts is None else bool(opts & 0x08),
+        )
     return out
 
 # scenario settings: 19 bytes each, one nibble per area (low nibble first)
@@ -384,7 +389,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         info = await _read_outputs(entry, sorted(outputs)) if outputs else None
         layout = _output_layout(entry)
         if outputs and info is not None:
-            out.append("  Nome                 Terminale      Tempo     Monostabile  Norm.chiusa")
+            out.append("  Nome                 Terminale      Tempo     Monostabile  Norm.chiusa  Lampeggiante")
         for oid in sorted(outputs):
             o = outputs[oid]
             lbl = getattr(o, "label", None) or f"Uscita {oid}"
@@ -397,7 +402,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
             t_txt = f"{x[0]:g} s" if x[0] is not None else "—"
             mono = "—" if x[1] is None else ("sì" if x[1] else "no")
             nc = "—" if x[2] is None else ("sì" if x[2] else "no")
-            out.append(f"  {lbl:<20.20} {term:<14.14} {t_txt:<9} {mono:<12} {nc}")
+            fl = "—" if x[3] is None else ("sì" if x[3] else "no")
+            out.append(f"  {lbl:<20.20} {term:<14.14} {t_txt:<9} {mono:<12} {nc:<12} {fl}")
         if not outputs:
             out.append("  (nessuna uscita letta)")
     except Exception as err:  # noqa: BLE001
@@ -597,7 +603,8 @@ async def read_programming(entry) -> dict:
         info = await _read_outputs(entry, sorted(outputs))
         if info is not None:
             result["outputs"] = {
-                oid: {"time": x[0], "monostable": x[1], "normally_closed": x[2]} for oid, x in info.items()
+                oid: {"time": x[0], "monostable": x[1], "normally_closed": x[2], "flashing": x[3]}
+                for oid, x in info.items()
             }
     raw = await _read_fw4(entry, _KEYPAD_ADDRESS, _KEYPAD_SIZE * _KEYPAD_MAX)
     if raw is not None:

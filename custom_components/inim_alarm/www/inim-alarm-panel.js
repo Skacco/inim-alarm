@@ -4111,7 +4111,8 @@ class InimAlarmPanel extends HTMLElement {
       if (!x) return "";
       return this._infoBtn(`out:${o.output_id}`, o.name || this._name(o.entity), [
         [t("Tempo monostabile"), x.time == null ? "—" : `${String(Math.round(x.time * 10) / 10).replace(".", ",")} s`],
-        ...(x.monostable == null ? [] : [[t("Monostabile"), t(x.monostable ? "sì" : "no")], [t("Normalmente chiusa"), t(x.normally_closed ? "sì" : "no")]]),
+        ...(x.monostable == null ? [] : [[t("Monostabile"), t(x.monostable ? "sì" : "no")], [t("Normalmente chiusa"), t(x.normally_closed ? "sì" : "no")],
+          ...(x.flashing == null ? [] : [[t("Lampeggiante"), t(x.flashing ? "sì" : "no")]])]),
       ]);
     };
     const tiles = outs.map((o) => {
