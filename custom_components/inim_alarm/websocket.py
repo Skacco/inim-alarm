@@ -84,6 +84,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_floorplans_get)
     websocket_api.async_register_command(hass, ws_floorplans_set)
     websocket_api.async_register_command(hass, ws_peripherals)
+    websocket_api.async_register_command(hass, ws_programming)
     websocket_api.async_register_command(hass, ws_refresh_status)
     websocket_api.async_register_command(hass, ws_icons)
     websocket_api.async_register_command(hass, ws_set_icon)
@@ -362,6 +363,50 @@ async def ws_peripherals(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return
     connection.send_result(msg["id"], {"supported": True, "peripherals": [as_dict(p) for p in items]})
+
+
+_PROGRAMMING_CACHE = f"{DOMAIN}_programming"
+_PROGRAMMING_MAX_AGE = 600
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/programming",
+    vol.Required("entry_id"): str,
+    vol.Optional("refresh", default = False): bool,
+})
+@websocket_api.async_response
+async def ws_programming(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Panel programming read so far (area times, scenario modes, output
+    options, keypad areas, phone book), for the panel's info popups.
+    Administrators only; read live and kept for 10 minutes."""
+    import time as _time  # noqa: PLC0415
+    from .panel_export import read_programming  # noqa: PLC0415
+
+    if not connection.user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Administrators only")
+        return
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        connection.send_error(msg["id"], "not_found", "Panel not loaded")
+        return
+    cache = hass.data.setdefault(_PROGRAMMING_CACHE, {})
+    cached = cache.get(entry.entry_id)
+    if cached and not msg["refresh"] and _time.monotonic() - cached[0] < _PROGRAMMING_MAX_AGE:
+        connection.send_result(msg["id"], cached[1])
+        return
+    try:
+        data = await read_programming(entry)
+    except Exception as err:  # noqa: BLE001 - shown in the panel
+        connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
+        return
+    # JSON keys are strings: ids as strings, as the panel looks them up
+    def _keys(d):
+        return {str(k): v for k, v in d.items()} if isinstance(d, dict) else d
+    data = {k: _keys(v) for k, v in data.items()}
+    for sc in (data.get("scenarios") or {}).values():
+        sc["modes"] = _keys(sc["modes"])
+    cache[entry.entry_id] = (_time.monotonic(), data)
+    connection.send_result(msg["id"], data)
 
 
 @websocket_api.websocket_command({

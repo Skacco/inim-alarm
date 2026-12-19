@@ -508,3 +508,92 @@ def _terminal_label(lines: dict, terminal_id: Any) -> str:
         return terminal_label(terminal_id)
     except Exception:  # noqa: BLE001
         return f"T{terminal_id}"
+
+
+async def read_programming(entry) -> dict:
+    """The programming data decoded so far, for the panel's info popups.
+
+    Keys present only when read: "areas" {area: times/options}, "scenarios"
+    {scenario: {area: mode}}, "outputs" {output: time/options}, "keypads"
+    {keypad: [areas]}, "phonebook" [entries]. Read live, best effort.
+    """
+    gw = _gw(entry)
+    result: dict = {}
+    parts = _partition_labels(entry)
+    if parts:
+        times = await _area_times(entry, max(parts))
+        if times:
+            result["areas"] = {
+                pid: {
+                    "exit": rec[0], "entry": rec[1], "warning": rec[3], "patrol": rec[5],
+                    "autoreset": bool(rec[9] & 0x20), "cancel_queue": bool(rec[9] & 0x80),
+                    "partial_autoarm": bool(rec[9] & 0x40),
+                }
+                for pid, rec in times.items() if pid in parts
+            }
+    scenarios = getattr(gw, "scenarios", None) or {}
+    if scenarios and parts:
+        table = await _read_fw4(entry, _SCENARIO_ADDRESS, _SCENARIO_SIZE * 50)
+        if table is not None:
+            modes = {0: "unchanged", 1: "total", 2: "partial", 3: "instant", 4: "disarmed"}
+            out = {}
+            for sid in scenarios:
+                if not 0 <= sid < 50:
+                    continue
+                rec = table[sid * _SCENARIO_SIZE:(sid + 1) * _SCENARIO_SIZE]
+                nib = [n for b in rec[:15] for n in (b & 0x0F, b >> 4)]
+                out[sid] = {
+                    "name": getattr(scenarios[sid], "label", None) or str(sid + 1),
+                    "modes": {pid: modes.get(nib[pid - 1], "?") for pid in parts if pid - 1 < len(nib)},
+                }
+            result["scenarios"] = out
+    outputs = getattr(gw, "outputs", None) or {}
+    if outputs:
+        times = await _read_fw4(entry, _OUTPUT_TIME_ADDRESS, _OUTPUT_TIME_COUNT * 4)
+        panel_opts = await _read_fw4(entry, _PANEL_OUTPUT_OPTIONS_ADDRESS, 10)
+        if times is not None:
+            out = {}
+            for oid in outputs:
+                opts = None
+                if _PANEL_OUTPUT_FIRST <= oid < _OUTPUT_TIME_COUNT:
+                    if panel_opts is not None:
+                        opts = panel_opts[(oid - _PANEL_OUTPUT_FIRST) * 2 + 1]
+                elif 0 <= oid < _PANEL_OUTPUT_FIRST:
+                    rec = await _read_fw4(
+                        entry,
+                        {m: a + oid * _TERMINAL_OPTIONS_SIZE for m, a in _TERMINAL_OPTIONS_ADDRESS.items()},
+                        _TERMINAL_OPTIONS_SIZE,
+                    )
+                    opts = rec[10] if rec is not None else None
+                else:
+                    continue
+                out[oid] = {
+                    "time": int.from_bytes(times[oid * 4:oid * 4 + 4], "little") / 10,
+                    "monostable": None if opts is None else bool(opts & 0x02),
+                    "normally_closed": None if opts is None else bool(opts & 0x01),
+                }
+            result["outputs"] = out
+    raw = await _read_fw4(entry, _KEYPAD_ADDRESS, _KEYPAD_SIZE * _KEYPAD_MAX)
+    if raw is not None:
+        keypads = {}
+        for idx in range(1, _KEYPAD_MAX + 1):
+            rec = raw[(idx - 1) * _KEYPAD_SIZE:idx * _KEYPAD_SIZE]
+            mask = int.from_bytes(rec[0:4], "little")
+            keypads[idx] = [b + 1 for b in range(32) if mask & (1 << b)]
+        result["keypads"] = keypads
+    labels = await _read_fw4(entry, _PHONE_LABEL_ADDRESS, 16 * _PHONE_COUNT)
+    recs = await _read_fw4(entry, _PHONE_ADDRESS, _PHONE_SIZE * _PHONE_COUNT)
+    if labels is not None and recs is not None:
+        book = []
+        for i in range(_PHONE_COUNT):
+            rec = recs[i * _PHONE_SIZE:(i + 1) * _PHONE_SIZE]
+            book.append({
+                "index": i + 1,
+                "name": labels[i * 16:(i + 1) * 16].split(b"\0")[0].decode("latin-1").strip(),
+                "number": rec[0:20].split(b"\xff")[0].split(b"\0")[0].decode("latin-1").strip(),
+                "type": _PHONE_TYPE.get(rec[20], f"Tipo {rec[20]}"),
+                "sms": bool(rec[28] & 0x01),
+                "code": "".join(str(d) if d < 10 else "?" for d in rec[22:26]),
+            })
+        result["phonebook"] = book
+    return result

@@ -3416,6 +3416,29 @@ class InimAlarmPanel extends HTMLElement {
     // during the arming flow the open zones are shown in its popup
     const failBox = fail && !this._flow ? `<dialog class="armdlg faildlg">${failInner}</dialog>` : "";
 
+    const prog = this._loadProgramming(p);
+    const yn = (v) => t(v ? "sì" : "no");
+    const areaName = (pid) => (p.partitions || []).find((a) => a.partition_id === Number(pid))?.name || `${t("Area")} ${pid}`;
+    const areaInfo = (a) => {
+      const x = prog?.areas?.[a.partition_id];
+      if (!x) return "";
+      return this._infoBtn(`area:${a.partition_id}`, `${a.name || areaName(a.partition_id)} · ${t("Tempi")}`, [
+        [t("Tempo di uscita"), `${x.exit} s`], [t("Tempo di ingresso"), `${x.entry} s`],
+        [t("Tempo di preavviso"), `${x.warning} min`], [t("Tempo di ronda"), `${x.patrol} min`],
+        [t("Autoreset memoria all'inserimento"), yn(x.autoreset)], [t("Cancella coda telefonica al disinserimento"), yn(x.cancel_queue)],
+        [t("Autoinserimento parziale"), yn(x.partial_autoarm)],
+      ], "", "mdi:timer-outline");
+    };
+    const MODE = { total: "Totale", partial: "Parziale", instant: "Istantaneo", disarmed: "Disinserito" };
+    const scenBtn = prog?.scenarios && Object.keys(prog.scenarios).length
+      ? `<div class="pbtns">${this._infoBtn("scenarios", t("Scenari di inserimento"),
+        Object.entries(prog.scenarios).sort((a, b) => Number(a[0]) - Number(b[0])).map(([, sc]) => {
+          const by = {};
+          Object.entries(sc.modes || {}).forEach(([pid, m]) => { if (MODE[m]) (by[m] = by[m] || []).push(areaName(pid)); });
+          const txt = ["total", "partial", "instant", "disarmed"].filter((m) => by[m])
+            .map((m) => m === "disarmed" && Object.keys(by).length > 1 ? "" : `${t(MODE[m])}: ${by[m].join(", ")}`).filter(Boolean).join(" · ");
+          return [sc.name, txt || t("Nessuna modifica")];
+        }), t("Scenari"), "mdi:palette-outline")}</div>` : "";
     const areas = (p.partitions || []).map((a) => {
       const st = this._s(a.state)?.state;
       const arm = this._s(a.arming)?.state;
@@ -3423,7 +3446,7 @@ class InimAlarmPanel extends HTMLElement {
       const cls = st === "alarm" || st === "tamper" ? "alarm" : arm && arm !== "disarmed" ? "armed" : "ok";
       return `
         <div class="area ${cls}" data-more="${esc(a.arming || a.state)}">
-          <div class="area-name"><ha-icon icon="${nameIcon(a.name || "", false, "mdi:home-outline")}"></ha-icon>${esc(a.name || this._name(a.state))}</div>
+          <div class="area-name"><ha-icon icon="${nameIcon(a.name || "", false, "mdi:home-outline")}"></ha-icon>${esc(a.name || this._name(a.state))}${areaInfo(a)}</div>
           <div class="area-arm">${esc(t(ARMING[arm] || arm || "—"))}${st && st !== "ok" ? ` · <b>${esc(t(AREA_STATE[st] || st))}</b>` : ""}${mem ? ` · <b>${t("memoria")}</b>` : ""}</div>
           ${mem && a.reset_memory ? `<button class="small" data-press="${esc(a.reset_memory)}">${t("Cancella memoria")}</button>` : ""}
         </div>`;
@@ -3619,7 +3642,7 @@ class InimAlarmPanel extends HTMLElement {
           ${areas ? `<div class="card ${this._areasHidden ? "shut" : ""}">
             <h3 class="bfold" data-fold="areas"><ha-icon icon="mdi:shield-home-outline"></ha-icon>${t("Aree")} <span class="n">${(p.partitions || []).length}</span>
               <span class="evfold"><ha-icon icon="${this._areasHidden ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon></span></h3>
-            ${this._areasHidden ? "" : `<div class="areas">${areas}</div>`}</div>` : ""}
+            ${this._areasHidden ? "" : `<div class="areas">${areas}</div>${scenBtn}`}</div>` : ""}
           ${boxes.join("")}
           ${okline ? `<div class="azcol azok okmain">${okline}</div>` : ""}
         </div>
@@ -4077,13 +4100,22 @@ class InimAlarmPanel extends HTMLElement {
          ...(of === "fav" ? [] : (p.outputs || []).filter((o) => (of === "on" || !fav.has(o.entity)) && isOnId(o.entity))
            .sort((a, b) => (a.name || "").localeCompare(b.name || "", "it")))];
     const hold = new Set(p.hold || []);
+    const prog = edit ? this._loadProgramming(p) : null;
+    const outInfo = (o) => {
+      const x = prog?.outputs?.[o.output_id];
+      if (!x) return "";
+      return this._infoBtn(`out:${o.output_id}`, o.name || this._name(o.entity), [
+        [t("Tempo monostabile"), `${num(x.time, 1)} s`],
+        ...(x.monostable == null ? [] : [[t("Monostabile"), t(x.monostable ? "sì" : "no")], [t("Normalmente chiusa"), t(x.normally_closed ? "sì" : "no")]]),
+      ]);
+    };
     const tiles = outs.map((o) => {
       const st = this._s(o.entity);
       const isOn = st?.state === "on";
       const h = hold.has(o.entity);
       return `
         <button class="otile ${edit ? "" : "mini"} ${isOn ? "on" : ""} ${h && !edit ? "hold" : ""} ${this._busy.has(o.entity) ? "busy" : ""}" ${edit || !h ? "data-toggle" : "data-holdtoggle"}="${esc(o.entity)}" data-what="${t(isOn ? "spegni" : "accendi")} ${esc(o.name || "")}" ${st && st.state !== "unavailable" && !this._busy.has(o.entity) ? "" : "disabled"}>
-          ${star(o.entity)}${mv(o.entity)}${edit && this._hass.user?.is_admin ? `<span class="holdset ${h ? "on" : ""}" data-holdset="${esc(o.entity)}" title="${t("Pressione lunga")}"><ha-icon icon="mdi:gesture-tap-hold"></ha-icon></span>` : ""}<ha-icon class="oic" icon="${(st?.attributes.icon !== "mdi:electric-switch" && st?.attributes.icon) || outputIcon(o.name || this._name(o.entity), o.entity, isOn)}"></ha-icon>
+          ${star(o.entity)}${mv(o.entity)}${outInfo(o)}${edit && this._hass.user?.is_admin ? `<span class="holdset ${h ? "on" : ""}" data-holdset="${esc(o.entity)}" title="${t("Pressione lunga")}"><ha-icon icon="mdi:gesture-tap-hold"></ha-icon></span>` : ""}<ha-icon class="oic" icon="${(st?.attributes.icon !== "mdi:electric-switch" && st?.attributes.icon) || outputIcon(o.name || this._name(o.entity), o.entity, isOn)}"></ha-icon>
           <span class="oname">${esc(o.name || this._name(o.entity))}</span>
           ${h && !edit ? `<ha-icon class="hicon" icon="mdi:gesture-tap-hold" title="${t("Tieni premuto")}"></ha-icon>` : ""}
           ${edit || this._busy.has(o.entity) || !st || st.state === "unavailable"
@@ -6298,6 +6330,29 @@ class InimAlarmPanel extends HTMLElement {
       .finally(() => { this._sysRefreshing = false; this._sig = ""; this._maybeRender(); });
   }
 
+  // panel programming (area times, scenario modes, output options, keypad
+  // areas, phone book): read once for administrators, shown in info popups
+  _loadProgramming(p) {
+    if (!this._hass.user?.is_admin || !p?.entry_id) return null;
+    const cur = this._prog;
+    if (cur?.entry === p.entry_id && (cur.loading || Date.now() - cur.at < (cur.error ? 60000 : 600000))) return cur.data || null;
+    this._prog = { ...(cur?.entry === p.entry_id ? cur : {}), entry: p.entry_id, loading: true, at: Date.now() };
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/programming", entry_id: p.entry_id })
+      .then((data) => { this._prog = { entry: p.entry_id, at: Date.now(), data }; })
+      .catch((err) => { this._prog = { entry: p.entry_id, at: Date.now(), error: err?.message || String(err) }; })
+      .finally(() => { this._sig = ""; this._maybeRender(); });
+    return cur?.entry === p.entry_id ? cur.data || null : null;
+  }
+
+  // an info button that opens a read-only popup (title, [[label, value], ...])
+  _infoBtn(key, title, rows, label = "", icon = "mdi:information-outline") {
+    this._perInfo = this._perInfo || {};
+    this._perInfo[key] = [title, rows];
+    return label
+      ? `<button class="small" data-perinfo="${esc(key)}"><ha-icon icon="${icon}"></ha-icon>${esc(label)}</button>`
+      : `<span class="pinfo" data-perinfo="${esc(key)}" title="${t("Dettagli")}"><ha-icon icon="${icon}"></ha-icon></span>`;
+  }
+
   _loadPeripherals(p, refresh = false) {
     const cur = this._per;
     if (cur?.loading) return;
@@ -6375,6 +6430,12 @@ class InimAlarmPanel extends HTMLElement {
       <b>${bad ? `${bad} ${t(bad === 1 ? "problema" : "problemi")}` : t("Nessun problema")}</b>
       <span class="muted">${items.length} ${t("periferiche")}</span>${refresh}</div>`;
     const admin = this._hass.user?.is_admin;
+    const prog = this._loadProgramming(p);
+    this._progKeypads = prog?.keypads || null;
+    this._progAreaName = (pid) => (p.partitions || []).find((a) => a.partition_id === Number(pid))?.name || `${t("Area")} ${pid}`;
+    const book = (prog?.phonebook || []).filter((x) => x.number);
+    const bookBtn = book.length ? `<div class="pbtns">${this._infoBtn("phonebook", t("Rubrica telefonica"),
+      book.map((x) => [`${x.index}. ${x.name}`, `${x.number} · ${x.type}${x.sms ? " · SMS" : ""}`]), t("Rubrica"), "mdi:card-account-phone-outline")}</div>` : "";
     // what is wired where (native): in each card, the panel's own on top, the virtual ones at the end
     const wiring = this._wiring(p);
     const WKIND = { expansion: "espansione", keypad: "tastiera", domotic: "modulo" };
@@ -6402,7 +6463,7 @@ class InimAlarmPanel extends HTMLElement {
     const side = PERIPH_KINDS.filter(([kind]) => SIDE.includes(kind)).map(group).join("");
     const groups = PERIPH_KINDS.filter(([kind]) => !SIDE.includes(kind)).map(group).join("")
       + (side ? `<div class="prow">${side}</div>` : "");
-    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + board + groups;
+    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + bookBtn + board + groups;
   }
 
   // one peripheral: drawing, name, state, then firmware, voltage and the rest
@@ -6437,6 +6498,11 @@ class InimAlarmPanel extends HTMLElement {
       this._perInfo[`${key}:times`] = [`${name} · ${t("Tempi")}`, [[t("Salita"), secs(x.up_time)], [t("Discesa"), secs(x.down_time)],
         ...(x.extra_time ? [[t("Tempo aggiuntivo"), secs(x.extra_time)]] : [])]];
       btns.push(`<button class="small" data-perinfo="${key}:times"><ha-icon icon="mdi:timer-outline"></ha-icon>${t("Tempi")}</button>`);
+    }
+    const kpAreas = kind === "keypad" ? this._progKeypads?.[x.index] : null;
+    if (kpAreas) {
+      btns.push(this._infoBtn(`${key}:areas`, `${name} · ${t("Aree")}`,
+        kpAreas.map((pid) => [this._progAreaName(pid), "✓"]), t("Aree"), "mdi:shield-home-outline"));
     }
     if (x.sms_commands?.length) {
       this._perInfo[`${key}:sms`] = [t("Comandi SMS"), x.sms_commands.map((c) => [c.text, action(c), "code"])];
