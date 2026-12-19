@@ -6350,10 +6350,18 @@ class InimAlarmPanel extends HTMLElement {
         </tbody></table></div>
       </div>`;
     }
+    // phone book (numbers the panel calls / sends SMS to)
+    const book = (prog?.phonebook || []).filter((x) => x.number);
+    if (book.length) {
+      parts.rubrica = `<div class="card"><table class="pbook"><tbody>${book.map((x) => `<tr>
+        <td class="pbn">${x.index}</td><td>${esc(x.name)}</td><td class="pbnum">${esc(x.number)}</td>
+        <td class="muted">${esc(t(x.type))}${x.sms ? " · SMS" : ""}</td></tr>`).join("")}</tbody></table></div>`;
+    }
     if (part) return parts[part] || "";
     // each section: its title with the ⭐ (also on the Dashboard)
-    return [["stato", "Stato"], ["batteria", "Batteria"], ["alimentatore", "Alimentatore"], ["scenari", "Scenari"]].filter(([k]) => parts[k])
-      .map(([k, title]) => `<h2 class="gh">${this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
+    return [["stato", "Stato"], ["batteria", "Batteria"], ["alimentatore", "Alimentatore"], ["scenari", "Scenari"], ["rubrica", "Rubrica"]].filter(([k]) => parts[k])
+      // scenarios have a star each, the phone book none: no star on those titles
+      .map(([k, title]) => `<h2 class="gh">${["scenari", "rubrica"].includes(k) ? "" : this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
   }
 
   // opening the Centrale page: status and power supply read now
@@ -6480,9 +6488,6 @@ class InimAlarmPanel extends HTMLElement {
     const prog = this._loadProgramming(p);
     this._progKeypads = prog?.keypads || null;
     this._progAreaName = (pid) => (p.partitions || []).find((a) => a.partition_id === Number(pid))?.name || `${t("Area")} ${pid}`;
-    const book = (prog?.phonebook || []).filter((x) => x.number);
-    const bookBtn = book.length ? `<div class="pbtns">${this._infoBtn("phonebook", t("Rubrica telefonica"),
-      book.map((x) => [`${x.index}. ${x.name}`, `${x.number} · ${x.type}${x.sms ? " · SMS" : ""}`]), t("Rubrica"), "mdi:card-account-phone-outline")}</div>` : "";
     // what is wired where (native): in each card, the panel's own on top, the virtual ones at the end
     const wiring = this._wiring(p);
     const WKIND = { expansion: "espansione", keypad: "tastiera", domotic: "modulo" };
@@ -6510,7 +6515,7 @@ class InimAlarmPanel extends HTMLElement {
     const side = PERIPH_KINDS.filter(([kind]) => SIDE.includes(kind)).map(group).join("");
     const groups = PERIPH_KINDS.filter(([kind]) => !SIDE.includes(kind)).map(group).join("")
       + (side ? `<div class="prow">${side}</div>` : "");
-    return (admin ? `<div class="hint"><ha-icon icon="mdi:star"></ha-icon><span>${t("Stella: anche nella <b>Dashboard</b>")}</span></div>` : "") + summary + bookBtn + board + groups;
+    return summary + board + groups;
   }
 
   // one peripheral: drawing, name, state, then firmware, voltage and the rest
@@ -8145,6 +8150,11 @@ const STYLE = `
   .pkv i { font-style: normal; color: var(--secondary-text-color); font-weight: 400; }
   .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .sscen .slegend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pbook { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .pbook td { padding: 6px 4px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+  .pbook tr:first-child td { border-top: none; }
+  .pbook .pbn { width: 24px; color: var(--secondary-text-color); }
+  .pbook .pbnum { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sctwrap { overflow-x: auto; }
   .sct { border-collapse: collapse; width: 100%; font-size: 13px; }
   .sct th.sca { height: 92px; vertical-align: bottom; padding: 0 1px 4px; }
