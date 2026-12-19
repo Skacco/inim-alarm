@@ -461,6 +461,85 @@ async def _codes(entry, names: "_Names") -> list[dict]:
     return out
 
 
+# event programming ("exf_eventi"): 36 bytes per event number, at base + 36 * event
+# (as libdriver's get_events_fm_term_50x lays it out). [10:12] output switched
+# on when the event starts, [12:14] output switched on when it ends (output id,
+# 0 = none), [16] extra output when it starts and [18] when it ends (1-based
+# index into the panel's 16 + 8 extra outputs, "eep_out_add").
+_EVENT_ADDRESS = {"4": 0x140A38A4, "5": 0x140C5650}
+_EVENT_SIZE = 36
+_EVENT_OUT_ADD = {"4": 0x188, "5": 0x1CC}
+
+
+async def _event_outputs(entry, names: "_Names") -> dict[int, list[tuple[str, str]]]:
+    """{output id: [(event text, "attivazione" | "ripristino"), ...]} for the events
+    of the objects this panel has (zones, areas, codes, ...)."""
+    base = _EVENT_ADDRESS.get(names.major)
+    gw = _gw(entry)
+    native = getattr(gw, "_native", None) if gw else None
+    if base is None or native is None:
+        return {}
+    await names.load("user", "key", "keypad", "reader", "phone", "timer")
+    zones_n = 1505 if names.major == "5" else 1005
+    counts = {"zone2": 2 * zones_n, "zone": zones_n, "area": 10, "user": 50, "key": 50, "keypad": 30,
+              "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3}
+    zone_ids = [z for z in (getattr(gw, "zones", None) or {}) if isinstance(z, int) and z >= 0]
+    # event number ranges worth reading
+    ranges = []
+    start = 0
+    for _title, kind in _EVENT_RANGES:
+        n = counts[kind]
+        if kind in ("zone", "zone2"):
+            used = [z for z in zone_ids if z < n]
+            if used:
+                ranges.append((start, max(used) + 1))
+        elif kind == "area":
+            if names.parts:
+                ranges.append((start, min(n, max(names.parts) + 1)))
+        else:
+            ranges.append((start, n))
+        start += n
+    ranges.append((start, len(_EVENT_SINGLE)))
+    try:
+        extra = await _mem(entry, native, _EVENT_OUT_ADD[names.major], 48)
+    except Exception:  # noqa: BLE001
+        extra = b""
+    extra_on = [int.from_bytes(extra[2 * k:2 * k + 2], "little") for k in range(16)] if len(extra) >= 48 else []
+    extra_off = [int.from_bytes(extra[32 + 2 * k:34 + 2 * k], "little") for k in range(8)] if len(extra) >= 48 else []
+    outputs = getattr(gw, "outputs", None) or {}
+    result: dict[int, list[tuple[str, str]]] = {}
+
+    def add(out_id, ev, when):
+        if out_id in outputs:
+            text = names.event(ev)
+            if text and (text, when) not in result.setdefault(out_id, []):
+                result[out_id].append((text, when))
+
+    for first, count in ranges:
+        if count <= 0:
+            continue
+        try:
+            raw = await _mem(entry, native, base + first * _EVENT_SIZE, count * _EVENT_SIZE)
+        except Exception:  # noqa: BLE001
+            continue
+        for k in range(count):
+            rec = raw[k * _EVENT_SIZE:(k + 1) * _EVENT_SIZE]
+            if len(rec) < 19 or rec[:4] == b"\xff\xff\xff\xff" and rec[10:14] == b"\xff\xff\xff\xff":
+                continue
+            ev = first + k
+            on = int.from_bytes(rec[10:12], "little")
+            off = int.from_bytes(rec[12:14], "little")
+            if on not in (0, 0xFFFF):
+                add(on, ev, "attivazione")
+            if off not in (0, 0xFFFF):
+                add(off, ev, "ripristino")
+            if 1 <= rec[16] <= len(extra_on):
+                add(extra_on[rec[16] - 1], ev, "attivazione")
+            if 1 <= rec[18] <= len(extra_off):
+                add(extra_off[rec[18] - 1], ev, "ripristino")
+    return result
+
+
 # keypads (fw 4.x / 5.x): 73 bytes each, [0:4] areas bitmask. Rest not decoded.
 _KEYPAD_ADDRESS = {"4": 0x1407B320, "5": 0x14096ADC}
 _KEYPAD_SIZE = 73
@@ -946,6 +1025,21 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         out.append(f"  (non disponibile: {err})")
     out.append("")
 
+    # --- EVENTI CHE ATTIVANO LE USCITE ---
+    out.append(_line("EVENTI CHE ATTIVANO LE USCITE"))
+    try:
+        evout = await _event_outputs(entry, names)
+        outputs_all = getattr(gw, "outputs", None) or {}
+        for oid in sorted(evout):
+            out.append(f"  {names.output(oid)}")
+            for text, when in evout[oid]:
+                out.append(f"        {text}" + ("" if when == "attivazione" else "  (al ripristino)"))
+        if not evout:
+            out.append("  (nessun evento attiva un'uscita)" if outputs_all else "  (nessuna uscita)")
+    except Exception as err:  # noqa: BLE001
+        out.append(f"  (non disponibile: {err})")
+    out.append("")
+
     # --- PERIFERICHE ---
     out.append(_line("PERIFERICHE"))
     try:
@@ -987,7 +1081,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("")
 
     out.append("=" * 66)
-    out.append("Lettori, sirene e codici: letti come li legge Prime/STUDIO, non ancora verificati su una centrale.")
+    out.append("Lettori, sirene, codici ed eventi delle uscite: letti come li legge Prime/STUDIO, non ancora verificati su una centrale.")
     out.append("=" * 66)
     return "\n".join(out) + "\n"
 
@@ -1089,6 +1183,12 @@ async def read_programming(entry) -> dict:
         result["phonebook"] = book
     # readers, sirens and user codes (no PIN), from Prime/STUDIO's own tables
     names = _Names(entry, parts or {})
+    try:
+        evout = await _event_outputs(entry, names)
+    except Exception:  # noqa: BLE001 - optional section
+        evout = {}
+    if evout:
+        result["output_events"] = {oid: [{"event": t, "when": w} for t, w in evs] for oid, evs in evout.items()}
     for key, reader in (("readers", _readers), ("sirens", _sirens), ("codes", _codes)):
         try:
             rows = await reader(entry, names)

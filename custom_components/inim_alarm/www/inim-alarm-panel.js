@@ -4126,6 +4126,8 @@ class InimAlarmPanel extends HTMLElement {
         ...(x.monostable == null ? [] : [[t("Monostabile"), t(x.monostable ? "sì" : "no")], [t("Normalmente chiusa"), t(x.normally_closed ? "sì" : "no")],
           ...(x.flashing == null ? [] : [[t("Lampeggiante"), t(x.flashing ? "sì" : "no")]]),
           ...(x.options?.length ? [[t("Altre opzioni"), x.options.map((o) => t(o)).join(", ")]] : [])]),
+        ...((prog?.output_events?.[o.output_id] || []).map((e, i) =>
+          [i ? "" : t("Attivata da"), e.when === "ripristino" ? `${e.event} (${t("al ripristino")})` : e.event])),
       ]);
     };
     const tiles = outs.map((o) => {
