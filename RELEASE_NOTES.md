@@ -7,6 +7,14 @@
 - backup ZIP dei dati integrazione: esporta/ripristina dalle Impostazioni (PIN escluso e preservato)
 - fotografia TXT della programmazione centrale (aree, zone, terminali, scenari, uscite, timer…)
 - [PRIME] moduli domotici compatibile anche con fw 5.x
+- programmazione centrale nel pannello (amministratori): tempi area, dettagli zona, opzioni uscite, aree tastiere, rubrica
+- scenari nella pagina Centrale: modo per area, attivazione, stella per metterli nella Dashboard
+- fotografia TXT completa: tempi aree, scenari, uscite, tastiere, rubrica; file con nome modello-data
+- Periferiche e Icone si aprono subito
+- webhook in tempo reale anche con la sola modalità Native
+- outer frame selezionabile
+- modello centrale nel titolo
+- zone doppie subito dopo la principale
 
 ### Cosa fare per aggiornare
 
@@ -22,7 +30,7 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 
 1. Nel terminale (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b2/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b3/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
 2. Riavvia Home Assistant.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
