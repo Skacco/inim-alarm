@@ -655,7 +655,7 @@ def _build_backup_zip(storage: str, options: dict, info: dict) -> bytes:
 
 
 def _export_filename(entry, ext: str) -> str:
-    """Download name: <model>-<date>.<ext> (e.g. PR120-2026-12-19.txt)."""
+    """Download name: <model>-<date>.<ext> (e.g. PR120-19-12-2026.txt)."""
     import datetime  # noqa: PLC0415
     import re  # noqa: PLC0415
 
@@ -668,7 +668,7 @@ def _export_filename(entry, ext: str) -> str:
     except Exception:  # noqa: BLE001 - fall back to a generic name
         model = None
     model = re.sub(r"[^A-Za-z0-9_-]", "", str(model or "")) or "inim"
-    return f"{model}-{datetime.date.today().isoformat()}.{ext}"
+    return f"{model}-{datetime.date.today().strftime('%d-%m-%Y')}.{ext}"
 
 
 class InimBackupView(HomeAssistantView):
