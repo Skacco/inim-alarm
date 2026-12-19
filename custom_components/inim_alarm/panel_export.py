@@ -162,8 +162,7 @@ def _output_layout(entry):
 
 
 async def _read_outputs(entry, output_ids) -> dict | None:
-    """{output id: (time s or None, monostable, normally closed)}; the time is
-    kept only for monostable outputs (STUDIO shows 0 for the others)."""
+    """{output id: (time s, monostable, normally closed)}, as STUDIO shows them."""
     layout = _output_layout(entry)
     if layout is None:
         return None
@@ -196,7 +195,7 @@ async def _read_outputs(entry, output_ids) -> dict | None:
             continue
         mono = None if opts is None else bool(opts & 0x02)
         tenths = int.from_bytes(times[oid * 4:oid * 4 + 4], "little")
-        out[oid] = (tenths / 10 if mono else None, mono, None if opts is None else bool(opts & 0x01))
+        out[oid] = (tenths / 10, mono, None if opts is None else bool(opts & 0x01))
     return out
 
 # scenario settings: 19 bytes each, one nibble per area (low nibble first)
