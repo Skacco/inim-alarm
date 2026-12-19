@@ -68,11 +68,11 @@ async def _zone_settings(entry) -> dict[int, bytes]:
         return {}
 
 
-# area times table (fw 4.x): 10 bytes per area, areas 1..N in order.
+# area times table (fw 4.x / 5.x): 10 bytes per area, areas 1..N in order.
 # [0] exit s, [1] entry s, [3] pre-arm warning min, [5] patrol min,
 # [9] flags: 0x20 autoreset, 0x40 partial auto-arm, 0x80 cancel phone queue on disarm.
 # Other bytes not decoded.
-_AREA_TIMES_ADDRESS = {"4": 0x1407B1F4}
+_AREA_TIMES_ADDRESS = {"4": 0x1407B1F4, "5": 0x140969B0}
 _AREA_TIMES_SIZE = 10
 
 
@@ -124,19 +124,24 @@ async def _read_fw4(entry, base_by_major: dict[str, int], size: int) -> bytes | 
         return None
 
 
-# keypads (fw 4.x): 73 bytes each, [0:4] areas bitmask. Rest not decoded.
-_KEYPAD_ADDRESS = {"4": 0x1407B720}
+# keypads (fw 4.x / 5.x): 73 bytes each, [0:4] areas bitmask. Rest not decoded.
+_KEYPAD_ADDRESS = {"4": 0x1407B720, "5": 0x14096DDC}
 _KEYPAD_SIZE = 73
 _KEYPAD_MAX = 16
 
-# phone book (fw 4.x): 15 entries. Labels 16 chars; records 34 bytes:
+# phone book (fw 4.x / 5.x): 15 entries. Labels 16 chars; records 34 bytes:
 # [0:20] number (ASCII, 0xFF padded), [20] type, [22:26] customer code digits,
 # [28] flags (0x01 receive SMS), [30:34] areas bitmask.
-_PHONE_LABEL_ADDRESS = {"4": 0x1403D7F0}
-_PHONE_ADDRESS = {"4": 0x1407C638}
+_PHONE_LABEL_ADDRESS = {"4": 0x1403D7F0, "5": 0x14041670}
+_PHONE_ADDRESS = {"4": 0x1407C638, "5": 0x14097DF4}
 _PHONE_COUNT = 15
 _PHONE_SIZE = 34
 _PHONE_TYPE = {0: "Nullo", 1: "Vocale", 7: "Contact ID"}
+
+# scenario settings: 19 bytes each, one nibble per area (low nibble first)
+_SCENARIO_ADDRESS = {"4": 0x1407DFA8, "5": 0x14099368}
+_SCENARIO_SIZE = 19
+_SCENARIO_MODE = {0: "-", 1: "T", 2: "P", 3: "I", 4: "D"}
 
 
 def _partition_labels(entry) -> dict[int, str]:
@@ -288,11 +293,23 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(_line("SCENARI"))
     try:
         scenarios = getattr(gw, "scenarios", None) or {}
+        table = await _read_fw4(entry, _SCENARIO_ADDRESS, _SCENARIO_SIZE * 50) if scenarios else None
+        area_ids = sorted(parts)
+        if scenarios and table is not None and area_ids:
+            out.append("  Modo per area: T totale, P parziale, I istantaneo, D disinserito, - invariata")
+            for pid in area_ids:
+                out.append(f"       A{pid:<3} {parts[pid]}")
+            out.append(("  N.   Nome                 " + " ".join(f"A{pid:<3}" for pid in area_ids)).rstrip())
         if scenarios:
             for sid in sorted(scenarios):
                 s = scenarios[sid]
                 lbl = getattr(s, "label", None) or str(sid)
-                out.append(f"  {sid:>3}  {lbl}")
+                modes = ""
+                if table is not None and area_ids and 0 <= sid < 50:
+                    rec = table[sid * _SCENARIO_SIZE:(sid + 1) * _SCENARIO_SIZE]
+                    nib = [n for b in rec[:15] for n in (b & 0x0F, b >> 4)]
+                    modes = " ".join(f"{_SCENARIO_MODE.get(nib[pid - 1], '?'):<4}" for pid in area_ids if pid - 1 < len(nib))
+                out.append(f"  {sid + 1:>3}  {lbl:<20.20} {modes}".rstrip())
         else:
             out.append("  (nessuno scenario letto)")
     except Exception as err:  # noqa: BLE001
@@ -440,8 +457,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("")
 
     out.append("=" * 66)
-    out.append("Sezioni ancora da completare: modo per-area degli scenari,")
-    out.append("tipo/tempo/attivazione delle uscite, aree dei lettori. (in arrivo)")
+    out.append("Sezioni ancora da completare: tipo/tempo/opzioni delle uscite,")
+    out.append("aree dei lettori. (in arrivo)")
     out.append("=" * 66)
     return "\n".join(out) + "\n"
 
