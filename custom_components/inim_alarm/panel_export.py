@@ -337,19 +337,23 @@ class _Names:
             text += f": {self.output(param)}"
         return text
 
-    def event(self, value: int, table: bool = False) -> str:
-        """Event text. table=True: numbering of the event programming table."""
+    def event(self, value: int, table: bool = False, equation: bool = False) -> str:
+        """Event text. table=True: numbering of the event programming table;
+        equation=True: numbering of the programmable-event formulas (as the
+        table, with 30 numbers per area range)."""
         if value in (0x7FFF, 0xFFFF):
             return ""
         inverted, ev = bool(value & 0x8000), value & 0x7FFF
         zones = 1505 if self.major == "5" else 1005
-        counts = {"zone2": 2 * zones, "zone": zones, "area": 10, "user": 50, "key": 50, "keypad": 30,
+        counts = {"zone2": 2 * zones, "zone": zones, "area": 30 if equation else 10, "user": 50, "key": 50, "keypad": 30,
                   "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3,
                   "panic": 15, "test": 4}
+        if equation:  # STUDIO's DeterminaLUBound for formulas: 500 codes and keys, 45 thermostats
+            counts.update(user=500, key=500)
         base = 0
         text = None
-        for title, kind in (_EVENT_TABLE_RANGES if table else _EVENT_RANGES):
-            n = counts[kind]
+        for title, kind in (_EVENT_TABLE_RANGES if table or equation else _EVENT_RANGES):
+            n = 45 if equation and title == "Termostato su tastiera" else counts[kind]
             if ev < base + n:
                 i = ev - base
                 obj = {
@@ -579,14 +583,14 @@ def _equation_text(rec: bytes, names: "_Names") -> str:
             else:
                 return ""
         elif kind == 2:
-            name = names.event(value, table=True)
+            name = names.event(value, equation=True)
             stack.append(f"[{name}]" if name and not name.startswith("Evento ") else f"E{value:04d}")
         elif kind == 1:
-            stack.append(f"C{value:04d}")
+            stack.append(f"[Contatore {value + 1}]")
         elif kind == 3:
-            stack.append(f"T{value:04d}")
+            stack.append(f"[Temporizzatore {value + 1}]")
         elif kind == 4:
-            stack.append(f"V{extra:04d}")
+            stack.append(f"{extra}")
         else:
             return ""
     if len(stack) != 1:
