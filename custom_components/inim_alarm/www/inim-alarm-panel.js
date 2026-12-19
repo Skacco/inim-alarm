@@ -3429,16 +3429,6 @@ class InimAlarmPanel extends HTMLElement {
         [t("Autoinserimento parziale"), yn(x.partial_autoarm)],
       ], "", "mdi:timer-outline");
     };
-    const MODE = { total: "Totale", partial: "Parziale", instant: "Istantaneo", disarmed: "Disinserito" };
-    const scenBtn = prog?.scenarios && Object.keys(prog.scenarios).length
-      ? `<div class="pbtns">${this._infoBtn("scenarios", t("Scenari di inserimento"),
-        Object.entries(prog.scenarios).sort((a, b) => Number(a[0]) - Number(b[0])).map(([, sc]) => {
-          const by = {};
-          Object.entries(sc.modes || {}).forEach(([pid, m]) => { if (MODE[m]) (by[m] = by[m] || []).push(areaName(pid)); });
-          const txt = ["total", "partial", "instant", "disarmed"].filter((m) => by[m])
-            .map((m) => m === "disarmed" && Object.keys(by).length > 1 ? "" : `${t(MODE[m])}: ${by[m].join(", ")}`).filter(Boolean).join(" · ");
-          return [sc.name, txt || t("Nessuna modifica")];
-        }), t("Scenari"), "mdi:palette-outline")}</div>` : "";
     const areas = (p.partitions || []).map((a) => {
       const st = this._s(a.state)?.state;
       const arm = this._s(a.arming)?.state;
@@ -3642,7 +3632,7 @@ class InimAlarmPanel extends HTMLElement {
           ${areas ? `<div class="card ${this._areasHidden ? "shut" : ""}">
             <h3 class="bfold" data-fold="areas"><ha-icon icon="mdi:shield-home-outline"></ha-icon>${t("Aree")} <span class="n">${(p.partitions || []).length}</span>
               <span class="evfold"><ha-icon icon="${this._areasHidden ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon></span></h3>
-            ${this._areasHidden ? "" : `<div class="areas">${areas}</div>${scenBtn}`}</div>` : ""}
+            ${this._areasHidden ? "" : `<div class="areas">${areas}</div>`}</div>` : ""}
           ${boxes.join("")}
           ${okline ? `<div class="azcol azok okmain">${okline}</div>` : ""}
         </div>
@@ -6330,9 +6320,25 @@ class InimAlarmPanel extends HTMLElement {
         </div>
         ${outputs ? `<div class="prows"><div class="prow phead"><span></span><span>${t("Tensione")}</span><span>${t("Corrente")}</span></div>${outputs}</div>` : ""}
       </div>` : "";
+    // scenarios: what each one does to every area, as Prime/STUDIO programs it
+    const prog = this._loadProgramming(p);
+    const scen = prog?.scenarios ? Object.entries(prog.scenarios).sort((a, b) => Number(a[0]) - Number(b[0])) : [];
+    if (scen.length) {
+      const MODE = { total: ["Totale", "tot"], partial: ["Parziale", "par"], instant: ["Istantaneo", "ist"], disarmed: ["Disinserito", "dis"] };
+      const areasP = (p.partitions || []).slice().sort((a, b) => a.partition_id - b.partition_id);
+      const legend = Object.values(MODE).map(([l, c]) => `<span class="smode ${c}">${t(l)}</span>`).join("");
+      parts.scenari = `<div class="card sscen">
+        <div class="slegend">${legend}<span class="smode none">${t("Invariata")}</span></div>
+        ${scen.map(([, sc]) => `<div class="sscrow"><div class="sscname">${esc(sc.name)}</div><div class="sscareas">${
+          areasP.map((a) => {
+            const m = MODE[sc.modes?.[a.partition_id]];
+            return `<span class="smode ${m ? m[1] : "none"}" title="${esc(m ? t(m[0]) : t("Invariata"))}">${esc(a.name || `${t("Area")} ${a.partition_id}`)}</span>`;
+          }).join("")}</div></div>`).join("")}
+      </div>`;
+    }
     if (part) return parts[part] || "";
     // each section: its title with the ⭐ (also on the Dashboard)
-    return [["stato", "Stato"], ["batteria", "Batteria"], ["alimentatore", "Alimentatore"]].filter(([k]) => parts[k])
+    return [["stato", "Stato"], ["batteria", "Batteria"], ["alimentatore", "Alimentatore"], ["scenari", "Scenari"]].filter(([k]) => parts[k])
       .map(([k, title]) => `<h2 class="gh">${this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
   }
 
@@ -8117,6 +8123,16 @@ const STYLE = `
   .pkv b { font-weight: 500; text-align: right; }
   .pkv i { font-style: normal; color: var(--secondary-text-color); font-weight: 400; }
   .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .sscen .slegend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .sscrow { padding: 8px 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+  .sscname { font-weight: 600; margin-bottom: 6px; }
+  .sscareas { display: flex; flex-wrap: wrap; gap: 4px; }
+  .smode { font-size: 12px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; background: rgba(127,127,127,.12); color: var(--secondary-text-color); }
+  .smode.tot { background: rgba(229,57,53,.18); color: #e53935; }
+  .smode.ist { background: rgba(251,140,0,.18); color: #fb8c00; }
+  .smode.par { background: rgba(253,216,53,.22); color: #c6a700; }
+  .smode.dis { background: rgba(67,160,71,.16); color: #43a047; }
+  .smode.none { opacity: .55; }
   .pinfo { display: inline-flex; align-items: center; margin-left: 6px; cursor: pointer; color: var(--secondary-text-color); vertical-align: middle; }
   .pinfo ha-icon { --mdc-icon-size: 16px; }
   .pinfo:hover { color: var(--primary-color); }
