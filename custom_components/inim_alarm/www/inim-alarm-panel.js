@@ -3919,7 +3919,12 @@ class InimAlarmPanel extends HTMLElement {
           [t("Autoescludibile"), t(x.autoexclude ? "sì" : "no")],
           [t("Cicli allarme"), String(x.cycles)],
           // a double zone has no detector parameters of its own (STUDIO shows "-")
-          ...(z.double_of != null ? [] : [
+          ...(z.double_of != null ? [] : x.inertial ? [
+            [t("Tipo rivelatore"), t("Inerziale")],
+            [t("Tempo inerziale"), `${x.time} s`],
+            [t("Impulsi inerziale"), String(x.pulses)],
+            [t("Sensibilità inerziale"), String(x.sensitivity_ms / 15)],
+          ] : [
             [t("Durata/Sensibilità"), `${x.sensitivity_ms} ms`],
             [t("Tempo"), `${x.time} s`],
             [t("Impulsi"), String(x.pulses)],
