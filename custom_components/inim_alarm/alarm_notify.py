@@ -4,11 +4,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import time
 from datetime import datetime, timedelta
 
 import voluptuous as vol
+from aiohttp import web
 from homeassistant.components import websocket_api
+from homeassistant.components.http import HomeAssistantView
 from homeassistant.const import EVENT_STATE_CHANGED, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -33,8 +36,47 @@ _MODES = {
 _BAD = (None, STATE_UNAVAILABLE, STATE_UNKNOWN)
 # the last alarm of each panel (zones, camera, picture taken when it went off), for the alarm screen
 _LAST_ALARM = f"{DOMAIN}_last_alarm"
-_SHOTS_DIR = "inim_alarm"   # under www/: served as /local/inim_alarm/...
+# the pictures stay out of www/ (anyone can download what is there): they are
+# served by ShotView, to logged-in users, and the panel gets a signed link
+_SHOTS_DIR = "inim_alarm_shots"   # under the config folder
+_OLD_SHOTS_DIRS = ("inim_alarm", "inim_prime_alarm")   # under www/, before 2.0
+_SHOTS_URL = f"/api/{DOMAIN}/shot"
+_SHOT_NAME = re.compile(r"^[0-9a-f]{8}_\d{8}_\d{6}\.jpg$")
 _SHOTS_KEEP = 40
+_SHOT_LINK = timedelta(hours=1)
+
+
+class ShotView(HomeAssistantView):
+    """An alarm picture, for logged-in users (or a signed link)."""
+
+    url = _SHOTS_URL + "/{name}"
+    name = f"api:{DOMAIN}:shot"
+    requires_auth = True
+
+    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+        if not _SHOT_NAME.match(name):
+            return web.Response(status=404)
+        path = os.path.join(request.app["hass"].config.path(_SHOTS_DIR), name)
+        if not await request.app["hass"].async_add_executor_job(os.path.isfile, path):
+            return web.Response(status=404)
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _move_old_shots(hass: HomeAssistant) -> None:
+    """The pictures saved under www/ by earlier versions, into the protected folder (executor)."""
+    folder = hass.config.path(_SHOTS_DIR)
+    for old in _OLD_SHOTS_DIRS:
+        www = hass.config.path("www", old)
+        if not os.path.isdir(www):
+            continue
+        os.makedirs(folder, exist_ok=True)
+        for f in os.listdir(www):
+            if f.endswith(".jpg") and not os.path.exists(os.path.join(folder, f)):
+                os.replace(os.path.join(www, f), os.path.join(folder, f))
+        try:
+            os.rmdir(www)   # only if nothing else is left there
+        except OSError:
+            pass
 
 
 async def _settings(hass: HomeAssistant) -> dict:
@@ -53,6 +95,10 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_notify_test)
     websocket_api.async_register_command(hass, ws_notify_mute)
     websocket_api.async_register_command(hass, ws_last_alarm)
+    if not hass.data.get(f"{DOMAIN}_shot_view"):
+        hass.data[f"{DOMAIN}_shot_view"] = True
+        hass.http.register_view(ShotView())
+        hass.async_add_executor_job(_move_old_shots, hass)
 
     @callback
     def _listener(event: Event) -> None:
@@ -160,23 +206,27 @@ async def _on_alarm(hass: HomeAssistant, entry, old: str, new: str) -> None:
 
 
 async def _snapshot(hass: HomeAssistant, entry_id: str, camera: str) -> str | None:
-    """Save a picture of the camera now; its /local URL (None if the camera did not answer)."""
-    folder = hass.config.path("www", _SHOTS_DIR)
+    """Save a picture of the camera now; its URL (None if the camera did not answer)."""
+    from homeassistant.components.camera import async_get_image
+
+    folder = hass.config.path(_SHOTS_DIR)
     name = f"{entry_id[:8]}_{dt_util.now().strftime('%Y%m%d_%H%M%S')}.jpg"
 
-    def prepare() -> None:
+    def save(content: bytes) -> None:
         os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, name), "wb") as f:
+            f.write(content)
         old = sorted(f for f in os.listdir(folder) if f.endswith(".jpg"))
         for f in old[:-_SHOTS_KEEP]:
             os.remove(os.path.join(folder, f))
 
     try:
-        await hass.async_add_executor_job(prepare)
-        await hass.services.async_call("camera", "snapshot", {"entity_id": camera, "filename": os.path.join(folder, name)}, blocking=True)
+        image = await async_get_image(hass, camera)
+        await hass.async_add_executor_job(save, image.content)
     except Exception as err:  # noqa: BLE001 - no picture is not a reason to skip the notification
         _LOGGER.warning("Foto dell'allarme da %s non riuscita: %s", camera, err)
         return None
-    return f"/local/{_SHOTS_DIR}/{name}"
+    return f"{_SHOTS_URL}/{name}"
 
 
 async def _on_fault(hass: HomeAssistant, entry, name: str) -> None:
@@ -318,5 +368,12 @@ async def ws_notify_mute(hass: HomeAssistant, connection, msg: dict) -> None:
 })
 @callback
 def ws_last_alarm(hass: HomeAssistant, connection, msg: dict) -> None:
-    """The last alarm since Home Assistant started: zones, camera and the picture of the moment."""
-    connection.send_result(msg["id"], hass.data.get(_LAST_ALARM, {}).get(msg["entry_id"]))
+    """The last alarm since Home Assistant started: zones, camera and the picture of the moment
+    (a link signed for this user, valid for an hour)."""
+    last = hass.data.get(_LAST_ALARM, {}).get(msg["entry_id"])
+    if last and (last.get("image") or "").startswith(_SHOTS_URL + "/"):
+        from homeassistant.components.http.auth import async_sign_path
+
+        last = {**last, "image": async_sign_path(
+            hass, last["image"], _SHOT_LINK, refresh_token_id=connection.refresh_token_id)}
+    connection.send_result(msg["id"], last)
