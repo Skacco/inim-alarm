@@ -3918,9 +3918,12 @@ class InimAlarmPanel extends HTMLElement {
           ...((z.areas || []).length ? [[t("Aree"), z.areas.map(aName).join(", ")]] : []),
           [t("Autoescludibile"), t(x.autoexclude ? "sì" : "no")],
           [t("Cicli allarme"), String(x.cycles)],
-          [t("Durata/Sensibilità"), `${x.sensitivity_ms} ms`],
-          [t("Tempo"), `${x.time} s`],
-          [t("Impulsi"), String(x.pulses)],
+          // a double zone has no detector parameters of its own (STUDIO shows "-")
+          ...(z.double_of != null ? [] : [
+            [t("Durata/Sensibilità"), `${x.sensitivity_ms} ms`],
+            [t("Tempo"), `${x.time} s`],
+            [t("Impulsi"), String(x.pulses)],
+          ]),
         ]);
       };
       const rows = list.map((z) => {

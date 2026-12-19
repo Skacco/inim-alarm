@@ -141,7 +141,7 @@ async def _read_fw4(entry, base_by_major: dict[str, int], size: int) -> bytes | 
 
 
 # keypads (fw 4.x / 5.x): 73 bytes each, [0:4] areas bitmask. Rest not decoded.
-_KEYPAD_ADDRESS = {"4": 0x1407B320, "5": 0x14096DDC}
+_KEYPAD_ADDRESS = {"4": 0x1407B320, "5": 0x14096ADC}
 _KEYPAD_SIZE = 73
 _KEYPAD_MAX = 16
 
@@ -346,7 +346,13 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                 areas_txt = ", ".join(parts.get(b, str(b)) for b in area_ids)
             if zid in doubles and doubles[zid] in zones:
                 opt += f"  [doppia della {doubles[zid]}]"
-            det = f"{rec[7]:>5} {str(rec[8] * 15) + 'ms':<7} {str(rec[9]) + 's':>5} {rec[10]:>4}" if rec else f"{'':>5} {'':<7} {'':>5} {'':>4}"
+            if rec and zid in doubles:
+                # a double zone has no detector parameters of its own (STUDIO shows "-")
+                det = f"{rec[7]:>5} {'—':<7} {'—':>5} {'—':>4}"
+            elif rec:
+                det = f"{rec[7]:>5} {str(rec[8] * 15) + 'ms':<7} {str(rec[9]) + 's':>5} {rec[10]:>4}"
+            else:
+                det = f"{'':>5} {'':<7} {'':>5} {'':>4}"
             out.append(f"  {zid:>3}  {label:<20.20} {term:<14.14} {tipo:<12.12} {det} {areas_txt}{opt}")
     except Exception as err:  # noqa: BLE001
         out.append(f"  (non disponibile: {err})")
