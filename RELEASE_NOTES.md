@@ -15,6 +15,13 @@
 - outer frame selezionabile
 - modello centrale nel titolo
 - zone doppie subito dopo la principale
+- [PRIME] programmazione letta come Prime/STUDIO: tutte le opzioni zona (anche Incendio), tipo rivelatore (inerziale, tapparella), tempo di ingresso 2, altre opzioni uscite
+- [PRIME] fotografia TXT e pagina Centrale: codici utente (senza PIN), chiavi, lettori, sirene, tasti funzione delle tastiere, eventi programmabili con le formule, eventi che attivano le uscite, numeri della rubrica chiamati da ogni evento
+- [PRIME] sirene: valori in tempo reale (tensione batteria e linea, temperatura, schiuma, tamper)
+- [PRIME] timer anche su firmware 5
+- [SMARTLIVING] 10100 (firmware 6.x): guasti e stati della centrale, tensione batteria, periferiche (presenza, scomparsa, sabotaggio, tipo, firmware, tensione)
+- [SMARTLIVING] 1050 firmware 5.11: solo le zone vere, con terminale e area, e gli scenari
+- foto degli allarmi visibili solo dopo il login (non più nella cartella `www`)
 
 ### Cosa fare per aggiornare
 
@@ -30,7 +37,7 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 
 1. Nel terminale (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b3/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b4/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
 2. Riavvia Home Assistant.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
