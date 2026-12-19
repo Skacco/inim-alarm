@@ -171,11 +171,6 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("=" * 66)
     out.append(f"Generato il: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}")
     out.append("")
-    out.append("ATTENZIONE")
-    out.append("  Fotografia di ciò che Home Assistant legge dalla centrale,")
-    out.append("  da usare come promemoria per riprogrammare dopo un reset.")
-    out.append("  NON è la programmazione completa e NON contiene codici né PIN.")
-    out.append("")
 
     # --- CENTRALE ---
     out.append(_line("CENTRALE"))
