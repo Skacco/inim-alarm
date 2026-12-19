@@ -407,7 +407,7 @@ async def ws_programming(hass: HomeAssistant, connection, msg: dict) -> None:
     options, keypad areas, phone book), for the panel's info popups.
     Administrators only; read live and kept for 10 minutes."""
     import time as _time  # noqa: PLC0415
-    from .panel_export import read_programming  # noqa: PLC0415
+    from .panel_export import clear_read_cache, read_programming  # noqa: PLC0415
 
     if not connection.user.is_admin:
         connection.send_error(msg["id"], "unauthorized", "Administrators only")
@@ -421,6 +421,8 @@ async def ws_programming(hass: HomeAssistant, connection, msg: dict) -> None:
     if cached and not msg["refresh"] and _time.monotonic() - cached[0] < _PROGRAMMING_MAX_AGE:
         connection.send_result(msg["id"], cached[1])
         return
+    if msg["refresh"]:
+        clear_read_cache(entry)
     try:
         data = await read_programming(entry)
     except Exception as err:  # noqa: BLE001 - shown in the panel

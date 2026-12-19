@@ -26,6 +26,28 @@ def _line(title: str) -> str:
     return "-" * 66 + f"\n{title}\n" + "-" * 66
 
 
+# live reads of programming tables, kept 10 minutes per panel so the TXT and
+# the panel's info popups don't read the same tables again
+_READ_CACHE: dict[str, dict] = {}
+_READ_MAX_AGE = 600
+
+
+def clear_read_cache(entry) -> None:
+    _READ_CACHE.pop(entry.entry_id, None)
+
+
+async def _mem(entry, native, address: int, size: int) -> bytes:
+    import time  # noqa: PLC0415
+    cache = _READ_CACHE.setdefault(entry.entry_id, {})
+    hit = cache.get((address, size))
+    if hit and time.monotonic() - hit[0] < _READ_MAX_AGE:
+        return hit[1]
+    raw = bytes(await native._call_with_reconnect(  # noqa: SLF001
+        lambda: native._read_memory(address, size),  # noqa: SLF001
+    ))
+    cache[(address, size)] = (time.monotonic(), raw)
+    return raw
+
 def _gw(entry):
     return getattr(entry.runtime_data, "gateway", None)
 
@@ -56,9 +78,7 @@ async def _zone_settings(entry) -> dict[int, bytes]:
         max_id = max(zones, default = interval.start)
         count = max_id - interval.start + 1
         size = count * ZONE_SETTING_SIZE
-        raw = await native._call_with_reconnect(  # noqa: SLF001
-            lambda: native._read_memory(base + interval.start * ZONE_SETTING_SIZE, size),  # noqa: SLF001
-        )
+        raw = await _mem(entry, native, base + interval.start * ZONE_SETTING_SIZE, size)
         out: dict[int, bytes] = {}
         for i in range(count):
             rec = bytes(raw[i * ZONE_SETTING_SIZE:(i + 1) * ZONE_SETTING_SIZE])
@@ -89,9 +109,7 @@ async def _area_times(entry, count: int) -> dict[int, bytes]:
         base = _AREA_TIMES_ADDRESS.get(firmware.split(".")[0])
         if base is None:
             return {}
-        raw = await native._call_with_reconnect(  # noqa: SLF001
-            lambda: native._read_memory(base, count * _AREA_TIMES_SIZE),  # noqa: SLF001
-        )
+        raw = await _mem(entry, native, base, count * _AREA_TIMES_SIZE)
         out: dict[int, bytes] = {}
         for i in range(count):
             rec = bytes(raw[i * _AREA_TIMES_SIZE:(i + 1) * _AREA_TIMES_SIZE])
@@ -116,10 +134,7 @@ async def _read_fw4(entry, base_by_major: dict[str, int], size: int) -> bytes | 
         base = base_by_major.get(firmware.split(".")[0])
         if base is None:
             return None
-        raw = await native._call_with_reconnect(  # noqa: SLF001
-            lambda: native._read_memory(base, size),  # noqa: SLF001
-        )
-        raw = bytes(raw)
+        raw = await _mem(entry, native, base, size)
         return raw if len(raw) >= size else None
     except Exception:  # noqa: BLE001 - the section degrades gracefully
         return None
@@ -173,25 +188,28 @@ async def _read_outputs(entry, output_ids) -> dict | None:
     if native is None:
         return None
 
-    async def _read(address, size):
-        raw = await native._call_with_reconnect(  # noqa: SLF001
-            lambda: native._read_memory(address, size),  # noqa: SLF001
-        )
-        return bytes(raw)
     try:
-        times = await _read(time_at, count * 4)
-        panel_opts = await _read(panel_at, 10)
+        times = await _mem(entry, native, time_at, count * 4)
+        panel_opts = await _mem(entry, native, panel_at, 10)
     except Exception:  # noqa: BLE001 - the section degrades gracefully
         return None
+    # the terminal outputs' option records in one block (first..last output)
+    term_ids = [oid for oid in output_ids if 0 <= oid < first]
+    term_opts = None
+    if term_ids:
+        lo, hi = min(term_ids), max(term_ids)
+        try:
+            term_opts = await _mem(
+                entry, native, term_at + lo * _TERMINAL_OPTIONS_SIZE, (hi - lo + 1) * _TERMINAL_OPTIONS_SIZE,
+            )
+        except Exception:  # noqa: BLE001
+            term_opts = None
     out = {}
     for oid in output_ids:
         if first <= oid < count:
             opts = panel_opts[(oid - first) * 2 + 1]
         elif 0 <= oid < first:
-            try:
-                opts = (await _read(term_at + oid * _TERMINAL_OPTIONS_SIZE, _TERMINAL_OPTIONS_SIZE))[10]
-            except Exception:  # noqa: BLE001
-                opts = None
+            opts = term_opts[(oid - lo) * _TERMINAL_OPTIONS_SIZE + 10] if term_opts is not None else None
         else:
             continue
         mono = None if opts is None else bool(opts & 0x02)
