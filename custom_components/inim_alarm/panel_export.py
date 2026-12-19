@@ -222,9 +222,9 @@ async def _read_outputs(entry, output_ids) -> dict | None:
     return out
 
 async def _zone_detectors(entry, zones) -> dict:
-    """{zone id: True if the detector type is "Inerziale"} from the terminal
-    options table (byte 6, bit 0x40; seen on a Prime060 5.00). Other detector
-    types (Tapparella) are not decoded yet: those zones read as generic."""
+    """{zone id: "Tapparella" | "Inerziale"} for zones whose detector is not
+    generic. Terminal options byte 6: bit 7 = Tapparella, bit 6 = Inerziale
+    (as STUDIO's TapparellaInerziale() reads it)."""
     layout = _output_layout(entry)
     gw = _gw(entry)
     native = getattr(gw, "_native", None) if gw else None
@@ -243,7 +243,11 @@ async def _zone_detectors(entry, zones) -> dict:
     out = {}
     for zid, tid in tids.items():
         if isinstance(tid, int) and lo <= tid <= hi:
-            out[zid] = bool(raw[(tid - lo) * _TERMINAL_OPTIONS_SIZE + 6] & 0x40)
+            b = raw[(tid - lo) * _TERMINAL_OPTIONS_SIZE + 6]
+            if b & 0x80:
+                out[zid] = "Tapparella"
+            elif b & 0x40:
+                out[zid] = "Inerziale"
     return out
 
 
@@ -330,7 +334,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         lines = {}
 
     settings = await _zone_settings(entry)
-    inertial = await _zone_detectors(entry, getattr(gw, "zones", {}) or {})
+    detectors = await _zone_detectors(entry, getattr(gw, "zones", {}) or {})
 
     # --- ZONE ---
     out.append(_line("ZONE"))
@@ -369,8 +373,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                     area_ids = [b for b in range(32) if mask & (1 << b)]
                 if rec[5] & _ZONE_OPT_AUTOEXCLUDE:
                     opt = "  [autoescludibile]"
-            if inertial.get(zid) and zid not in doubles:
-                opt += "  [inerziale]"
+            if detectors.get(zid) and zid not in doubles:
+                opt += f"  [{detectors[zid].lower()}]"
             if area_ids is not None:
                 areas_txt = ", ".join(parts.get(b, str(b)) for b in area_ids)
             if zid in doubles and doubles[zid] in zones:
@@ -378,7 +382,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
             if rec and zid in doubles:
                 # a double zone has no detector parameters of its own (STUDIO shows "-")
                 det = f"{rec[7]:>5} {'—':<7} {'—':>5} {'—':>4}"
-            elif rec and inertial.get(zid):
+            elif rec and detectors.get(zid) == "Inerziale":
                 # inertial detector: sensitivity in units, not 15 ms steps
                 det = f"{rec[7]:>5} {str(rec[8]) + ' u':<7} {str(rec[9]) + 's':>5} {rec[10]:>4}"
             elif rec:
@@ -632,11 +636,12 @@ async def read_programming(entry) -> dict:
             }
     settings = await _zone_settings(entry)
     if settings:
-        inertial = await _zone_detectors(entry, getattr(gw, "zones", None) or {})
+        detectors = await _zone_detectors(entry, getattr(gw, "zones", None) or {})
         result["zones"] = {
             zid: {
                 "type": _ZONE_TYPE.get(rec[4], f"Tipo {rec[4]}"),
-                "inertial": bool(inertial.get(zid)),
+                "detector": detectors.get(zid) or "Generica",
+                "inertial": detectors.get(zid) == "Inerziale",
                 "autoexclude": bool(rec[5] & _ZONE_OPT_AUTOEXCLUDE),
                 "cycles": rec[7], "sensitivity_ms": rec[8] * 15, "time": rec[9], "pulses": rec[10],
             }

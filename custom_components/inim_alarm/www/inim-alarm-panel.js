@@ -3925,6 +3925,7 @@ class InimAlarmPanel extends HTMLElement {
             [t("Impulsi inerziale"), String(x.pulses)],
             [t("Sensibilità inerziale"), String(x.sensitivity_ms / 15)],
           ] : [
+            ...(x.detector && x.detector !== "Generica" ? [[t("Tipo rivelatore"), t(x.detector)]] : []),
             [t("Durata/Sensibilità"), `${x.sensitivity_ms} ms`],
             [t("Tempo"), `${x.time} s`],
             [t("Impulsi"), String(x.pulses)],
