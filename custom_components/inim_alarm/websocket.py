@@ -654,6 +654,23 @@ def _build_backup_zip(storage: str, options: dict, info: dict) -> bytes:
     return buf.getvalue()
 
 
+def _export_filename(entry, ext: str) -> str:
+    """Download name: <model>-<date>.<ext> (e.g. PR120-2026-12-19.txt)."""
+    import datetime  # noqa: PLC0415
+    import re  # noqa: PLC0415
+
+    model = None
+    try:
+        gateway = entry.runtime_data.gateway
+        adapter = getattr(gateway, "native_adapter", None) or getattr(gateway, "smartliving_adapter", None)
+        if adapter is not None:
+            _, model = adapter.panel_firmware_and_model
+    except Exception:  # noqa: BLE001 - fall back to a generic name
+        model = None
+    model = re.sub(r"[^A-Za-z0-9_-]", "", str(model or "")) or "inim"
+    return f"{model}-{datetime.date.today().isoformat()}.{ext}"
+
+
 class InimBackupView(HomeAssistantView):
     """Download the integration's backup ZIP (administrators only)."""
 
@@ -685,12 +702,11 @@ class InimBackupView(HomeAssistantView):
         except Exception as err:  # noqa: BLE001 - reported to the caller
             _LOGGER.error("%s: backup export failed: %r", DOMAIN, err)
             return web.Response(status = 500)
-        serial = entry.unique_id or entry.entry_id
         return web.Response(
             body = data,
             headers = {
                 "Content-Type": "application/zip",
-                "Content-Disposition": f'attachment; filename="inim-backup-{serial}.zip"',
+                "Content-Disposition": f'attachment; filename="{_export_filename(entry, "zip")}"',
             },
         )
 
@@ -810,11 +826,10 @@ class InimPanelExportView(HomeAssistantView):
         except Exception as err:  # noqa: BLE001 - reported to the caller
             _LOGGER.error("%s: panel export failed: %r", DOMAIN, err)
             return web.Response(status = 500)
-        serial = entry.unique_id or entry.entry_id
         return web.Response(
             body = text.encode("utf-8"),
             headers = {
                 "Content-Type": "text/plain; charset=utf-8",
-                "Content-Disposition": f'attachment; filename="inim-centrale-{serial}.txt"',
+                "Content-Disposition": f'attachment; filename="{_export_filename(entry, "txt")}"',
             },
         )
