@@ -600,7 +600,7 @@ async def read_programming(entry) -> dict:
                 "autoexclude": bool(rec[5] & _ZONE_OPT_AUTOEXCLUDE),
                 "cycles": rec[7], "sensitivity_ms": rec[8] * 15, "time": rec[9], "pulses": rec[10],
             }
-            for zid, rec in settings.items()
+            for zid, rec in settings.items() if zid in (getattr(gw, "zones", None) or {})
         }
     scenarios = getattr(gw, "scenarios", None) or {}
     if scenarios and parts:

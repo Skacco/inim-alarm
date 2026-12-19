@@ -3930,7 +3930,7 @@ class InimAlarmPanel extends HTMLElement {
           <div class="zrow ${cls}" data-more="${esc(z.state)}">
             <ha-icon icon="${byp ? "mdi:minus-circle-outline" : zoneIcon(this._zoneName(z), open)}"></ha-icon>
             <div class="zmain">
-              <div class="zname">${esc(this._zoneName(z))}${zoneInfo(z)}</div>
+              <div class="zname zhas"><span>${esc(this._zoneName(z))}</span>${zoneInfo(z)}</div>
               <div class="zsub">${t(byp ? "Esclusa" : open ? "Aperta" : "Chiusa")}${this._changed(z.state)}${mem ? ` · <b class="memo">${t("memoria")}</b>` : ""}</div>
             </div>
             ${!z.bypass ? "" : this._busy.has(z.bypass)
@@ -8004,6 +8004,9 @@ const STYLE = `
   .zrow.grey > ha-icon { color: var(--secondary-text-color); }
   .zmain { flex: 1; min-width: 0; }
   .zname { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .zname.zhas { display: flex; align-items: center; min-width: 0; }
+  .zname.zhas > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .zname.zhas .pinfo { flex: none; }
   .zsub { font-size: 13px; color: var(--secondary-text-color); }
   .memo { color: var(--inim-partial); font-weight: 500; }
   .pill { flex: none; padding: 5px 12px; border-radius: 14px; border: 1px solid var(--divider-color); background: transparent;
