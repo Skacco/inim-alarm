@@ -3423,7 +3423,9 @@ class InimAlarmPanel extends HTMLElement {
       const x = prog?.areas?.[a.partition_id];
       if (!x) return "";
       return this._infoBtn(`area:${a.partition_id}`, `${a.name || areaName(a.partition_id)} · ${t("Tempi")}`, [
-        [t("Tempo di uscita"), `${x.exit} s`], [t("Tempo di ingresso"), `${x.entry} s`],
+        [t("Tempo di uscita"), /^\d+$/.test(String(x.exit)) ? `${x.exit} s` : String(x.exit).replace(/s$/, " s")],
+        [t("Tempo di ingresso"), /^\d+$/.test(String(x.entry)) ? `${x.entry} s` : String(x.entry).replace(/s$/, " s")],
+        ...(x.entry2 == null ? [] : [[t("Tempo di ingresso 2"), String(x.entry2).replace(/s$/, " s")]]),
         [t("Tempo di preavviso"), `${x.warning} min`], [t("Tempo di ronda"), `${x.patrol} min`],
         [t("Autoreset memoria all'inserimento"), yn(x.autoreset)], [t("Cancella coda telefonica al disinserimento"), yn(x.cancel_queue)],
         [t("Autoinserimento parziale"), yn(x.partial_autoarm)],
@@ -3916,7 +3918,8 @@ class InimAlarmPanel extends HTMLElement {
         return this._infoBtn(`zone:${z.zone_id}`, this._zoneName(z), [
           [t("Tipo"), t(x.type)],
           ...((z.areas || []).length ? [[t("Aree"), z.areas.map(aName).join(", ")]] : []),
-          [t("Autoescludibile"), t(x.autoexclude ? "sì" : "no")],
+          ...(x.options ? [[t("Opzioni"), x.options.length ? x.options.map((o) => t(o)).join(", ") : t("nessuna")]]
+            : [[t("Autoescludibile"), t(x.autoexclude ? "sì" : "no")]]),
           [t("Cicli allarme"), String(x.cycles)],
           // a double zone has no detector parameters of its own (STUDIO shows "-")
           ...(z.double_of != null ? [] : x.inertial ? [
@@ -4121,7 +4124,8 @@ class InimAlarmPanel extends HTMLElement {
       return this._infoBtn(`out:${o.output_id}`, o.name || this._name(o.entity), [
         [t("Tempo monostabile"), x.time == null ? "—" : `${String(Math.round(x.time * 10) / 10).replace(".", ",")} s`],
         ...(x.monostable == null ? [] : [[t("Monostabile"), t(x.monostable ? "sì" : "no")], [t("Normalmente chiusa"), t(x.normally_closed ? "sì" : "no")],
-          ...(x.flashing == null ? [] : [[t("Lampeggiante"), t(x.flashing ? "sì" : "no")]])]),
+          ...(x.flashing == null ? [] : [[t("Lampeggiante"), t(x.flashing ? "sì" : "no")]]),
+          ...(x.options?.length ? [[t("Altre opzioni"), x.options.map((o) => t(o)).join(", ")]] : [])]),
       ]);
     };
     const tiles = outs.map((o) => {

@@ -20,6 +20,34 @@ from homeassistant.core import HomeAssistant
 # [7] alarm cycles, [8] duration/sensitivity (units of 15 ms), [9] time (s), [10] pulses
 _ZONE_TYPE = {0: "Immediata", 1: "Ritardata", 2: "Tipo 2", 3: "Percorso", 4: "24 Ore", 5: "Tecnologica"}
 _ZONE_OPT_AUTOEXCLUDE = 0x02  # byte[5]
+# zone option bits, as STUDIO's zone summary lists them (Centrale6.dll):
+# byte[5] "opzioni", byte[6] "opzioni1"
+_ZONE_OPTIONS_5 = {0x01: "Interna", 0x02: "Autoescludibile", 0x04: "Non escludibile",
+                   0x08: "Campanello", 0x10: "Test"}
+_ZONE_OPTIONS_6 = {0x01: "Autoesclusione senza reinclusione", 0x02: "Blocca inserimento se aperta",
+                   0x04: "Tempo ingresso 2", 0x08: "Ultima uscita", 0x10: "Reinclusione al disinserimento",
+                   0x20: "Rapina", 0x40: "Guasto"}
+# one more option byte per zone in its own table ("exf_opt_zone_1"): bit 2 = Incendio
+_ZONE_OPT1_ADDRESS = {"4": 0x1406F8A0, "5": 0x14086060}
+
+
+def _zone_options(rec: bytes, extra: int | None) -> list[str]:
+    opts = [n for b, n in _ZONE_OPTIONS_5.items() if rec[5] & b]
+    opts += [n for b, n in _ZONE_OPTIONS_6.items() if rec[6] & b]
+    if extra is not None and extra & 0x04:
+        opts.append("Incendio")
+    return opts
+
+
+async def _zone_extra_options(entry, zone_ids) -> dict[int, int]:
+    """{zone id: "exf_opt_zone_1" byte} (one byte per zone, same index as the settings)."""
+    ids = [z for z in zone_ids if isinstance(z, int) and z >= 0]
+    if not ids:
+        return {}
+    raw = await _read_fw4(entry, _ZONE_OPT1_ADDRESS, max(ids) + 1)
+    if raw is None:
+        return {}
+    return {z: raw[z] for z in ids if z < len(raw)}
 
 
 def _line(title: str) -> str:
@@ -90,9 +118,9 @@ async def _zone_settings(entry) -> dict[int, bytes]:
 
 
 # area times table (fw 4.x / 5.x): 10 bytes per area, areas 1..N in order.
-# [0] exit s, [1] entry s, [3] pre-arm warning min, [5] patrol min,
-# [9] flags: 0x20 autoreset, 0x40 partial auto-arm, 0x80 cancel phone queue on disarm.
-# Other bytes not decoded.
+# [0] exit, [1] entry, [2] entry time 2 (low 7 bits; bit 7 = minutes instead of seconds),
+# [3] pre-arm warning min, [5] patrol min, [6] timer,
+# [9] flags: 0x20 autoreset, 0x40 partial auto-arm, 0x80 phone reset (cancel queue) on disarm.
 _AREA_TIMES_ADDRESS = {"4": 0x1407B1F4, "5": 0x140969B0}
 _AREA_TIMES_SIZE = 10
 
@@ -114,12 +142,17 @@ async def _area_times(entry, count: int) -> dict[int, bytes]:
         for i in range(count):
             rec = bytes(raw[i * _AREA_TIMES_SIZE:(i + 1) * _AREA_TIMES_SIZE])
             # sanity: undecoded bytes are zero on a valid table
-            if len(rec) != _AREA_TIMES_SIZE or rec[4] or rec[6] or rec[7] or rec[8]:
+            if len(rec) != _AREA_TIMES_SIZE or rec[4] or rec[7] or rec[8]:
                 return {}
             out[i] = rec
         return out
     except Exception:  # noqa: BLE001 - the section degrades gracefully
         return {}
+
+
+def _area_time(v: int) -> str:
+    """Area exit/entry time byte: low 7 bits, bit 7 set = minutes."""
+    return f"{v & 0x7F} min" if v & 0x80 else f"{v & 0x7F}s"
 
 
 async def _read_fw4(entry, base_by_major: dict[str, int], size: int) -> bytes | None:
@@ -176,9 +209,13 @@ def _output_layout(entry):
     return _OUTPUT_LAYOUT.get(firmware.split(".")[0])
 
 
+_OUTPUT_OTHER_OPTIONS = {0x04: "Buzzer", 0x10: "Non disattivare", 0x40: "Dimmer", 0x80: "Uso relè"}
+
+
 async def _read_outputs(entry, output_ids) -> dict | None:
-    """{output id: (time s, monostable, normally closed, flashing)}, as STUDIO shows them.
-    Options byte: 0x01 normally closed, 0x02 monostable, 0x08 flashing."""
+    """{output id: (time s, monostable, normally closed, flashing, other options)}, as STUDIO
+    shows them. Options byte (STUDIO's output summary): 0x01 normally closed, 0x02 monostable,
+    0x04 buzzer, 0x08 flashing, 0x10 do not deactivate, 0x20 future use, 0x40 dimmer, 0x80 relay use."""
     layout = _output_layout(entry)
     if layout is None:
         return None
@@ -218,6 +255,7 @@ async def _read_outputs(entry, output_ids) -> dict | None:
             tenths / 10, mono,
             None if opts is None else bool(opts & 0x01),
             None if opts is None else bool(opts & 0x08),
+            None if opts is None else [n for b, n in _OUTPUT_OTHER_OPTIONS.items() if opts & b],
         )
     return out
 
@@ -307,12 +345,13 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         if parts:
             times = await _area_times(entry, max(parts) + 1)
             if times:
-                out.append("  N.   Nome                 Uscita  Ingresso  Preavviso  Ronda  Autoreset  Canc.coda  Autoins.parz.")
+                out.append("  N.   Nome                 Uscita  Ingresso  Ingr.2  Preavviso  Ronda  Autoreset  Canc.coda  Autoins.parz.")
             for pid in sorted(parts):
                 rec = times.get(pid)
                 if rec:
                     out.append(
-                        f"  {pid + 1:>3}  {parts[pid]:<20.20} {str(rec[0]) + 's':>6}  {str(rec[1]) + 's':>8}  "
+                        f"  {pid + 1:>3}  {parts[pid]:<20.20} {_area_time(rec[0]):>6}  {_area_time(rec[1]):>8}  "
+                        f"{_area_time(rec[2]):>6}  "
                         f"{str(rec[3]) + ' min':>9}  {str(rec[5]) + ' min':>5}  "
                         f"{'sì' if rec[9] & 0x20 else 'no':>9}  {'sì' if rec[9] & 0x80 else 'no':>9}  "
                         f"{'sì' if rec[9] & 0x40 else 'no':>13}"
@@ -335,6 +374,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
 
     settings = await _zone_settings(entry)
     detectors = await _zone_detectors(entry, getattr(gw, "zones", {}) or {})
+    extra_opts = await _zone_extra_options(entry, list(settings))
 
     # --- ZONE ---
     out.append(_line("ZONE"))
@@ -371,8 +411,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                 if area_ids is None:
                     mask = int.from_bytes(rec[0:4], "little")
                     area_ids = [b for b in range(32) if mask & (1 << b)]
-                if rec[5] & _ZONE_OPT_AUTOEXCLUDE:
-                    opt = "  [autoescludibile]"
+                for name in _zone_options(rec, extra_opts.get(zid)):
+                    opt += f"  [{name.lower()}]"
             if detectors.get(zid) and zid not in doubles:
                 opt += f"  [{detectors[zid].lower()}]"
             if area_ids is not None:
@@ -449,7 +489,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         info = await _read_outputs(entry, sorted(outputs)) if outputs else None
         layout = _output_layout(entry)
         if outputs and info is not None:
-            out.append("  Nome                 Terminale      Tempo     Monostabile  Norm.chiusa  Lampeggiante")
+            out.append("  Nome                 Terminale      Tempo     Monostabile  Norm.chiusa  Lampeggiante  Altre opzioni")
         for oid in sorted(outputs):
             o = outputs[oid]
             lbl = getattr(o, "label", None) or f"Uscita {oid}"
@@ -463,7 +503,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
             mono = "—" if x[1] is None else ("sì" if x[1] else "no")
             nc = "—" if x[2] is None else ("sì" if x[2] else "no")
             fl = "—" if x[3] is None else ("sì" if x[3] else "no")
-            out.append(f"  {lbl:<20.20} {term:<14.14} {t_txt:<9} {mono:<12} {nc:<12} {fl}")
+            other = "—" if x[4] is None else (", ".join(x[4]) or "")
+            out.append(f"  {lbl:<20.20} {term:<14.14} {t_txt:<9} {mono:<12} {nc:<12} {fl:<13} {other}".rstrip())
         if not outputs:
             out.append("  (nessuna uscita letta)")
     except Exception as err:  # noqa: BLE001
@@ -628,7 +669,8 @@ async def read_programming(entry) -> dict:
         if times:
             result["areas"] = {
                 pid: {
-                    "exit": rec[0], "entry": rec[1], "warning": rec[3], "patrol": rec[5],
+                    "exit": _area_time(rec[0]), "entry": _area_time(rec[1]), "entry2": _area_time(rec[2]),
+                    "warning": rec[3], "patrol": rec[5],
                     "autoreset": bool(rec[9] & 0x20), "cancel_queue": bool(rec[9] & 0x80),
                     "partial_autoarm": bool(rec[9] & 0x40),
                 }
@@ -637,12 +679,14 @@ async def read_programming(entry) -> dict:
     settings = await _zone_settings(entry)
     if settings:
         detectors = await _zone_detectors(entry, getattr(gw, "zones", None) or {})
+        extra_opts = await _zone_extra_options(entry, list(settings))
         result["zones"] = {
             zid: {
                 "type": _ZONE_TYPE.get(rec[4], f"Tipo {rec[4]}"),
                 "detector": detectors.get(zid) or "Generica",
                 "inertial": detectors.get(zid) == "Inerziale",
                 "autoexclude": bool(rec[5] & _ZONE_OPT_AUTOEXCLUDE),
+                "options": _zone_options(rec, extra_opts.get(zid)),
                 "cycles": rec[7], "sensitivity_ms": rec[8] * 15, "time": rec[9], "pulses": rec[10],
             }
             for zid, rec in settings.items() if zid in (getattr(gw, "zones", None) or {})
@@ -668,7 +712,8 @@ async def read_programming(entry) -> dict:
         info = await _read_outputs(entry, sorted(outputs))
         if info is not None:
             result["outputs"] = {
-                oid: {"time": x[0], "monostable": x[1], "normally_closed": x[2], "flashing": x[3]}
+                oid: {"time": x[0], "monostable": x[1], "normally_closed": x[2], "flashing": x[3],
+                      "options": x[4]}
                 for oid, x in info.items()
             }
     raw = await _read_fw4(entry, _KEYPAD_ADDRESS, _KEYPAD_SIZE * _KEYPAD_MAX)
