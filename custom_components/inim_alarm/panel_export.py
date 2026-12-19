@@ -68,6 +68,77 @@ async def _zone_settings(entry) -> dict[int, bytes]:
         return {}
 
 
+# area times table (fw 4.x): 10 bytes per area, areas 1..N in order.
+# [0] exit s, [1] entry s, [3] pre-arm warning min, [5] patrol min,
+# [9] flags: 0x20 autoreset, 0x40 partial auto-arm, 0x80 cancel phone queue on disarm.
+# Other bytes not decoded.
+_AREA_TIMES_ADDRESS = {"4": 0x1407B1F4}
+_AREA_TIMES_SIZE = 10
+
+
+async def _area_times(entry, count: int) -> dict[int, bytes]:
+    """{area_id: 10-byte record} read live from the panel (best effort, fw 4.x only)."""
+    gw = _gw(entry)
+    native = getattr(gw, "_native", None) if gw else None
+    client = getattr(native, "_client", None) if native else None
+    if client is None or count <= 0:
+        return {}
+    try:
+        firmware = str(getattr(client, "_firmware", None) or getattr(client, "firmware", None) or "")
+        base = _AREA_TIMES_ADDRESS.get(firmware.split(".")[0])
+        if base is None:
+            return {}
+        raw = await native._call_with_reconnect(  # noqa: SLF001
+            lambda: native._read_memory(base, count * _AREA_TIMES_SIZE),  # noqa: SLF001
+        )
+        out: dict[int, bytes] = {}
+        for i in range(count):
+            rec = bytes(raw[i * _AREA_TIMES_SIZE:(i + 1) * _AREA_TIMES_SIZE])
+            # sanity: undecoded bytes are zero on a valid table
+            if len(rec) != _AREA_TIMES_SIZE or rec[4] or rec[6] or rec[7] or rec[8]:
+                return {}
+            out[i + 1] = rec
+        return out
+    except Exception:  # noqa: BLE001 - the section degrades gracefully
+        return {}
+
+
+async def _read_fw4(entry, base_by_major: dict[str, int], size: int) -> bytes | None:
+    """Live read of a programming table whose address is known per firmware major."""
+    gw = _gw(entry)
+    native = getattr(gw, "_native", None) if gw else None
+    client = getattr(native, "_client", None) if native else None
+    if client is None:
+        return None
+    try:
+        firmware = str(getattr(client, "_firmware", None) or getattr(client, "firmware", None) or "")
+        base = base_by_major.get(firmware.split(".")[0])
+        if base is None:
+            return None
+        raw = await native._call_with_reconnect(  # noqa: SLF001
+            lambda: native._read_memory(base, size),  # noqa: SLF001
+        )
+        raw = bytes(raw)
+        return raw if len(raw) >= size else None
+    except Exception:  # noqa: BLE001 - the section degrades gracefully
+        return None
+
+
+# keypads (fw 4.x): 73 bytes each, [0:4] areas bitmask. Rest not decoded.
+_KEYPAD_ADDRESS = {"4": 0x1407B720}
+_KEYPAD_SIZE = 73
+_KEYPAD_MAX = 16
+
+# phone book (fw 4.x): 15 entries. Labels 16 chars; records 34 bytes:
+# [0:20] number (ASCII, 0xFF padded), [20] type, [22:26] customer code digits,
+# [28] flags (0x01 receive SMS), [30:34] areas bitmask.
+_PHONE_LABEL_ADDRESS = {"4": 0x1403D7F0}
+_PHONE_ADDRESS = {"4": 0x1407C638}
+_PHONE_COUNT = 15
+_PHONE_SIZE = 34
+_PHONE_TYPE = {0: "Nullo", 1: "Vocale", 7: "Contact ID"}
+
+
 def _partition_labels(entry) -> dict[int, str]:
     gw = _gw(entry)
     parts = getattr(gw, "partitions", None) or {}
@@ -121,8 +192,20 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(_line("AREE"))
     try:
         if parts:
+            times = await _area_times(entry, max(parts))
+            if times:
+                out.append("  N.   Nome                 Uscita  Ingresso  Preavviso  Ronda  Autoreset  Canc.coda  Autoins.parz.")
             for pid in sorted(parts):
-                out.append(f"  {pid:>3}  {parts[pid]}")
+                rec = times.get(pid)
+                if rec:
+                    out.append(
+                        f"  {pid:>3}  {parts[pid]:<20.20} {str(rec[0]) + 's':>6}  {str(rec[1]) + 's':>8}  "
+                        f"{str(rec[3]) + ' min':>9}  {str(rec[5]) + ' min':>5}  "
+                        f"{'sì' if rec[9] & 0x20 else 'no':>9}  {'sì' if rec[9] & 0x80 else 'no':>9}  "
+                        f"{'sì' if rec[9] & 0x40 else 'no':>13}"
+                    )
+                else:
+                    out.append(f"  {pid:>3}  {parts[pid]}")
         else:
             out.append("  (nessuna area letta)")
     except Exception as err:  # noqa: BLE001
@@ -266,6 +349,61 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         out.append(f"  (non disponibile: {err})")
     out.append("")
 
+    # --- TASTIERE ---
+    out.append(_line("TASTIERE"))
+    try:
+        per = _coord(entry, "peripherals")
+        pdata = (getattr(per, "data", None) or {}) if per else {}
+        keypads = sorted(
+            (p for p in pdata.values() if getattr(p, "kind", "") == "keypad"),
+            key = lambda x: getattr(x, "index", 0),
+        )
+        raw = await _read_fw4(entry, _KEYPAD_ADDRESS, _KEYPAD_SIZE * _KEYPAD_MAX) if keypads else None
+        if keypads:
+            out.append("  N.   Nome                 Aree")
+            for kp in keypads:
+                idx = int(getattr(kp, "index", 0) or 0)
+                name = getattr(kp, "name", None) or f"Tastiera {idx}"
+                areas_txt = "—"
+                if raw is not None and 1 <= idx <= _KEYPAD_MAX:
+                    rec = raw[(idx - 1) * _KEYPAD_SIZE:idx * _KEYPAD_SIZE]
+                    mask = int.from_bytes(rec[0:4], "little")
+                    ids = [b + 1 for b in range(32) if mask & (1 << b)]
+                    missing = [pid for pid in sorted(parts) if pid not in ids]
+                    if ids and not missing:
+                        areas_txt = "tutte"
+                    elif ids and set(ids) <= set(parts) and len(missing) <= 3:
+                        areas_txt = "tutte tranne " + ", ".join(parts[m] for m in missing)
+                    else:
+                        areas_txt = ", ".join(parts.get(i, str(i)) for i in ids) or "nessuna"
+                out.append(f"  {idx:>3}  {name:<20.20} {areas_txt}")
+        else:
+            out.append("  (nessuna tastiera letta)")
+    except Exception as err:  # noqa: BLE001
+        out.append(f"  (non disponibile: {err})")
+    out.append("")
+
+    # --- RUBRICA ---
+    out.append(_line("RUBRICA TELEFONICA"))
+    try:
+        labels = await _read_fw4(entry, _PHONE_LABEL_ADDRESS, 16 * _PHONE_COUNT)
+        recs = await _read_fw4(entry, _PHONE_ADDRESS, _PHONE_SIZE * _PHONE_COUNT)
+        if labels is not None and recs is not None:
+            out.append("  N.   Nome             Numero               Tipo         SMS  Cod.cliente")
+            for i in range(_PHONE_COUNT):
+                name = labels[i * 16:(i + 1) * 16].split(b"\0")[0].decode("latin-1").strip()
+                rec = recs[i * _PHONE_SIZE:(i + 1) * _PHONE_SIZE]
+                number = rec[0:20].split(b"\xff")[0].split(b"\0")[0].decode("latin-1").strip()
+                tipo = _PHONE_TYPE.get(rec[20], f"Tipo {rec[20]}")
+                code = "".join(str(d) if d < 10 else "?" for d in rec[22:26])
+                sms = "sì" if rec[28] & 0x01 else "no"
+                out.append(f"  {i + 1:>3}  {name:<16.16} {number or '—':<20.20} {tipo:<12.12} {sms:<4} {code}")
+        else:
+            out.append("  (non disponibile per questo firmware)")
+    except Exception as err:  # noqa: BLE001
+        out.append(f"  (non disponibile: {err})")
+    out.append("")
+
     # --- PERIFERICHE ---
     out.append(_line("PERIFERICHE"))
     try:
@@ -307,9 +445,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("")
 
     out.append("=" * 66)
-    out.append("Sezioni ancora da completare: tempi ingresso/uscita delle aree,")
-    out.append("modo per-area degli scenari, tipo/tempo/attivazione delle uscite,")
-    out.append("aree di tastiere e lettori, rubrica. (in arrivo)")
+    out.append("Sezioni ancora da completare: modo per-area degli scenari,")
+    out.append("tipo/tempo/attivazione delle uscite, aree dei lettori. (in arrivo)")
     out.append("=" * 66)
     return "\n".join(out) + "\n"
 
