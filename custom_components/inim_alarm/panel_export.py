@@ -253,6 +253,13 @@ _EVENT_SINGLE = [
     "Ingresso in programmazione", "Telefonata in corso", "Invio SMS fallito", "Malfunzionamento uscita",
 ]
 _EVENT_SUPER = ["Emergenza incendio", "Emergenza sanitaria", "Emergenza pubblica sicurezza"]
+# the event programming table ("exf_eventi") numbers events in its own order
+# (STUDIO's DeterminaLUBound1): as above plus area disarming, panic and
+# periodic tests, then the single events
+_EVENT_TABLE_RANGES = (
+    _EVENT_RANGES[:12] + [("Disinserimento area", "area")] + _EVENT_RANGES[12:]
+    + [("Panico", "panic"), ("Test periodico", "test")]
+)
 _FIRST_PANEL_OUTPUT = {"4": 1005, "5": 1505}
 
 
@@ -330,16 +337,18 @@ class _Names:
             text += f": {self.output(param)}"
         return text
 
-    def event(self, value: int) -> str:
+    def event(self, value: int, table: bool = False) -> str:
+        """Event text. table=True: numbering of the event programming table."""
         if value in (0x7FFF, 0xFFFF):
             return ""
         inverted, ev = bool(value & 0x8000), value & 0x7FFF
         zones = 1505 if self.major == "5" else 1005
         counts = {"zone2": 2 * zones, "zone": zones, "area": 10, "user": 50, "key": 50, "keypad": 30,
-                  "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3}
+                  "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3,
+                  "panic": 15, "test": 4}
         base = 0
         text = None
-        for title, kind in _EVENT_RANGES:
+        for title, kind in (_EVENT_TABLE_RANGES if table else _EVENT_RANGES):
             n = counts[kind]
             if ev < base + n:
                 i = ev - base
@@ -353,6 +362,7 @@ class _Names:
                     "timer": lambda: self.other("timer", i, f"Timer {i + 1}"),
                     "scenario": lambda: self.scenario(i), "prog": lambda: f"{i + 1}",
                     "super": lambda: _EVENT_SUPER[i],
+                    "panic": lambda: f"{i + 1}", "test": lambda: f"{i + 1}",
                 }[kind]()
                 text = f"{title} ({obj})"
                 break
@@ -461,7 +471,8 @@ async def _codes(entry, names: "_Names") -> list[dict]:
     return out
 
 
-# event programming ("exf_eventi"): 36 bytes per event number, at base + 36 * event
+# event programming ("exf_eventi"): 36 bytes per event number (table order,
+# _EVENT_TABLE_RANGES), at base + 36 * event
 # (as libdriver's get_events_fm_term_50x lays it out). [10:12] output switched
 # on when the event starts, [12:14] output switched on when it ends (output id,
 # 0 = none), [16] extra output when it starts and [18] when it ends (1-based
@@ -482,12 +493,13 @@ async def _event_outputs(entry, names: "_Names") -> dict[int, list[tuple[str, st
     await names.load("user", "key", "keypad", "reader", "phone", "timer")
     zones_n = 1505 if names.major == "5" else 1005
     counts = {"zone2": 2 * zones_n, "zone": zones_n, "area": 10, "user": 50, "key": 50, "keypad": 30,
-              "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3}
+              "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3,
+              "panic": 15, "test": 4}
     zone_ids = [z for z in (getattr(gw, "zones", None) or {}) if isinstance(z, int) and z >= 0]
     # event number ranges worth reading
     ranges = []
     start = 0
-    for _title, kind in _EVENT_RANGES:
+    for _title, kind in _EVENT_TABLE_RANGES:
         n = counts[kind]
         if kind in ("zone", "zone2"):
             used = [z for z in zone_ids if z < n]
@@ -511,7 +523,7 @@ async def _event_outputs(entry, names: "_Names") -> dict[int, list[tuple[str, st
 
     def add(out_id, ev, when):
         if out_id in outputs:
-            text = names.event(ev)
+            text = names.event(ev, table=True)
             if text and (text, when) not in result.setdefault(out_id, []):
                 result[out_id].append((text, when))
 
@@ -538,6 +550,104 @@ async def _event_outputs(entry, names: "_Names") -> dict[int, list[tuple[str, st
             if 1 <= rec[18] <= len(extra_off):
                 add(extra_off[rec[18] - 1], ev, "ripristino")
     return result
+
+
+# programmable events ("exf_equation_prg"): 60 equations of 128 bytes, tokens of
+# 4 bytes in postfix order (as libdriver's to_infix reads them): value u16,
+# type (0 operator, 1 counter "C", 2 event "E", 3 timer "T", 4 "V", 7 end),
+# operator index (byte 3)
+_EQUATION_ADDRESS = {"4": 0x1407FD0C, "5": 0x14099D38}
+_EQUATION_SIZE = 128
+_EQUATION_COUNT = 60
+_EQUATION_OPS = [")", "(", "XOR", "+", ">", "<", ">=", "<=", "!=", "==", "AND", "OR", "NOT"]
+
+
+def _equation_text(rec: bytes, names: "_Names") -> str:
+    stack: list[str] = []
+    for k in range(0, len(rec) - 3, 4):
+        value = int.from_bytes(rec[k:k + 2], "little")
+        kind, extra = rec[k + 2], rec[k + 3]
+        if kind == 7:
+            break
+        if kind == 0:
+            op = _EQUATION_OPS[extra] if extra < len(_EQUATION_OPS) else f"op{extra}"
+            if op == "NOT" and stack:
+                stack.append(f"NOT {stack.pop()}")
+            elif len(stack) >= 2:
+                b, a = stack.pop(), stack.pop()
+                stack.append(f"({a} {op} {b})")
+            else:
+                return ""
+        elif kind == 2:
+            name = names.event(value, table=True)
+            stack.append(f"[{name}]" if name and not name.startswith("Evento ") else f"E{value:04d}")
+        elif kind == 1:
+            stack.append(f"C{value:04d}")
+        elif kind == 3:
+            stack.append(f"T{value:04d}")
+        elif kind == 4:
+            stack.append(f"V{extra:04d}")
+        else:
+            return ""
+    if len(stack) != 1:
+        return ""
+    text = stack[0]
+    return text[1:-1] if text.startswith("(") and text.endswith(")") else text
+
+
+async def _prog_events(entry, names: "_Names") -> list[dict]:
+    raw = await _read_fw4(entry, _EQUATION_ADDRESS, _EQUATION_SIZE * _EQUATION_COUNT)
+    if raw is None:
+        return []
+    await names.load("user", "key", "keypad", "reader", "phone", "timer")
+    out = []
+    for i in range(_EQUATION_COUNT):
+        rec = raw[i * _EQUATION_SIZE:(i + 1) * _EQUATION_SIZE]
+        if not any(rec[:8]):
+            continue
+        text = _equation_text(rec, names)
+        if text:
+            out.append({"index": i + 1, "formula": text})
+    return out
+
+
+# keypads: [0:4] areas, 12 function keys of 5 bytes (type, 0, parameter u16,
+# options), [64] flags, [65:73] temperature probes
+_KEYPAD_FLAGS = {0x01: "Senza temperatura", 0x02: "Muta tempo di uscita", 0x04: "Muta tempo di ingresso",
+                 0x08: "Suono uscite", 0x10: "Senza campanello", 0x20: "LED spenti a riposo",
+                 0x40: "Senza supervisione", 0x80: "Senza sabotaggio"}
+
+# keys ("exf_prg_chiavi"): 38 bytes: [0:4] areas, 8 functions (type, 0,
+# parameter u16), [36] options, [37] timer
+_KEY_ADDRESS = {"4": 0x14081B0C, "5": 0x1409BB38}
+_KEY_SIZE = 38
+_KEY_COUNT = 50
+_KEY_OPTIONS = {0x01: "Ronda", 0x02: "Servizio", 0x04: "Usa funzioni", 0x08: "Non disinserisce", 0x80: "Via radio"}
+
+
+async def _keys(entry, names: "_Names") -> list[dict]:
+    raw = await _read_fw4(entry, _KEY_ADDRESS, _KEY_SIZE * _KEY_COUNT)
+    if raw is None:
+        return []
+    await names.load("key")
+    out = []
+    for i in range(_KEY_COUNT):
+        label = (names.cache.get("key") or {}).get(i, "")
+        if not label or re.fullmatch(r"CHIAVE\s+\d+", label, re.IGNORECASE):
+            continue
+        rec = raw[i * _KEY_SIZE:(i + 1) * _KEY_SIZE]
+        mask = int.from_bytes(rec[0:4], "little")
+        funcs = []
+        for k in range(8):
+            kind, param = rec[4 + 4 * k], int.from_bytes(rec[6 + 4 * k:8 + 4 * k], "little")
+            if kind not in (0, 0xFF):
+                funcs.append(names.macro(kind, param))
+        out.append({
+            "index": i + 1, "name": label, "areas": [b for b in range(32) if mask & (1 << b)],
+            "options": [n for b, n in _KEY_OPTIONS.items() if rec[36] & b], "timer": rec[37],
+            "functions": funcs,
+        })
+    return out
 
 
 # keypads (fw 4.x / 5.x): 73 bytes each, [0:4] areas bitmask. Rest not decoded.
@@ -936,6 +1046,16 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                     else:
                         areas_txt = ", ".join(parts.get(i, str(i + 1)) for i in ids) or "nessuna"
                 out.append(f"  {idx:>3}  {name:<20.20} {areas_txt}")
+                if raw is not None and 1 <= idx <= _KEYPAD_MAX:
+                    rec = raw[(idx - 1) * _KEYPAD_SIZE:idx * _KEYPAD_SIZE]
+                    flags = [n for bit, n in _KEYPAD_FLAGS.items() if rec[64] & bit]
+                    if flags:
+                        out.append(f"        Opzioni: {', '.join(flags)}")
+                    kn = _Names(entry, parts)
+                    for k in range(12):
+                        kind, param = rec[4 + 5 * k], int.from_bytes(rec[6 + 5 * k:8 + 5 * k], "little")
+                        if kind not in (0, 0xFF):
+                            out.append(f"        F{k + 1}: {kn.macro(kind, param)}")
         else:
             out.append("  (nessuna tastiera letta)")
     except Exception as err:  # noqa: BLE001
@@ -1025,6 +1145,34 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         out.append(f"  (non disponibile: {err})")
     out.append("")
 
+    # --- CHIAVI ---
+    out.append(_line("CHIAVI"))
+    try:
+        keys = await _keys(entry, names)
+        for kk in keys:
+            out.append(f"  {kk['index']:>3}  {kk['name']:<20.20} Aree: {_areas_txt(kk['areas'])}")
+            if kk["options"]:
+                out.append(f"        Opzioni: {', '.join(kk['options'])}")
+            for f in kk["functions"]:
+                out.append(f"        {f}")
+        if not keys:
+            out.append("  (nessuna chiave con nome)")
+    except Exception as err:  # noqa: BLE001
+        out.append(f"  (non disponibile: {err})")
+    out.append("")
+
+    # --- EVENTI PROGRAMMABILI ---
+    out.append(_line("EVENTI PROGRAMMABILI"))
+    try:
+        progs = await _prog_events(entry, names)
+        for pe in progs:
+            out.append(f"  {pe['index']:>3}  {pe['formula']}")
+        if not progs:
+            out.append("  (nessun evento programmabile)")
+    except Exception as err:  # noqa: BLE001
+        out.append(f"  (non disponibile: {err})")
+    out.append("")
+
     # --- EVENTI CHE ATTIVANO LE USCITE ---
     out.append(_line("EVENTI CHE ATTIVANO LE USCITE"))
     try:
@@ -1081,7 +1229,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("")
 
     out.append("=" * 66)
-    out.append("Lettori, sirene, codici ed eventi delle uscite: letti come li legge Prime/STUDIO, non ancora verificati su una centrale.")
+    out.append("Lettori, sirene, codici, chiavi ed eventi: letti come li legge Prime/STUDIO, non ancora verificati su una centrale.")
     out.append("=" * 66)
     return "\n".join(out) + "\n"
 
@@ -1166,6 +1314,16 @@ async def read_programming(entry) -> dict:
             mask = int.from_bytes(rec[0:4], "little")
             keypads[idx] = [b for b in range(32) if mask & (1 << b)]
         result["keypads"] = keypads
+        kn = _Names(entry, parts or {})
+        details = {}
+        for idx in range(1, _KEYPAD_MAX + 1):
+            rec = raw[(idx - 1) * _KEYPAD_SIZE:idx * _KEYPAD_SIZE]
+            keys = [
+                f"F{k + 1}: {kn.macro(rec[4 + 5 * k], int.from_bytes(rec[6 + 5 * k:8 + 5 * k], 'little'))}"
+                for k in range(12) if rec[4 + 5 * k] not in (0, 0xFF)
+            ]
+            details[idx] = {"keys": keys, "options": [n for bit, n in _KEYPAD_FLAGS.items() if rec[64] & bit]}
+        result["keypad_details"] = details
     labels = await _read_fw4(entry, _PHONE_LABEL_ADDRESS, 16 * _PHONE_COUNT)
     recs = await _read_fw4(entry, _PHONE_ADDRESS, _PHONE_SIZE * _PHONE_COUNT)
     if labels is not None and recs is not None:
@@ -1189,7 +1347,8 @@ async def read_programming(entry) -> dict:
         evout = {}
     if evout:
         result["output_events"] = {oid: [{"event": t, "when": w} for t, w in evs] for oid, evs in evout.items()}
-    for key, reader in (("readers", _readers), ("sirens", _sirens), ("codes", _codes)):
+    for key, reader in (("readers", _readers), ("sirens", _sirens), ("codes", _codes),
+                        ("keys", _keys), ("prog_events", _prog_events)):
         try:
             rows = await reader(entry, names)
         except Exception:  # noqa: BLE001 - optional section

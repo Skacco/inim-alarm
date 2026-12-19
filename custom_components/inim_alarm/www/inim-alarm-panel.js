@@ -6390,6 +6390,19 @@ class InimAlarmPanel extends HTMLElement {
         ${(c.keys || []).length ? `<div class="pgkeys">${c.keys.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
       </div>`).join("")}</div>`;
     }
+    const keysP = prog?.keys || [];
+    if (keysP.length) {
+      parts.chiavi = `<div class="pgrid2">${keysP.map((c) => `<div class="card pgc">
+        <div class="pgt"><ha-icon icon="mdi:key-outline"></ha-icon><span>${esc(c.name)}</span></div>
+        ${kv("Aree", aNames(c.areas))}${kv("Opzioni", (c.options || []).map((o) => t(o)).join(", "))}
+        ${(c.functions || []).length ? `<div class="pgkeys">${c.functions.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
+      </div>`).join("")}</div>`;
+    }
+    const progEv = prog?.prog_events || [];
+    if (progEv.length) {
+      parts.evprog = `<div class="card pgc">${progEv.map((e) =>
+        `<div class="pgrow"><span>${t("Evento")} ${e.index}</span><b class="pgf">${esc(e.formula)}</b></div>`).join("")}</div>`;
+    }
     const readers = prog?.readers || [];
     if (readers.length) {
       const LED = { Rosso: "#e53935", Giallo: "#fbc02d", Verde: "#43a047", Blu: "#1e88e5" };
@@ -6410,9 +6423,10 @@ class InimAlarmPanel extends HTMLElement {
     }
     if (part) return parts[part] || "";
     // each section: its title with the ⭐ (also on the Dashboard)
-    const NOSTAR = ["scenari", "rubrica", "codici", "lettori", "sirene"];
+    const NOSTAR = ["scenari", "rubrica", "codici", "chiavi", "lettori", "sirene", "evprog"];
     return [["stato", "Stato"], ["batteria", "Batteria"], ["alimentatore", "Alimentatore"], ["scenari", "Scenari"], ["rubrica", "Rubrica"],
-      ["codici", "Codici utente"], ["lettori", "Lettori"], ["sirene", "Sirene"]].filter(([k]) => parts[k])
+      ["codici", "Codici utente"], ["chiavi", "Chiavi"], ["lettori", "Lettori"], ["sirene", "Sirene"],
+      ["evprog", "Eventi programmabili"]].filter(([k]) => parts[k])
       // scenarios have a star each, the programming lists none: no star on those titles
       .map(([k, title]) => `<h2 class="gh">${NOSTAR.includes(k) ? "" : this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
   }
@@ -6540,6 +6554,7 @@ class InimAlarmPanel extends HTMLElement {
     const admin = this._hass.user?.is_admin;
     const prog = this._loadProgramming(p);
     this._progKeypads = prog?.keypads || null;
+    this._progKeypadDetails = prog?.keypad_details || null;
     this._progAreaName = (pid) => (p.partitions || []).find((a) => a.partition_id === Number(pid))?.name || `${t("Area")} ${pid}`;
     // what is wired where (native): in each card, the panel's own on top, the virtual ones at the end
     const wiring = this._wiring(p);
@@ -6613,6 +6628,13 @@ class InimAlarmPanel extends HTMLElement {
     if (kpAreas) {
       btns.push(this._infoBtn(`${key}:areas`, `${name} · ${t("Aree")}`,
         kpAreas.map((pid) => [this._progAreaName(pid), "✓"]), t("Aree"), "mdi:shield-home-outline"));
+    }
+    const kpDet = kind === "keypad" ? this._progKeypadDetails?.[x.index] : null;
+    if (kpDet && (kpDet.keys?.length || kpDet.options?.length)) {
+      btns.push(this._infoBtn(`${key}:keys`, `${name} · ${t("Tasti")}`,
+        [...(kpDet.options?.length ? [[t("Opzioni"), kpDet.options.map((o) => t(o)).join(", ")]] : []),
+          ...(kpDet.keys || []).map((k) => { const i = k.indexOf(": "); return [k.slice(0, i), k.slice(i + 2)]; })],
+        t("Tasti"), "mdi:keyboard-outline"));
     }
     if (x.sms_commands?.length) {
       this._perInfo[`${key}:sms`] = [t("Comandi SMS"), x.sms_commands.map((c) => [c.text, action(c), "code"])];
@@ -8222,6 +8244,7 @@ const STYLE = `
   .pgrow { display: flex; gap: 10px; font-size: 13px; line-height: 1.35; }
   .pgrow > span { flex: none; width: 92px; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
   .pgrow > b { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+  .pgf { font-family: var(--code-font-family, monospace); font-size: 12px; }
   .pgled { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   .pgkeys { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .pgkeys span { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); }
