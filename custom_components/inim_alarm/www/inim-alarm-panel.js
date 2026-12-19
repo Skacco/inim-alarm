@@ -6371,11 +6371,48 @@ class InimAlarmPanel extends HTMLElement {
         <td class="pbn">${x.index}</td><td>${esc(x.name)}</td><td class="pbnum">${esc(x.number)}</td>
         <td>${esc(t(x.type))}</td><td>${x.sms ? `<ha-icon icon="mdi:check"></ha-icon>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
     }
+    // user codes (no PIN), readers and sirens, as Prime/STUDIO programs them
+    const aNames = (ids) => {
+      const all = (p.partitions || []).map((a) => a.partition_id);
+      if (ids?.length && all.length && all.every((x) => ids.includes(x))) return t("tutte");
+      return (ids || []).map((id) => (p.partitions || []).find((a) => a.partition_id === id)?.name || `${t("Area")} ${id + 1}`).join(", ") || t("nessuna");
+    };
+    const kv = (label, value) => value ? `<div class="pgrow"><span>${t(label)}</span><b>${esc(value)}</b></div>` : "";
+    const codes = prog?.codes || [];
+    if (codes.length) {
+      parts.codici = `<div class="pgrid2">${codes.map((c) => `<div class="card pgc">
+        <div class="pgt"><ha-icon icon="mdi:account-key-outline"></ha-icon><span>${esc(c.name)}</span>
+          ${c.enabled === false ? `<i class="pgoff">${t("disabilitato")}</i>` : ""}</div>
+        ${kv("Aree", aNames(c.areas))}${kv("Opzioni", (c.options || []).map((o) => t(o)).join(", "))}
+        ${kv("Menu", (c.menus || []).map((o) => t(o)).join(", "))}${kv("Uscite", (c.outputs || []).join(", "))}
+        ${(c.keys || []).length ? `<div class="pgkeys">${c.keys.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
+      </div>`).join("")}</div>`;
+    }
+    const readers = prog?.readers || [];
+    if (readers.length) {
+      const LED = { Rosso: "#e53935", Giallo: "#fbc02d", Verde: "#43a047", Blu: "#1e88e5" };
+      parts.lettori = `<div class="pgrid2">${readers.map((r) => `<div class="card pgc">
+        <div class="pgt"><ha-icon icon="mdi:nfc-variant"></ha-icon><span>${esc(r.name)}</span></div>
+        ${kv("Aree", aNames(r.areas))}
+        ${Object.entries(r.functions || {}).filter(([, f]) => f && f !== "—").map(([led, f]) =>
+          `<div class="pgrow"><span><i class="pgled" style="background:${LED[led] || "#888"}"></i>${t(led)}</span><b>${esc(f)}</b></div>`).join("")}
+      </div>`).join("")}</div>`;
+    }
+    const sirens = prog?.sirens || [];
+    if (sirens.length) {
+      parts.sirene = `<div class="pgrid2">${sirens.map((sv) => `<div class="card pgc">
+        <div class="pgt"><ha-icon icon="mdi:alarm-light-outline"></ha-icon><span>${esc(sv.name)}</span></div>
+        ${Object.entries(sv.events || {}).map(([title, evs]) =>
+          `<div class="pgrow"><span>${t(title)}</span><b>${evs.length ? evs.map(esc).join("<br>") : t("nessun evento")}</b></div>`).join("")}
+      </div>`).join("")}</div>`;
+    }
     if (part) return parts[part] || "";
     // each section: its title with the ⭐ (also on the Dashboard)
-    return [["stato", "Stato"], ["batteria", "Batteria"], ["alimentatore", "Alimentatore"], ["scenari", "Scenari"], ["rubrica", "Rubrica"]].filter(([k]) => parts[k])
-      // scenarios have a star each, the phone book none: no star on those titles
-      .map(([k, title]) => `<h2 class="gh">${["scenari", "rubrica"].includes(k) ? "" : this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
+    const NOSTAR = ["scenari", "rubrica", "codici", "lettori", "sirene"];
+    return [["stato", "Stato"], ["batteria", "Batteria"], ["alimentatore", "Alimentatore"], ["scenari", "Scenari"], ["rubrica", "Rubrica"],
+      ["codici", "Codici utente"], ["lettori", "Lettori"], ["sirene", "Sirene"]].filter(([k]) => parts[k])
+      // scenarios have a star each, the programming lists none: no star on those titles
+      .map(([k, title]) => `<h2 class="gh">${NOSTAR.includes(k) ? "" : this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
   }
 
   // opening the Centrale page: status and power supply read now
@@ -8175,6 +8212,17 @@ const STYLE = `
   .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .sscen .slegend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .pbook { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .pgrid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .pgc { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .pgt { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 4px; }
+  .pgt ha-icon { --mdc-icon-size: 20px; color: var(--secondary-text-color); }
+  .pgoff { margin-left: auto; font-style: normal; font-size: 12px; color: var(--inim-alarm); }
+  .pgrow { display: flex; gap: 10px; font-size: 13px; line-height: 1.35; }
+  .pgrow > span { flex: none; width: 92px; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
+  .pgrow > b { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+  .pgled { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .pgkeys { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .pgkeys span { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); }
   .pbook td { padding: 6px 4px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
   .pbook th { text-align: left; font-size: 12px; font-weight: 500; color: var(--secondary-text-color); padding: 0 4px 6px; }
   .pbook ha-icon { --mdc-icon-size: 18px; color: var(--primary-color); }

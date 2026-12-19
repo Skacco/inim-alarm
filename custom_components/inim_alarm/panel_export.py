@@ -1087,4 +1087,13 @@ async def read_programming(entry) -> dict:
                 "code": "".join(str(d) if d < 10 else "?" for d in rec[22:26]),
             })
         result["phonebook"] = book
+    # readers, sirens and user codes (no PIN), from Prime/STUDIO's own tables
+    names = _Names(entry, parts or {})
+    for key, reader in (("readers", _readers), ("sirens", _sirens), ("codes", _codes)):
+        try:
+            rows = await reader(entry, names)
+        except Exception:  # noqa: BLE001 - optional section
+            rows = []
+        if rows:
+            result[key] = rows
     return result
