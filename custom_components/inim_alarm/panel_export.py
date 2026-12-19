@@ -138,6 +138,18 @@ _PHONE_COUNT = 15
 _PHONE_SIZE = 34
 _PHONE_TYPE = {0: "Nullo", 1: "Vocale", 7: "Contact ID"}
 
+# outputs (fw 4.x): output id = terminal id. Monostable time in tenths of a
+# second, 4 bytes per terminal id (terminal outputs 0..1004 and the panel's own
+# outputs 1005..1009). Options byte: 0x01 normally closed, 0x02 monostable;
+# for terminal outputs byte 10 of a 12-byte record per terminal, for the
+# panel's outputs byte 1 of a 2-byte record.
+_OUTPUT_TIME_ADDRESS = {"4": 0x140F56E4}
+_OUTPUT_TIME_COUNT = 1010
+_TERMINAL_OPTIONS_ADDRESS = {"4": 0x140704F8}
+_TERMINAL_OPTIONS_SIZE = 12
+_PANEL_OUTPUT_OPTIONS_ADDRESS = {"4": 0x140704EC}
+_PANEL_OUTPUT_FIRST = 1005
+
 # scenario settings: 19 bytes each, one nibble per area (low nibble first)
 _SCENARIO_ADDRESS = {"4": 0x1407DFA8, "5": 0x14099368}
 _SCENARIO_SIZE = 19
@@ -320,12 +332,37 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(_line("USCITE"))
     try:
         outputs = getattr(gw, "outputs", None) or {}
-        if outputs:
-            for oid in sorted(outputs):
-                o = outputs[oid]
-                lbl = getattr(o, "label", None) or f"Uscita {oid}"
-                out.append(f"  {oid:>3}  {lbl}")
-        else:
+        times = await _read_fw4(entry, _OUTPUT_TIME_ADDRESS, _OUTPUT_TIME_COUNT * 4) if outputs else None
+        panel_opts = await _read_fw4(entry, _PANEL_OUTPUT_OPTIONS_ADDRESS, 10) if outputs else None
+        if outputs and times is not None:
+            out.append("  Nome                 Terminale      Tempo     Monostabile  Norm.chiusa")
+        for oid in sorted(outputs):
+            o = outputs[oid]
+            lbl = getattr(o, "label", None) or f"Uscita {oid}"
+            if times is None:
+                out.append(f"  {lbl}")
+                continue
+            if _PANEL_OUTPUT_FIRST <= oid < _OUTPUT_TIME_COUNT:
+                term = ("Relè", "Uscita1", "Uscita2", "+Aux1", "+Aux2")[oid - _PANEL_OUTPUT_FIRST]
+                k = (oid - _PANEL_OUTPUT_FIRST) * 2 + 1
+                opts = panel_opts[k] if panel_opts is not None else None
+            elif 0 <= oid < _PANEL_OUTPUT_FIRST:
+                term = _terminal_label(lines, oid)
+                rec = await _read_fw4(
+                    entry,
+                    {m: a + oid * _TERMINAL_OPTIONS_SIZE for m, a in _TERMINAL_OPTIONS_ADDRESS.items()},
+                    _TERMINAL_OPTIONS_SIZE,
+                )
+                opts = rec[10] if rec is not None else None
+            else:
+                out.append(f"  {lbl}")
+                continue
+            tenths = int.from_bytes(times[oid * 4:oid * 4 + 4], "little")
+            t_txt = f"{tenths / 10:g} s"
+            mono = "—" if opts is None else ("sì" if opts & 0x02 else "no")
+            nc = "—" if opts is None else ("sì" if opts & 0x01 else "no")
+            out.append(f"  {lbl:<20.20} {term:<14.14} {t_txt:<9} {mono:<12} {nc}")
+        if not outputs:
             out.append("  (nessuna uscita letta)")
     except Exception as err:  # noqa: BLE001
         out.append(f"  (non disponibile: {err})")
@@ -457,8 +494,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("")
 
     out.append("=" * 66)
-    out.append("Sezioni ancora da completare: tipo/tempo/opzioni delle uscite,")
-    out.append("aree dei lettori. (in arrivo)")
+    out.append("Sezioni ancora da completare: opzioni delle uscite oltre a")
+    out.append("monostabile/normalmente chiusa, tempi e opzioni uscite su fw 5. (in arrivo)")
     out.append("=" * 66)
     return "\n".join(out) + "\n"
 
