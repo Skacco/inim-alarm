@@ -510,14 +510,15 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
         if kind in ("zone", "zone2"):
             used = [z for z in zone_ids if z < n]
             if used:
-                ranges.append((start, max(used) + 1))
+                ranges.append((start, max(used) + 1, True))
         elif kind == "area":
             if names.parts:
-                ranges.append((start, min(n, max(names.parts) + 1)))
+                ranges.append((start, min(n, max(names.parts) + 1), False))
         else:
-            ranges.append((start, n))
+            ranges.append((start, n, False))
         start += n
-    ranges.append((start, len(_EVENT_SINGLE)))
+    ranges.append((start, len(_EVENT_SINGLE), False))
+    zone_set = set(zone_ids)
     try:
         extra = await _mem(entry, native, _EVENT_OUT_ADD[names.major], 48)
     except Exception:  # noqa: BLE001
@@ -533,7 +534,7 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
             if text and (text, when) not in result.setdefault(out_id, []):
                 result[out_id].append((text, when))
 
-    for first, count in ranges:
+    for first, count, zones_only in ranges:
         if count <= 0:
             continue
         try:
@@ -555,7 +556,9 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
                 add(extra_on[rec[16] - 1], ev, "attivazione")
             if 1 <= rec[18] <= len(extra_off):
                 add(extra_off[rec[18] - 1], ev, "ripristino")
-            if calls is not None:
+            # numbers called: only for the zones the panel has (the table has
+            # a record, often a default one, for every terminal)
+            if calls is not None and (not zones_only or k in zone_set):
                 for field, when in ((rec[0:2], "attivazione"), (rec[2:4], "ripristino")):
                     mask = int.from_bytes(field, "little")
                     if mask == 0xFFFF:

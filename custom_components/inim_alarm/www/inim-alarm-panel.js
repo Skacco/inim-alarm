@@ -6291,7 +6291,7 @@ class InimAlarmPanel extends HTMLElement {
     this._loadSysHist([vals.battery_voltage, vals.battery_resistance].filter(Boolean));
     const outputs = [["AUX1", "aux1"], ["AUX2", "aux2"], ["AUX3", "aux3"], ["Bus", "bus"]]
       .filter(([, k]) => vals[`${k}_voltage`] || vals[`${k}_current`])
-      .map(([label, k]) => `<div class="prow" data-more="${esc(vals[`${k}_current`] || vals[`${k}_voltage`])}">
+      .map(([label, k]) => `<div class="psrow" data-more="${esc(vals[`${k}_current`] || vals[`${k}_voltage`])}">
         <span class="sl">${label}</span><span class="sv">${fmt(`${k}_voltage`, "V", 1)}</span><span class="sv">${fmt(`${k}_current`, "mA")}</span></div>`).join("");
     const power = ["output_voltage", "switching_voltage", "charger_temperature"].some((k) => vals[k]);
     const parts = {};
@@ -6341,7 +6341,7 @@ class InimAlarmPanel extends HTMLElement {
           ${tile("Caricabatterie", "charger_temperature", "°C")}
           ${tile("Diodo", "diode_temperature", "°C")}
         </div>
-        ${outputs ? `<div class="prows"><div class="prow phead"><span></span><span>${t("Tensione")}</span><span>${t("Corrente")}</span></div>${outputs}</div>` : ""}
+        ${outputs ? `<div class="prows"><div class="psrow phead"><span></span><span>${t("Tensione")}</span><span>${t("Corrente")}</span></div>${outputs}</div>` : ""}
       </div>` : "";
     // scenarios: what each one does to every area, as Prime/STUDIO programs it
     const prog = this._loadProgramming(p);
@@ -8078,6 +8078,7 @@ const STYLE = `
   .zw-t { flex: none; font-size: 12px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
   @media (max-width: 1100px) { .zgrid .zlist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 850px) { .zgrid { grid-template-columns: 1fr; } .zw-hist { position: static; max-height: 360px; } }
+  @media (max-width: 600px) { .zgrid .zlist { grid-template-columns: 1fr; } }
   .slist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; }
   .zrow, .srow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
     background: var(--inim-card); border: 1px solid var(--divider-color); }
@@ -8181,9 +8182,9 @@ const STYLE = `
   .sdays { display: flex; justify-content: space-between; font-size: 11px; color: var(--secondary-text-color); margin: 2px 0 4px; }
   .schart .muted { font-size: 12px; }
   .prows { margin-top: 14px; }
-  .prow { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--divider-color); cursor: pointer; }
-  .prow.phead { border-top: none; cursor: default; font-size: 12px; color: var(--secondary-text-color); padding-top: 0; }
-  .prow .sv { font-size: 17px; }
+  .psrow { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--divider-color); cursor: pointer; }
+  .psrow.phead { border-top: none; cursor: default; font-size: 12px; color: var(--secondary-text-color); padding-top: 0; }
+  .psrow .sv { font-size: 17px; }
   @media (max-width: 600px) {
     .sgrid { grid-template-columns: 1fr 1fr; gap: 6px; }
     .sflag { padding: 8px 10px; gap: 8px; font-size: 13px; align-items: center; min-height: 40px; }
