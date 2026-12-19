@@ -3436,7 +3436,7 @@ class InimAlarmPanel extends HTMLElement {
       const cls = st === "alarm" || st === "tamper" ? "alarm" : arm && arm !== "disarmed" ? "armed" : "ok";
       return `
         <div class="area ${cls}" data-more="${esc(a.arming || a.state)}">
-          <div class="area-name"><ha-icon icon="${nameIcon(a.name || "", false, "mdi:home-outline")}"></ha-icon>${esc(a.name || this._name(a.state))}${areaInfo(a)}</div>
+          <div class="area-name"><ha-icon icon="${nameIcon(a.name || "", false, "mdi:home-outline")}"></ha-icon><span class="aname">${esc(a.name || this._name(a.state))}</span>${areaInfo(a)}</div>
           <div class="area-arm">${esc(t(ARMING[arm] || arm || "—"))}${st && st !== "ok" ? ` · <b>${esc(t(AREA_STATE[st] || st))}</b>` : ""}${mem ? ` · <b>${t("memoria")}</b>` : ""}</div>
           ${mem && a.reset_memory ? `<button class="small" data-press="${esc(a.reset_memory)}">${t("Cancella memoria")}</button>` : ""}
         </div>`;
@@ -7393,7 +7393,9 @@ const STYLE = `
   .area::before { content: ""; position: absolute; left: 11px; top: 13px; width: 9px; height: 9px; border-radius: 50%; background: var(--a); }
   .area.armed { --a: var(--inim-armed); }
   .area.alarm { --a: var(--inim-alarm); background: color-mix(in srgb, var(--inim-alarm) 14%, transparent); }
-  .area-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .area-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .area-name .aname { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .area-name .pinfo { flex: none; margin-left: auto; }
   .area-arm { margin-top: 2px; font-size: 13px; color: var(--secondary-text-color); }
   .area-arm b { color: var(--primary-text-color); }
   .okline { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; font-size: 14px;
