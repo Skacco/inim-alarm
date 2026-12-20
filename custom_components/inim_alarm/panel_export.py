@@ -499,6 +499,7 @@ _EVENT_OUT_ADD = {"4": 0x188, "5": 0x1CC}
 # exf_prg_terminals: 12 bytes a terminal, byte 11 = 1 when programmed as output
 _PRG_TERMINALS = {"4": 0x140704F8, "5": 0x14087294}
 _PRG_TERMINAL_SIZE = 12
+_EVENT_OUTPUTS_DECODED = False
 
 
 async def _output_terminals(entry, native, major: str) -> list[int]:
@@ -572,7 +573,10 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
         return None
 
     def add(value, ev, when):
-        out_id = terminal(value)
+        # The event table's numbering is not decoded yet (a record of every
+        # event of a group carries the same output number): show nothing
+        # rather than outputs the event does not switch on.
+        out_id = terminal(value) if _EVENT_OUTPUTS_DECODED else None
         if out_id is not None:
             text = names.event(ev, table=True)
             if text and (text, when) not in result.setdefault(out_id, []):
