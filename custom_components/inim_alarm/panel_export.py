@@ -1284,6 +1284,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         if progs:
             try:
                 pevout, pcalls = await evout_once()
+                await names.load("term")
                 _prog_effects(progs, pevout, pcalls, names)
             except Exception:  # noqa: BLE001 - the formulas alone
                 pass
@@ -1303,6 +1304,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     calls: dict[int, list[tuple[str, str]]] = {}
     try:
         evout, calls = await evout_once()
+        await names.load("term")
         outputs_all = getattr(gw, "outputs", None) or {}
         for oid in sorted(evout):
             out.append(f"  {names.output(oid)}")
