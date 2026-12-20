@@ -183,7 +183,8 @@ async def _read_fw4(entry, base_by_major: dict[str, int], size: int) -> bytes | 
 
 # label tables: a 4-byte pointer per kind at 0x1A002400 + offset (as STUDIO)
 _LABEL_POINTERS = 0x1A002400
-_LABEL_OFFSET = {"user": 28, "reader": 32, "keypad": 36, "key": 44, "phone": 48, "timer": 56, "siren": 68}
+_LABEL_OFFSET = {"user": 28, "reader": 32, "keypad": 36, "key": 44, "phone": 48, "timer": 56, "siren": 68,
+                 "prog": 88}   # programmable events: "Apertura porta", ... ("Ev. Prog. 008" by default)
 
 # STUDIO's keypad/reader functions ("macro"), 1-based in the records
 _MACROS = [
@@ -302,7 +303,8 @@ class _Names:
         self.cache: dict[str, dict[int, str]] = {}
 
     async def load(self, *kinds: str) -> None:
-        counts = {"user": _CODE_COUNT, "key": 50, "keypad": 30, "reader": 60, "phone": 15, "timer": 40, "siren": 10}
+        counts = {"user": _CODE_COUNT, "key": 50, "keypad": 30, "reader": 60, "phone": 15, "timer": 40, "siren": 10,
+                  "prog": 60}
         for kind in kinds:
             if kind not in self.cache:
                 self.cache[kind] = await _labels(self.entry, kind, counts[kind])
@@ -314,6 +316,11 @@ class _Names:
 
     def zone(self, i: int) -> str:
         return self._label(getattr(self.gw, "zones", None) or {}, i, f"Zona {i}")
+
+    def prog(self, i: int) -> str:
+        """A programmable event: its name, unless it is the default one."""
+        name = (self.cache.get("prog") or {}).get(i, "")
+        return name if name and not re.fullmatch(r"EV\.?\s*PROG\.?\s*\d+", name, re.IGNORECASE) else f"{i + 1}"
 
     def area(self, i: int) -> str:
         return self.parts.get(i, f"Area {i + 1}")
@@ -364,7 +371,7 @@ class _Names:
                     "reader": lambda: self.other("reader", i, f"Lettore {i + 1}"),
                     "phone": lambda: self.other("phone", i, f"Telefono {i + 1}"),
                     "timer": lambda: self.other("timer", i, f"Timer {i + 1}"),
-                    "scenario": lambda: self.scenario(i), "prog": lambda: f"{i + 1}",
+                    "scenario": lambda: self.scenario(i), "prog": lambda: self.prog(i),
                     "super": lambda: _EVENT_SUPER[i],
                     "panic": lambda: f"{i + 1}", "test": lambda: f"{i + 1}",
                 }[kind]()
@@ -496,7 +503,7 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
     native = getattr(gw, "_native", None) if gw else None
     if base is None or native is None:
         return {}
-    await names.load("user", "key", "keypad", "reader", "phone", "timer")
+    await names.load("user", "key", "keypad", "reader", "phone", "timer", "prog")
     zones_n = 1505 if names.major == "5" else 1005
     counts = {"zone2": 2 * zones_n, "zone": zones_n, "area": 10, "user": 50, "key": 50, "keypad": 30,
               "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3,
@@ -634,7 +641,7 @@ async def _prog_events(entry, names: "_Names") -> list[dict]:
     raw = await _read_fw4(entry, _EQUATION_ADDRESS, _EQUATION_SIZE * _EQUATION_COUNT)
     if raw is None:
         return []
-    await names.load("user", "key", "keypad", "reader", "phone", "timer")
+    await names.load("user", "key", "keypad", "reader", "phone", "timer", "prog")
     out = []
     for i in range(_EQUATION_COUNT):
         rec = raw[i * _EQUATION_SIZE:(i + 1) * _EQUATION_SIZE]
@@ -642,7 +649,8 @@ async def _prog_events(entry, names: "_Names") -> list[dict]:
             continue
         text = _equation_text(rec, names)
         if text:
-            out.append({"index": i + 1, "formula": text})
+            name = names.prog(i)
+            out.append({"index": i + 1, "formula": text, **({"name": name} if name != f"{i + 1}" else {})})
     return out
 
 
@@ -651,7 +659,7 @@ def _prog_effects(progs: list[dict], evout: dict, calls: dict, names: "_Names") 
     switches on when it becomes true ("on") and when it ends ("off"), and the
     phone book numbers it calls."""
     for pe in progs:
-        ev = f"Evento programmabile ({pe['index']})"
+        ev = f"Evento programmabile ({names.prog(pe['index'] - 1)})"
         for key, when in (("on", "attivazione"), ("off", "ripristino")):
             outs = [names.output(oid) for oid, evs in sorted(evout.items()) if (ev, when) in evs]
             if outs:
@@ -1223,7 +1231,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
             except Exception:  # noqa: BLE001 - the formulas alone
                 pass
         for pe in progs:
-            out.append(f"  {pe['index']:>3}  {pe['formula']}")
+            out.append(f"  {pe['index']:>3}  {pe.get('name', '')}{': ' if pe.get('name') else ''}{pe['formula']}")
             for key, label in (("on", "Attiva"), ("off", "Al ripristino attiva"), ("calls", "Chiama")):
                 if pe.get(key):
                     out.append(f"        {label}: {', '.join(pe[key])}")

@@ -6444,7 +6444,7 @@ class InimAlarmPanel extends HTMLElement {
     const progEv = prog?.prog_events || [];
     if (progEv.length) {
       parts.evprog = `<div class="card pgc">${progEv.map((e) =>
-        `<div class="pgrow"><span>${t("Evento")} ${e.index}</span><b class="pgf">${esc(e.formula)}${
+        `<div class="pgrow"><span>${e.name ? esc(e.name) : `${t("Evento")} ${e.index}`}</span><b class="pgf">${esc(e.formula)}${
           [["on", "Attiva"], ["off", "Al ripristino attiva"], ["calls", "Chiama"]].filter(([k]) => (e[k] || []).length)
             .map(([k, l]) => `<div class="pgeff">${t(l)}: ${e[k].map(esc).join(", ")}</div>`).join("")}</b></div>`).join("")}</div>`;
     }
