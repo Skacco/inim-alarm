@@ -687,6 +687,7 @@ const InimInfoDialog = {
       .inim-idlg .r b { font-weight: 500; text-align: right; }
       .inim-idlg .r.code span { font-family: var(--code-font-family, monospace); color: var(--primary-text-color, #fff); }
       .inim-idlg .r.code b { color: var(--secondary-text-color, #aaa); font-weight: 400; }
+      .inim-idlg .r.item span { color: var(--primary-text-color, #fff); }
     </style><div class="hd"><span>${esc(title)}</span><button data-ix title="${t("Chiudi")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
       ${rows.map(([k, v, cls]) => `<div class="r ${cls || ""}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}`;
     if (!this.el.open) { try { this.el.showModal(); } catch (e) { this.el.setAttribute("open", ""); } }
@@ -3149,10 +3150,17 @@ class InimAlarmPanel extends HTMLElement {
     ].join("|");
     if (sig === this._sig) return;
     this._sig = sig;
+    // the page keeps its height across the re-render for a moment: the new
+    // content (charts, cards placed afterwards) can be shorter at first, and
+    // the browser would scroll the page by itself (seen on phones)
+    const h = this.getBoundingClientRect?.().height || 0;
+    if (h) this.style.minHeight = `${Math.round(h)}px`;
     try {
       this._render();
     } finally {
       this._updateBeep();
+      clearTimeout(this._holdT);
+      this._holdT = setTimeout(() => { this.style.minHeight = ""; }, 1500);
     }
   }
 
@@ -6382,11 +6390,16 @@ class InimAlarmPanel extends HTMLElement {
     const kv = (label, value) => value ? `<div class="pgrow"><span>${t(label)}</span><b>${esc(value)}</b></div>` : "";
     const codes = prog?.codes || [];
     if (codes.length) {
-      parts.codici = `<div class="pgrid2">${codes.map((c) => `<div class="card pgc">
+      // menus and outputs can be long lists: a button each, opening them in a popup
+      const listBtn = (key, title, items, label, icon) => items.length
+        ? this._infoBtn(key, title, items.map((x) => [x, "", "item"]), `${t(label)} (${items.length})`, icon) : "";
+      parts.codici = `<div class="pgrid2">${codes.map((c, i) => `<div class="card pgc">
         <div class="pgt"><ha-icon icon="mdi:account-key-outline"></ha-icon><span>${esc(c.name)}</span>
           ${c.enabled === false ? `<i class="pgoff">${t("disabilitato")}</i>` : ""}</div>
         ${kv("Aree", aNames(c.areas))}${kv("Opzioni", (c.options || []).map((o) => t(o)).join(", "))}
-        ${kv("Menu", (c.menus || []).map((o) => t(o)).join(", "))}${kv("Uscite", (c.outputs || []).join(", "))}
+        ${(c.menus || []).length || (c.outputs || []).length ? `<div class="pgbtns">
+          ${listBtn(`code${i}:menu`, `${c.name} · ${t("Menu")}`, (c.menus || []).map((o) => t(o)), "Menu", "mdi:menu")}
+          ${listBtn(`code${i}:out`, `${c.name} · ${t("Uscite")}`, c.outputs || [], "Uscite", "mdi:toggle-switch-outline")}</div>` : ""}
         ${(c.keys || []).length ? `<div class="pgkeys">${c.keys.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
       </div>`).join("")}</div>`;
     }
@@ -8187,6 +8200,7 @@ const STYLE = `
   .psrow { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--divider-color); cursor: pointer; }
   .psrow.phead { border-top: none; cursor: default; font-size: 12px; color: var(--secondary-text-color); padding-top: 0; }
   .psrow .sv { font-size: 17px; }
+  .pgbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .proglo { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--secondary-text-color); }
   @media (max-width: 600px) {
     .sgrid { grid-template-columns: 1fr 1fr; gap: 6px; }
