@@ -6394,7 +6394,9 @@ class InimAlarmPanel extends HTMLElement {
         <div class="sctwrap"><table class="sct"><thead><tr><th></th>${head}<th></th></tr></thead><tbody>
         ${scen.map(([sid, sc]) => {
           const btn = p.panel.scenario_buttons?.[sid];
-          return `<tr><td class="scn">${btn ? this._star(p, `scen:${sid}`) : ""}<span>${esc(sc.name)}</span></td>${
+          const eff = [["on", "Attiva"], ["off", "Al ripristino attiva"]].filter(([k]) => (sc[k] || []).length)
+            .map(([k, l]) => `<div class="pgeff">${t(l)}: ${sc[k].map(esc).join(", ")}</div>`).join("");
+          return `<tr><td class="scn">${btn ? this._star(p, `scen:${sid}`) : ""}<span>${esc(sc.name)}${eff}</span></td>${
             areasP.map((a) => {
               const m = MODE[sc.modes?.[a.partition_id]];
               return `<td class="scc"><span class="smode ${m ? m[1] : "none"}" title="${esc(`${a.name || ""}: ${m ? t(m[0]) : t("Invariata")}`)}">${m ? t(m[0]).charAt(0) : "–"}</span></td>`;

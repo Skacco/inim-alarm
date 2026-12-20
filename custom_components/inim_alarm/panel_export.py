@@ -1481,4 +1481,11 @@ async def read_programming(entry) -> dict:
             result[key] = rows
     if result.get("prog_events"):
         _prog_effects(result["prog_events"], evout or {}, calls, names)
+    # outputs each scenario switches on when applied (its "Applicazione scenario" event)
+    for sid, sc in (result.get("scenarios") or {}).items():
+        ev = f"Applicazione scenario ({names.scenario(sid)})"
+        for key, when in (("on", "attivazione"), ("off", "ripristino")):
+            outs = [names.output(oid) for oid, evs in sorted((evout or {}).items()) if (ev, when) in evs]
+            if outs:
+                sc[key] = outs
     return result
