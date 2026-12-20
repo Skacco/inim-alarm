@@ -21,6 +21,7 @@ from types import MappingProxyType
 import aiohttp
 
 from inim.prime.primelan.client import InimPrimeClient
+from inim.prime.primelan.exceptions import InimPrimeExecutionError
 from inim.prime.primelan.models.partition import (
     PartitionStatus as PrimelanPartitionStatus,
     ClearPartitionAlarmMemoryRequest,
@@ -770,9 +771,19 @@ class PrimelanAdapter:
             raise KeyError(f"Unknown scenario id: {scenario_id}")
 
         request = ActivateScenarioRequest(scenario_id = scenario_id)
-        await self._send_command(
-            lambda: self._client.activate_scenario(request), ("scenario", scenario_id),
-        )
+        try:
+            await self._send_command(
+                lambda: self._client.activate_scenario(request), ("scenario", scenario_id),
+            )
+        except InimPrimeExecutionError:
+            # a PrimeLAN 4.00 answers "execution error" (status 4) also when
+            # the panel applied the scenario: it failed only if the scenario
+            # is not the active one now
+            scenarios = await self._client.get_scenarios_status()
+            current = scenarios.get(scenario_id)
+            if current is None or not current.state:
+                raise
+            _LOGGER.debug("Scenario %s: the PrimeLAN answered status 4 but the scenario is active", scenario_id)
 
     # ------------------------------------------------------------------
     # PrimeLAN-exclusive features
