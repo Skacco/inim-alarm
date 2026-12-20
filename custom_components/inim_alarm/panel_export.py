@@ -1016,6 +1016,18 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append("")
 
     # --- SCENARI ---
+    # the event programming table, read once for the scenarios, the
+    # programmable events and the outputs below
+    ev_shared: dict = {}
+
+    async def evout_once():
+        if "evout" not in ev_shared:
+            ev_calls: dict = {}
+            ev_shared["evout"] = {}
+            ev_shared["calls"] = ev_calls
+            ev_shared["evout"] = await _event_outputs(entry, _Names(entry, parts), ev_calls)
+        return ev_shared["evout"], ev_shared["calls"]
+
     out.append(_line("SCENARI"))
     try:
         scenarios = getattr(gw, "scenarios", None) or {}
@@ -1023,7 +1035,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         area_ids = sorted(parts)
         if scenarios and table is not None and area_ids:
             out.append("  Modo per area: T totale, P parziale, I istantaneo, D disinserito, - invariata;")
-            out.append("  -> uscita attivata dallo scenario")
+            out.append("  -> uscite attivate dallo scenario (la sua uscita e quelle del suo evento)")
             for pid in area_ids:
                 out.append(f"       A{pid + 1:<3} {parts[pid]}")
             out.append(("  N.   Nome                 " + " ".join(f"A{pid + 1:<3}" for pid in area_ids)).rstrip())
@@ -1040,9 +1052,22 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                     if snames is None:
                         snames = _Names(entry, parts)
                         await snames.load("term")
-                    sout = _scenario_output(rec, snames)
-                    if sout:
-                        modes += f"  -> {sout}"
+                        try:
+                            sc_evout = (await evout_once())[0]
+                        except Exception:  # noqa: BLE001 - the scenario's own output alone
+                            sc_evout = {}
+                    on = [o for o in [_scenario_output(rec, snames)] if o]
+                    ev = f"Applicazione scenario ({snames.scenario(sid)})"
+                    off = []
+                    for oid, evs in sorted(sc_evout.items()):
+                        if (ev, "attivazione") in evs and snames.output(oid) not in on:
+                            on.append(snames.output(oid))
+                        if (ev, "ripristino") in evs:
+                            off.append(snames.output(oid))
+                    if on:
+                        modes += f"  -> {', '.join(on)}"
+                    if off:
+                        modes += f"  (al ripristino: {', '.join(off)})"
                 out.append(f"  {sid + 1:>3}  {lbl:<20.20} {modes}".rstrip())
         else:
             out.append("  (nessuno scenario letto)")
@@ -1257,9 +1282,9 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     try:
         progs = await _prog_events(entry, names)
         if progs:
-            pcalls: dict = {}
             try:
-                _prog_effects(progs, await _event_outputs(entry, names, pcalls), pcalls, names)
+                pevout, pcalls = await evout_once()
+                _prog_effects(progs, pevout, pcalls, names)
             except Exception:  # noqa: BLE001 - the formulas alone
                 pass
         for pe in progs:
@@ -1277,7 +1302,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(_line("EVENTI CHE ATTIVANO LE USCITE"))
     calls: dict[int, list[tuple[str, str]]] = {}
     try:
-        evout = await _event_outputs(entry, names, calls)
+        evout, calls = await evout_once()
         outputs_all = getattr(gw, "outputs", None) or {}
         for oid in sorted(evout):
             out.append(f"  {names.output(oid)}")
