@@ -870,6 +870,13 @@ async def _zone_detectors(entry, zones) -> dict:
 _SCENARIO_ADDRESS = {"4": 0x1407DFA8, "5": 0x14099368}
 _SCENARIO_SIZE = 19
 _SCENARIO_MODE = {0: "-", 1: "T", 2: "P", 3: "I", 4: "D"}
+# [16] icon (0 = "Icona 1"), [17:19] the output STUDIO's "Uscita" switches on:
+# terminal number + 1 (0 = none; e.g. 32 = terminal 31 "*CHIUSURA CASA*")
+
+
+def _scenario_output(rec: bytes, names: "_Names") -> str | None:
+    value = int.from_bytes(rec[17:19], "little") if len(rec) >= 19 else 0
+    return names.output(value - 1) if 0 < value < 0xFFFF else None
 
 
 def _partition_labels(entry) -> dict[int, str]:
@@ -1039,11 +1046,13 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
         table = await _read_fw4(entry, _SCENARIO_ADDRESS, _SCENARIO_SIZE * 50) if scenarios else None
         area_ids = sorted(parts)
         if scenarios and table is not None and area_ids:
-            out.append("  Modo per area: T totale, P parziale, I istantaneo, D disinserito, - invariata")
+            out.append("  Modo per area: T totale, P parziale, I istantaneo, D disinserito, - invariata;")
+            out.append("  -> uscita attivata dallo scenario")
             for pid in area_ids:
                 out.append(f"       A{pid + 1:<3} {parts[pid]}")
             out.append(("  N.   Nome                 " + " ".join(f"A{pid + 1:<3}" for pid in area_ids)).rstrip())
         if scenarios:
+            snames = None
             for sid in sorted(scenarios):
                 s = scenarios[sid]
                 lbl = getattr(s, "label", None) or str(sid)
@@ -1052,6 +1061,12 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                     rec = table[sid * _SCENARIO_SIZE:(sid + 1) * _SCENARIO_SIZE]
                     nib = [n for b in rec[:15] for n in (b & 0x0F, b >> 4)]
                     modes = " ".join(f"{_SCENARIO_MODE.get(nib[pid], '?'):<4}" for pid in area_ids if 0 <= pid < len(nib))
+                    if snames is None:
+                        snames = _Names(entry, parts)
+                        await snames.load("term")
+                    sout = _scenario_output(rec, snames)
+                    if sout:
+                        modes += f"  -> {sout}"
                 out.append(f"  {sid + 1:>3}  {lbl:<20.20} {modes}".rstrip())
         else:
             out.append("  (nessuno scenario letto)")
@@ -1414,6 +1429,7 @@ async def read_programming(entry) -> dict:
                 rec = table[sid * _SCENARIO_SIZE:(sid + 1) * _SCENARIO_SIZE]
                 nib = [n for b in rec[:15] for n in (b & 0x0F, b >> 4)]
                 out[sid] = {
+                    "rec": rec.hex(),
                     "name": getattr(scenarios[sid], "label", None) or str(sid + 1),
                     "modes": {pid: modes.get(nib[pid], "?") for pid in parts if 0 <= pid < len(nib)},
                 }
@@ -1482,10 +1498,14 @@ async def read_programming(entry) -> dict:
     if result.get("prog_events"):
         _prog_effects(result["prog_events"], evout or {}, calls, names)
     # outputs each scenario switches on when applied (its "Applicazione scenario" event)
+    await names.load("term")
     for sid, sc in (result.get("scenarios") or {}).items():
+        sout = _scenario_output(bytes.fromhex(sc.pop("rec", "")), names)
+        if sout:
+            sc["on"] = [sout]
         ev = f"Applicazione scenario ({names.scenario(sid)})"
         for key, when in (("on", "attivazione"), ("off", "ripristino")):
             outs = [names.output(oid) for oid, evs in sorted((evout or {}).items()) if (ev, when) in evs]
             if outs:
-                sc[key] = outs
+                sc[key] = sc.get(key, []) + [o for o in outs if o not in sc.get(key, [])]
     return result
