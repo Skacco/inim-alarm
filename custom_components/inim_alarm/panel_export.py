@@ -186,12 +186,16 @@ _LABEL_POINTERS = 0x1A002400
 _LABEL_OFFSET = {"user": 28, "reader": 32, "keypad": 36, "key": 44, "phone": 48, "timer": 56, "siren": 68,
                  "prog": 88, "term": 24}   # programmable events: "Apertura porta", ... ("Ev. Prog. 008" by default)
 
-# STUDIO's keypad/reader functions ("macro"), 1-based in the records
+# STUDIO's keypad/reader functions ("macro"), 1-based in the records, in the
+# panel's order (libdriver's keypad strings: ... "MenuAbilitazioni",
+# "MenuStatoCecGsm1", "Menu Stato Q-GSM", "Menu stato Nexus", ...): 35 =
+# "Visualizzazione stato zone", 38 = "Visualizzazione guasti" (Andrea's keypads)
 _MACROS = [
     "Esegui inserimenti", "Ferma allarmi", "Cancella telefonate", "Cancella memoria",
     "Attivazione uscita", "Disattivazione uscita", "Straordinario", "Vai a menu impostazioni",
     "Informazioni vocali", "Ascolto ambiente", "Chiamata citofono", "Menu inserimenti",
-    "Menu gestione allarmi", "Menu funzioni vocali", "Menu attivazioni", "Menu stato Nexus",
+    "Menu gestione allarmi", "Menu funzioni vocali", "Menu attivazioni", "Menu stato GSM",
+    "Menu stato Q-GSM", "Menu stato Nexus",
     "Stato aree", "Menu imposta tastiera", "Menu attivazione zone", "Casella vocale",
     "Menu gestione uscite", "Abilitazione risponditore", "Attiva scenario uscite",
     "Abilitazione codici", "Abilitazione chiavi", "Abilitazione timer", "Attivazione auto-inserimenti",
