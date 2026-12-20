@@ -419,6 +419,7 @@ const EN = {
   "non in HA": "not in HA", "Altri": "Others", "Scomparsa": "Missing",
   "Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.": "Output programmed in the panel but not in Home Assistant: the user chosen in «Output user» cannot operate it.", "Uscite della centrale": "Panel outputs", "Blocco": "Block",
   "Nessun problema": "No problems",
+  "Tasti funzione del codice": "Code function keys", "Tasti F": "F keys",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sonde di temperatura": "Temperature probes", "Sonda": "Probe", "Sirene": "Sirens", "Sirena": "Siren",
   "Isolatori": "Isolators", "Isolatore": "Isolator", "Lettori": "Readers", "Lettore": "Reader",
@@ -6503,7 +6504,7 @@ class InimAlarmPanel extends HTMLElement {
         ${(c.menus || []).length || (c.outputs || []).length || (c.keys || []).length ? `<div class="pgbtns">
           ${listBtn(`code${i}:menu`, `${c.name} · ${t("Menu")}`, (c.menus || []).map((o) => t(o)), "Menu", "mdi:menu")}
           ${listBtn(`code${i}:out`, `${c.name} · ${t("Uscite")}`, c.outputs || [], "Uscite", "mdi:toggle-switch-outline")}
-          ${listBtn(`code${i}:keys`, `${c.name} · ${t("Tastiera")}`, c.keys || [], "Tastiera", "mdi:dialpad")}</div>` : ""}
+          ${listBtn(`code${i}:keys`, `${c.name} · ${t("Tasti funzione del codice")}`, c.keys || [], "Tasti F", "mdi:dialpad")}</div>` : ""}
       </div>`).join("")}</div>`;
     }
     const keysP = prog?.keys || [];

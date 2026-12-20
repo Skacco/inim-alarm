@@ -1257,8 +1257,10 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
                 out.append(f"        Timer: {names.other('timer', c['timer'] - 1, str(c['timer']))}")
             if c["outputs"]:
                 out.append(f"        Uscite: {', '.join(c['outputs'])}")
+            if c["keys"]:
+                out.append("        Tasti funzione del codice:")
             for k in c["keys"]:
-                out.append(f"        {k}")
+                out.append(f"          {k}")
         if not codes:
             out.append("  (nessun codice con nome)")
     except Exception as err:  # noqa: BLE001
