@@ -6428,7 +6428,11 @@ class InimAlarmPanel extends HTMLElement {
       ["codici", "Codici utente"], ["chiavi", "Chiavi"], ["lettori", "Lettori"], ["sirene", "Sirene"],
       ["evprog", "Eventi programmabili"]].filter(([k]) => parts[k])
       // scenarios have a star each, the programming lists none: no star on those titles
-      .map(([k, title]) => `<h2 class="gh">${NOSTAR.includes(k) ? "" : this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("");
+      .map(([k, title]) => `<h2 class="gh">${NOSTAR.includes(k) ? "" : this._star(p, `sys:${k}`)}<span>${t(title)}</span></h2>${parts[k]}`).join("")
+      // the programming still being read from the panel: say so, the sections follow
+      + (!prog && this._prog?.loading && this._hass.user?.is_admin
+        ? `<div class="card proglo"><span class="spin"></span>${t("Lettura della programmazione dalla centrale…")}</div>` : "")
+      + (!prog && this._prog?.error ? `<div class="card proglo muted">${t("Programmazione non letta")}: ${esc(this._prog.error)}</div>` : "");
   }
 
   // opening the Centrale page: status and power supply read now
@@ -8183,6 +8187,7 @@ const STYLE = `
   .psrow { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--divider-color); cursor: pointer; }
   .psrow.phead { border-top: none; cursor: default; font-size: 12px; color: var(--secondary-text-color); padding-top: 0; }
   .psrow .sv { font-size: 17px; }
+  .proglo { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--secondary-text-color); }
   @media (max-width: 600px) {
     .sgrid { grid-template-columns: 1fr 1fr; gap: 6px; }
     .sflag { padding: 8px 10px; gap: 8px; font-size: 13px; align-items: center; min-height: 40px; }

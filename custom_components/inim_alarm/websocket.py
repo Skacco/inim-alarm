@@ -3,6 +3,7 @@ inim-terminali, inim-uscite, inim-termostati, inim-radio): which entity plays wh
 generated dashboards keep working when entities are renamed."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 
@@ -393,7 +394,49 @@ async def ws_peripherals(hass: HomeAssistant, connection, msg: dict) -> None:
 
 
 _PROGRAMMING_CACHE = f"{DOMAIN}_programming"
+_PROGRAMMING_TASKS = f"{DOMAIN}_programming_tasks"
 _PROGRAMMING_MAX_AGE = 600
+
+
+async def _read_programming_now(hass: HomeAssistant, entry) -> dict:
+    """Read the programming from the panel (a minute or so on a big panel) and
+    keep it; one read at a time per panel, the others wait for it."""
+    import time as _time  # noqa: PLC0415
+    from .panel_export import read_programming  # noqa: PLC0415
+
+    tasks = hass.data.setdefault(_PROGRAMMING_TASKS, {})
+    task = tasks.get(entry.entry_id)
+    if task is None or task.done():
+        async def _read() -> dict:
+            data = await read_programming(entry)
+            # JSON keys are strings: ids as strings, as the panel looks them up
+            def _keys(d):
+                return {str(k): v for k, v in d.items()} if isinstance(d, dict) else d
+            data = {k: _keys(v) for k, v in data.items()}
+            for sc in (data.get("scenarios") or {}).values():
+                sc["modes"] = _keys(sc["modes"])
+            hass.data.setdefault(_PROGRAMMING_CACHE, {})[entry.entry_id] = (_time.monotonic(), data)
+            return data
+        task = entry.async_create_background_task(hass, _read(), f"{DOMAIN}_programming")
+        tasks[entry.entry_id] = task
+    return await asyncio.shield(task)
+
+
+async def _refresh_quietly(hass: HomeAssistant, entry) -> None:
+    try:
+        await _read_programming_now(hass, entry)
+    except Exception:  # noqa: BLE001 - the old copy stays
+        _LOGGER.debug("Programming: refresh failed", exc_info = True)
+
+
+def async_warm_programming(hass: HomeAssistant, entry) -> None:
+    """Read the programming in the background a while after start-up, so the
+    Centrale page has it when it is first opened."""
+    async def _warm() -> None:
+        await asyncio.sleep(120)
+        if entry.state is ConfigEntryState.LOADED:
+            await _refresh_quietly(hass, entry)
+    entry.async_create_background_task(hass, _warm(), f"{DOMAIN}_programming_warm")
 
 
 @websocket_api.websocket_command({
@@ -403,11 +446,13 @@ _PROGRAMMING_MAX_AGE = 600
 })
 @websocket_api.async_response
 async def ws_programming(hass: HomeAssistant, connection, msg: dict) -> None:
-    """Panel programming read so far (area times, scenario modes, output
-    options, keypad areas, phone book), for the panel's info popups.
-    Administrators only; read live and kept for 10 minutes."""
+    """Panel programming (area times, scenario modes, output options, keypad
+    areas, phone book, ...), for the Centrale page and the info popups.
+    Administrators only. What was read is answered at once, also when older
+    than 10 minutes (then read again in the background): reading the whole
+    programming takes the panel a while."""
     import time as _time  # noqa: PLC0415
-    from .panel_export import clear_read_cache, read_programming  # noqa: PLC0415
+    from .panel_export import clear_read_cache  # noqa: PLC0415
 
     if not connection.user.is_admin:
         connection.send_error(msg["id"], "unauthorized", "Administrators only")
@@ -416,25 +461,22 @@ async def ws_programming(hass: HomeAssistant, connection, msg: dict) -> None:
     if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
         connection.send_error(msg["id"], "not_found", "Panel not loaded")
         return
-    cache = hass.data.setdefault(_PROGRAMMING_CACHE, {})
-    cached = cache.get(entry.entry_id)
-    if cached and not msg["refresh"] and _time.monotonic() - cached[0] < _PROGRAMMING_MAX_AGE:
+    cached = hass.data.setdefault(_PROGRAMMING_CACHE, {}).get(entry.entry_id)
+    if cached and not msg["refresh"]:
         connection.send_result(msg["id"], cached[1])
+        task = hass.data.get(_PROGRAMMING_TASKS, {}).get(entry.entry_id)
+        if _time.monotonic() - cached[0] >= _PROGRAMMING_MAX_AGE and (task is None or task.done()):
+            clear_read_cache(entry)
+            entry.async_create_background_task(
+                hass, _refresh_quietly(hass, entry), f"{DOMAIN}_programming_refresh")
         return
     if msg["refresh"]:
         clear_read_cache(entry)
     try:
-        data = await read_programming(entry)
+        data = await _read_programming_now(hass, entry)
     except Exception as err:  # noqa: BLE001 - shown in the panel
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return
-    # JSON keys are strings: ids as strings, as the panel looks them up
-    def _keys(d):
-        return {str(k): v for k, v in d.items()} if isinstance(d, dict) else d
-    data = {k: _keys(v) for k, v in data.items()}
-    for sc in (data.get("scenarios") or {}).values():
-        sc["modes"] = _keys(sc["modes"])
-    cache[entry.entry_id] = (_time.monotonic(), data)
     connection.send_result(msg["id"], data)
 
 

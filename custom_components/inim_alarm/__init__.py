@@ -689,6 +689,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
             hass, _load_deferred(), "inim_alarm_deferred"
         )
 
+    # the programming read ahead for the Centrale page (Native only)
+    if getattr(inim_gateway, "_native", None) is not None:
+        from .websocket import async_warm_programming
+        async_warm_programming(hass, entry)
+
     from .sidebar import async_update_sidebar
     await async_update_sidebar(hass)
     return True
