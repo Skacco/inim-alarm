@@ -53,7 +53,7 @@ class InimPrimePanelLogEventsCoordinator(InimPrimeBaseCoordinator):
             update_interval = update_interval,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Panel Log Events",
+            name = "Inim Alarm Panel Log Events",
         )
 
         self.last_panel_log_events_store = Store(

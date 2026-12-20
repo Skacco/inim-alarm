@@ -33,7 +33,7 @@ class InimPrimePartitionsUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Partitions",
+            name = "Inim Alarm Partitions",
             update_interval = update_interval,
         )
 

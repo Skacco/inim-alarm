@@ -32,7 +32,7 @@ class InimPrimeScenariosUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Scenarios",
+            name = "Inim Alarm Scenarios",
             update_interval = update_interval,
         )
         self.entry = entry

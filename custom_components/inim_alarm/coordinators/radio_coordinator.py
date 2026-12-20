@@ -30,7 +30,7 @@ class InimPrimeRadioUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Radio",
+            name = "Inim Alarm Radio",
             update_interval = update_interval,
         )
         self.entry = entry

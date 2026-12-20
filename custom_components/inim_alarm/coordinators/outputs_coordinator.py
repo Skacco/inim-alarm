@@ -32,7 +32,7 @@ class InimPrimeOutputsUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Outputs",
+            name = "Inim Alarm Outputs",
             update_interval = update_interval,
         )
         self.entry = entry

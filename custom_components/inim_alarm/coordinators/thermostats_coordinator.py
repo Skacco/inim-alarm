@@ -27,7 +27,7 @@ class InimPrimeThermostatsUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Thermostats",
+            name = "Inim Alarm Thermostats",
             update_interval = update_interval,
         )
         self.entry = entry

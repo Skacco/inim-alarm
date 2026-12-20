@@ -32,7 +32,7 @@ class InimPrimeGSMUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime GSM",
+            name = "Inim Alarm GSM",
             update_interval = update_interval,
         )
 

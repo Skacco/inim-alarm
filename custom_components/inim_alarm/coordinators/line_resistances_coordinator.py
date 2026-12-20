@@ -30,7 +30,7 @@ class InimPrimeLineResistancesUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Line resistances",
+            name = "Inim Alarm Line resistances",
             update_interval = update_interval,
         )
         self.entry = entry

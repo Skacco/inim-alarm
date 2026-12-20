@@ -279,7 +279,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
                 ) from err
             if attempt == attempts:
                 raise ConfigEntryNotReady(
-                    f"Cannot connect to INIM Prime panel yet: {err}"
+                    f"Cannot connect to the Inim panel yet: {err}"
                 ) from err
             _LOGGER.debug(
                 "Connect attempt %s/%s failed (%s), retrying", attempt, attempts, err

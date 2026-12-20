@@ -33,7 +33,7 @@ class InimPrimeZonesUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Zones",
+            name = "Inim Alarm Zones",
             update_interval = update_interval,
         )
         self.gateway = gateway

@@ -31,7 +31,7 @@ class InimPrimePeripheralsUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime Peripherals",
+            name = "Inim Alarm Peripherals",
             update_interval = update_interval,
         )
         self.entry = entry

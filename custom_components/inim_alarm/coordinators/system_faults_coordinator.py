@@ -32,7 +32,7 @@ class InimPrimeSystemFaultsUpdateCoordinator(InimPrimeBaseCoordinator):
             hass = hass,
             entry = entry,
             gateway = gateway,
-            name = "INIM Prime System Faults",
+            name = "Inim Alarm System Faults",
             update_interval = update_interval,
         )
 
