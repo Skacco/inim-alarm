@@ -31,6 +31,9 @@
 - [SMARTLIVING] 1050 firmware 5.x: timer, termostati, dispositivi radio e periferiche
 - [SMARTLIVING] 1050 firmware 6.x: timer, termostati, dispositivi radio, periferiche, stato centrale, batteria e Nexus
 - [SMARTLIVING] sulla 1050 gli indirizzi vengono dalle mappe di memoria di SmartLeague e non sono ancora provati su una centrale vera
+- [SMARTLIVING] registro eventi letto bene anche quando è pieno (prima comparivano righe con data 01/01 ed «Evento 0x76»), con i nomi degli eventi come in SmartLeague
+- [SMARTLIVING] dispositivi radio letti solo dalle espansioni via radio (sulla 10100 la lettura falliva)
+- [SMARTLIVING] dettagli delle periferiche (tipo, firmware, tensione) letti ogni 5 minuti: pagina Periferiche più veloce
 
 ### Cosa fare per aggiornare
 
@@ -46,7 +49,7 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 
 1. Nel terminale (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b7/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b8/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
 2. Riavvia Home Assistant.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
