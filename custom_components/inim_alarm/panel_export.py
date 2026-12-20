@@ -496,6 +496,8 @@ async def _codes(entry, names: "_Names") -> list[dict]:
 _EVENT_ADDRESS = {"4": 0x140A38A4, "5": 0x140C5650}
 _EVENT_SIZE = 36
 _EVENT_OUT_ADD = {"4": 0x188, "5": 0x1CC}
+
+
 async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> dict[int, list[tuple[str, str]]]:
     """{output id: [(event text, "attivazione" | "ripristino"), ...]} for the events
     of the objects this panel has (zones, areas, codes, ...). With calls, also
