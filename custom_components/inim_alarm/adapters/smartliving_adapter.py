@@ -184,6 +184,10 @@ class SmartLivingAdapter:
         return bool(model is not None and getattr(model, "extras", False))
 
     @property
+    def supports_timers(self) -> bool:
+        return bool(getattr(self._client, "supports_timers", False)) or self.supports_extras
+
+    @property
     def timers(self) -> dict[int, UnifiedTimer]:
         return self._timers
 

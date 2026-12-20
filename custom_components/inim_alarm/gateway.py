@@ -201,7 +201,7 @@ class InimPrimeGateway:
 
     @property
     def supports_timers(self) -> bool:
-        return self._native is not None or self._smartliving_extras
+        return self._native is not None or self._smartliving_timers
 
     @property
     def supports_timer_control(self) -> bool:
@@ -211,6 +211,11 @@ class InimPrimeGateway:
     @property
     def _smartliving_extras(self) -> bool:
         return self._smartliving is not None and self._smartliving.supports_extras
+
+    @property
+    def _smartliving_timers(self) -> bool:
+        """SmartLiving timers (10100 6.x, 1050 5.x): read only."""
+        return self._smartliving is not None and self._smartliving.supports_timers
 
     @property
     def supports_radio(self) -> bool:
@@ -231,7 +236,7 @@ class InimPrimeGateway:
     @property
     def timers(self) -> MappingProxyType[int, UnifiedTimer] | None:
         """Timers with a custom name (the default "TIMER 0xx" ones are unused)."""
-        source = self._native or (self._smartliving if self._smartliving_extras else None)
+        source = self._native or (self._smartliving if self._smartliving_timers else None)
         if source is None:
             return None
         return MappingProxyType({
@@ -265,7 +270,7 @@ class InimPrimeGateway:
         await self._poll_released.wait()
 
     async def update_timers(self) -> MappingProxyType[int, UnifiedTimer]:
-        if self._native is None and self._smartliving_extras:
+        if self._native is None and self._smartliving_timers:
             await self._smartliving.update_timers()
             return self.timers
         if self._native is None:
