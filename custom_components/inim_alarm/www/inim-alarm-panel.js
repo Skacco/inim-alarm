@@ -998,6 +998,45 @@ const InimTimerDialog = {
       <button class="save" data-t="save" ${this.saving ? "disabled" : ""}>${t(this.saving ? "Salvataggio…" : "Salva")}</button></div>`;
   },
 };
+// Redraws without rebuilding the page: the new HTML is laid over the elements
+// already on screen, changing only what differs (an icon in the tab bar that
+// did not change is not drawn again, the scroll position stays). Children of
+// card slots (cards placed by code) and of childless custom elements (ha-icon,
+// ...) are left alone; an open dialog stays open; a field being typed in keeps
+// what is typed.
+const MORPH_KEEP_ATTRS = { DIALOG: ["open"], DETAILS: ["open"] };
+function morphAttrs(o, n) {
+  const keep = MORPH_KEEP_ATTRS[o.nodeName] || [];
+  for (const a of [...o.attributes]) if (!n.hasAttribute(a.name) && !keep.includes(a.name)) o.removeAttribute(a.name);
+  for (const a of n.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+}
+function morphNode(o, n) {
+  if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { o.replaceWith(n); return; }
+  if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+  if (o.nodeName === "STYLE") { if (o.textContent !== n.textContent) o.textContent = n.textContent; return; }
+  morphAttrs(o, n);
+  const focused = o.getRootNode?.().activeElement === o;
+  if ((o.nodeName === "INPUT" || o.nodeName === "TEXTAREA") && !focused) {
+    if (o.type === "checkbox" || o.type === "radio") o.checked = n.hasAttribute("checked");
+    else if (o.value !== (n.getAttribute("value") ?? n.textContent ?? "")) o.value = o.nodeName === "TEXTAREA" ? n.textContent : (n.getAttribute("value") ?? "");
+  }
+  if (o.hasAttribute("data-card") || (o.nodeName.includes("-") && !n.childNodes.length)) return;
+  morphChildren(o, n);
+  if (o.nodeName === "SELECT" && !focused) {
+    const i = [...n.querySelectorAll("option")].findIndex((x) => x.hasAttribute("selected"));
+    if (i >= 0 && o.selectedIndex !== i) o.selectedIndex = i;
+  }
+}
+function morphChildren(oldParent, newParent) {
+  const olds = [...oldParent.childNodes], news = [...newParent.childNodes];
+  news.forEach((n, i) => {
+    const o = olds[i];
+    if (!o) oldParent.appendChild(n);
+    else morphNode(o, n);
+  });
+  for (let i = news.length; i < olds.length; i++) olds[i].remove();
+}
+
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // ---------- icon editor: the panel's 20 x 16 icons, drawn pixel by pixel ----------
@@ -3196,6 +3235,35 @@ class InimAlarmPanel extends HTMLElement {
 
   _s(id) { return id ? this._hass.states[id] : undefined; }
 
+  // the page's HTML laid over what is on screen (see morphChildren); the
+  // listeners _wire adds again to an element that stays replace the old ones
+  _morph(html) {
+    const root = this.shadowRoot;
+    if (!root.firstChild) { root.innerHTML = html; return; }
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    morphChildren(root, tpl.content);
+  }
+
+  _wireOnce(fn) {
+    if (this._wiring) { fn(); return; }   // a redraw from inside a redraw
+    this._wiring = true;
+    const gen = this._wireGen = (this._wireGen || 0) + 1;
+    const root = this.shadowRoot;
+    const add = EventTarget.prototype.addEventListener;
+    const remove = EventTarget.prototype.removeEventListener;
+    EventTarget.prototype.addEventListener = function (type, handler, opts) {
+      if (this instanceof Node && this.getRootNode?.() === root) {
+        const old = (this.__inimL || []).filter((l) => l.gen !== gen);
+        old.forEach((l) => remove.call(this, l.type, l.handler, l.opts));
+        this.__inimL = (this.__inimL || []).filter((l) => l.gen === gen);
+        this.__inimL.push({ type, handler, opts, gen });
+      }
+      return add.call(this, type, handler, opts);
+    };
+    try { fn(); } finally { EventTarget.prototype.addEventListener = add; this._wiring = false; }
+  }
+
   // the Zone tab: its history column (zone openings and closings, from the recorder and then live)
   // and the walk test, which runs until "Termina" (also on the other tabs and across a page reload)
   _zoneSig() {
@@ -3354,10 +3422,14 @@ class InimAlarmPanel extends HTMLElement {
     if (this._tab !== "allarme") {
       const body = { zone: () => this._zonesTab(p), uscite: () => this._outputsTab(p, true), clima: () => this._climateTab(p), timer: () => this._timersTab(p), camere: () => this._camerasTab(p), piantina: () => this._planTab(p), notifiche: () => this._notifyTab(p),
         radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p) }[this._tab]();
-      root.innerHTML = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}">${this._suspendBanner(p)}${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
-      this._fitLog();
-      this._placeCards();
-      this._wire();
+      const html = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}">${this._suspendBanner(p)}${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
+      if (this._tab === "piantina" || this._morphOff) {   // the house draws itself: rebuilt as before
+        root.innerHTML = html;
+        this._fitLog(); this._placeCards(); this._wire();
+      } else {
+        this._morph(html);
+        this._wireOnce(() => { this._fitLog(); this._placeCards(); this._wire(); });
+      }
       return;
     }
     const panelId = this._alarmId(p);
@@ -3658,7 +3730,7 @@ class InimAlarmPanel extends HTMLElement {
     const evScroll = root.querySelector(".side .events")?.scrollTop || 0;
     // wide screen: the last 7 days under the log, on the right (where there is room); else in the main column
     const weekSide = allEvents.length > 0 && window.innerWidth >= 1100;
-    root.innerHTML = `${css}${head}
+    const page = `${css}${head}
       <div class="content ${this._narrow ? "narrow" : ""}">
        ${this._suspendBanner(p)}${this._pageTitle(p)}
        <div class="layout">
@@ -3699,11 +3771,10 @@ class InimAlarmPanel extends HTMLElement {
           </div></div>${weekSide ? `<div class="wkside">${this._weekView(p, panelId, true)}</div>` : ""}</div>` : ""}
        </div>
       </div>${this._overlay(p)}${this._saver(p)}`;
+    if (this._morphOff) root.innerHTML = page; else this._morph(page);
     const evs = root.querySelector(".side .events");
     if (evs) evs.scrollTop = evScroll;
-    this._fitLog();
-    this._placeCards();
-    this._wire();
+    this._wireOnce(() => { this._fitLog(); this._placeCards(); this._wire(); });
   }
 
   // wall tablet screensaver: dark, a big clock and the alarm state; a tap brings the panel back
