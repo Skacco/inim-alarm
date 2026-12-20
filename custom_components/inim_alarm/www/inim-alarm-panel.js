@@ -3143,33 +3143,55 @@ class InimAlarmPanel extends HTMLElement {
         this._toast(`${t("Nessuna risposta dalla centrale")}: ${b.what}`);
       }
     });
-    // measured values (voltages, currents, resistances, temperatures: sensors
-    // with a number) change every few seconds: they redraw the page at most
-    // once a minute, the rest (zones, areas, faults, outputs...) at once
-    const ids = this._ids();
-    const measure = (id) => id.startsWith("sensor.") && st[id]?.attributes?.unit_of_measurement
-      && st[id].state !== "" && !isNaN(Number(st[id].state));
     const sig = [
       this._roles ? this._roles.length : -1, this._entry, this._narrow, this._pending?.service, this._tab, this._zoneFilter, this._evFilter, this._outFilter,
       this._code.length, this._error, Math.floor(Date.now() / 60000), this._zoneSig(), this._overlayHidden, this._saving, this._sound, [...this._busy.keys()].join(","), (this._p?.favorites || []).join(","),
-      ...ids.filter((id) => !measure(id)).map((id) => `${id}=${st[id]?.last_updated}`),
+      ...this._ids().map((id) => `${id}=${st[id]?.last_updated}`),
     ].join("|");
-    const valSig = ids.filter(measure).map((id) => `${id}=${st[id]?.state}`).join("|");
-    if (sig === this._sig && (valSig === this._valSig || Date.now() - (this._valAt || 0) < 60000)) return;
+    if (sig === this._sig) return;
+    const tab = this._tab;
     this._sig = sig;
-    this._valSig = valSig; this._valAt = Date.now();
-    // the page keeps its height across the re-render for a moment: the new
-    // content (charts, cards placed afterwards) can be shorter at first, and
-    // the browser would scroll the page by itself (seen on phones)
-    const h = this.getBoundingClientRect?.().height || 0;
-    if (h) this.style.minHeight = `${Math.round(h)}px`;
+    // the page is drawn again from scratch: the card at the top of the screen
+    // stays where it was (a section above that grows or shrinks, a chart that
+    // arrives, would otherwise move what is being read)
+    const anchor = tab === this._lastTab ? this._anchorBefore() : null;
+    this._lastTab = tab;
     try {
       this._render();
     } finally {
       this._updateBeep();
-      clearTimeout(this._holdT);
-      this._holdT = setTimeout(() => { this.style.minHeight = ""; }, 1500);
+      if (anchor) this._anchorAfter(anchor);
     }
+  }
+
+  // the first card or title visible at the top of the screen: its place among
+  // all of them and its distance from the top
+  _anchorBefore() {
+    const root = this.shadowRoot;
+    if (!root) return null;
+    const els = [...root.querySelectorAll(".content .card, .content h2")];
+    const top = Math.max(0, this.getBoundingClientRect().top);
+    for (let i = 0; i < els.length; i++) {
+      const r = els[i].getBoundingClientRect();
+      if (r.bottom > top + 60) return { i, n: els.length, y: r.top };
+    }
+    return null;
+  }
+
+  _anchorAfter(a) {
+    const els = [...this.shadowRoot.querySelectorAll(".content .card, .content h2")];
+    const el = els[a.i];
+    if (!el || els.length < a.i + 1) return;
+    const dy = el.getBoundingClientRect().top - a.y;
+    if (Math.abs(dy) < 2) return;
+    // the element that scrolls: the first ancestor that can (across the shadow roots), or the page
+    let s = this;
+    while (s) {
+      const cs = s instanceof Element ? getComputedStyle(s) : null;
+      if (cs && /(auto|scroll)/.test(cs.overflowY) && s.scrollHeight > s.clientHeight) break;
+      s = s.parentElement || s.getRootNode?.().host || null;
+    }
+    (s || document.scrollingElement || document.documentElement).scrollTop += dy;
   }
 
   _s(id) { return id ? this._hass.states[id] : undefined; }
