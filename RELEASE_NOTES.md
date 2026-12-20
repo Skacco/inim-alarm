@@ -22,6 +22,15 @@
 - [SMARTLIVING] 10100 (firmware 6.x): guasti e stati della centrale, tensione batteria, periferiche (presenza, scomparsa, sabotaggio, tipo, firmware, tensione)
 - [SMARTLIVING] 1050 firmware 5.11: solo le zone vere, con terminale e area, e gli scenari
 - foto degli allarmi visibili solo dopo il login (non più nella cartella `www`)
+- [PRIME] eventi programmabili con il loro nome (es. «Apertura porta») e le uscite che attivano, all'evento e al ripristino
+- [PRIME] scenari con le uscite che attivano: quella della scheda dello scenario e quelle del suo evento «Applicazione scenario», nella pagina Centrale e nel TXT
+- [PRIME] uscite e numeri chiamati dagli eventi letti con la numerazione giusta di Prime/STUDIO; compaiono anche le uscite senza interruttore in Home Assistant
+- pagina Centrale: la parte con la programmazione compare subito (ultima lettura, aggiornata in sottofondo), con un avviso mentre la legge la prima volta
+- pannello: si aggiorna cambiando solo quello che cambia, senza ridisegnare la pagina (niente più icone che lampeggiano né pagine che scorrono da sole)
+- pannello sul telefono: zone su una colonna, righe dell'alimentazione allineate, codici con i pulsanti Menu, Uscite e Tastiera su una riga
+- [SMARTLIVING] 1050 firmware 5.x: timer, termostati, dispositivi radio e periferiche
+- [SMARTLIVING] 1050 firmware 6.x: timer, termostati, dispositivi radio, periferiche, stato centrale, batteria e Nexus
+- [SMARTLIVING] sulla 1050 gli indirizzi vengono dalle mappe di memoria di SmartLeague e non sono ancora provati su una centrale vera
 
 ### Cosa fare per aggiornare
 
@@ -37,7 +46,7 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 
 1. Nel terminale (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b4/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b5/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
 2. Riavvia Home Assistant.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
