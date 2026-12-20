@@ -31,9 +31,8 @@
 - [SMARTLIVING] 1050 firmware 5.x: timer, termostati, dispositivi radio e periferiche
 - [SMARTLIVING] 1050 firmware 6.x: timer, termostati, dispositivi radio, periferiche, stato centrale, batteria e Nexus
 - [SMARTLIVING] sulla 1050 gli indirizzi vengono dalle mappe di memoria di SmartLeague e non sono ancora provati su una centrale vera
-- [SMARTLIVING] registro eventi letto bene anche quando è pieno (prima comparivano righe con data 01/01 ed «Evento 0x76»), con i nomi degli eventi come in SmartLeague
-- [SMARTLIVING] dispositivi radio letti solo dalle espansioni via radio (sulla 10100 la lettura falliva)
-- [SMARTLIVING] dettagli delle periferiche (tipo, firmware, tensione) letti ogni 5 minuti: pagina Periferiche più veloce
+- [SMARTLIVING] fix registro eventi pieno e nomi eventi
+- [SMARTLIVING] fix radio sulla 10100, periferiche più veloci
 
 ### Cosa fare per aggiornare
 
