@@ -180,12 +180,32 @@ class SmartLivingAdapter:
     # ------------------------------------------------------------------
     @property
     def supports_extras(self) -> bool:
+        """Panel status, battery and Nexus (SmartLeague's "Stato centrale")."""
+        if hasattr(self._client, "supports_panel_status"):
+            return bool(self._client.supports_panel_status)
         model = self._client.model
         return bool(model is not None and getattr(model, "extras", False))
 
+    def _client_supports(self, name: str) -> bool:
+        if hasattr(self._client, name):
+            return bool(getattr(self._client, name))
+        return self.supports_extras
+
+    @property
+    def supports_thermostats(self) -> bool:
+        return self._client_supports("supports_thermostats")
+
+    @property
+    def supports_radio(self) -> bool:
+        return self._client_supports("supports_radio")
+
+    @property
+    def supports_peripherals(self) -> bool:
+        return self._client_supports("supports_peripherals")
+
     @property
     def supports_timers(self) -> bool:
-        return bool(getattr(self._client, "supports_timers", False)) or self.supports_extras
+        return self._client_supports("supports_timers")
 
     @property
     def timers(self) -> dict[int, UnifiedTimer]:

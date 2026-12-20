@@ -212,6 +212,9 @@ class InimPrimeGateway:
     def _smartliving_extras(self) -> bool:
         return self._smartliving is not None and self._smartliving.supports_extras
 
+    def _smartliving_has(self, feature: str) -> bool:
+        return self._smartliving is not None and bool(getattr(self._smartliving, f"supports_{feature}", False))
+
     @property
     def _smartliving_timers(self) -> bool:
         """SmartLiving timers (10100 6.x, 1050 5.x): read only."""
@@ -219,7 +222,7 @@ class InimPrimeGateway:
 
     @property
     def supports_radio(self) -> bool:
-        return self.supports_line_resistances or self._smartliving_extras
+        return self.supports_line_resistances or self._smartliving_has("radio")
 
     @property
     def native_adapter(self) -> NativeAdapter | None:
@@ -368,16 +371,16 @@ class InimPrimeGateway:
 
     @property
     def supports_thermostats(self) -> bool:
-        return self._native is not None or self._smartliving_extras
+        return self._native is not None or self._smartliving_has("thermostats")
 
     @property
     def thermostats(self) -> dict:
-        if self._native is None and self._smartliving_extras:
+        if self._native is None and self._smartliving_has("thermostats"):
             return self._smartliving.thermostats
         return self._native.thermostats if self._native is not None else {}
 
     async def update_thermostats(self) -> dict:
-        if self._native is None and self._smartliving_extras:
+        if self._native is None and self._smartliving_has("thermostats"):
             return await self._smartliving.update_thermostats()
         if self._native is None:
             return {}
@@ -422,17 +425,17 @@ class InimPrimeGateway:
 
     @property
     def radio(self) -> dict:
-        if self._native is None and self._smartliving_extras:
+        if self._native is None and self._smartliving_has("radio"):
             return self._smartliving.radio
         return self._native.radio if self._native is not None else {}
 
     @property
     def supports_peripherals(self) -> bool:
-        return self._native is not None or self._smartliving_extras
+        return self._native is not None or self._smartliving_has("peripherals")
 
     async def update_peripherals(self, force: bool = False) -> list:
         """Bus peripherals (native, SmartLiving 6.x); read on demand, cached a minute."""
-        if self._native is None and self._smartliving_extras:
+        if self._native is None and self._smartliving_has("peripherals"):
             return await self._smartliving.update_peripherals()
         if self._native is None:
             return []
@@ -443,7 +446,7 @@ class InimPrimeGateway:
         return await self._native.update_peripherals()
 
     async def update_radio(self) -> dict:
-        if self._native is None and self._smartliving_extras:
+        if self._native is None and self._smartliving_has("radio"):
             return await self._smartliving.update_radio()
         if self._native is None:
             return {}
