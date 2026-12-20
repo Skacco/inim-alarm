@@ -33,8 +33,8 @@
 - [SMARTLIVING] sulla 1050 gli indirizzi vengono dalle mappe di memoria di SmartLeague e non sono ancora provati su una centrale vera
 - [SMARTLIVING] fix registro eventi pieno e nomi eventi
 - [SMARTLIVING] fix radio sulla 10100, periferiche più veloci
-- [PRIME] fix Native con PrimeLAN 4.00 (prova)
-- [PRIME] fix errore sugli scenari con PrimeLAN 4.00
+- [PRIME Native] fix comandi con PIN su PrimeLAN 4.00 (prova)
+- [PRIME PrimeLAN] fix errore sugli scenari con PrimeLAN 4.00
 - [PRIME] codici: «Tasti F dopo il PIN» al posto di «Tastiera»
 
 ### Cosa fare per aggiornare
