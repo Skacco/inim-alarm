@@ -496,30 +496,6 @@ async def _codes(entry, names: "_Names") -> list[dict]:
 _EVENT_ADDRESS = {"4": 0x140A38A4, "5": 0x140C5650}
 _EVENT_SIZE = 36
 _EVENT_OUT_ADD = {"4": 0x188, "5": 0x1CC}
-# exf_prg_terminals: 12 bytes a terminal, byte 11 = 1 when programmed as output
-_PRG_TERMINALS = {"4": 0x140704F8, "5": 0x14087294}
-_PRG_TERMINAL_SIZE = 12
-_EVENT_OUTPUTS_DECODED = False
-
-
-async def _output_terminals(entry, native, major: str) -> list[int]:
-    """Terminals programmed as outputs, in order. An event names its output by
-    its place in this list (1 = the first output terminal): STUDIO's own
-    numbering, e.g. 5 = expansion 5 T01 on a panel whose outputs are
-    terminals 6, 7, 8, 17, 30, ..."""
-    base = _PRG_TERMINALS.get(major)
-    if base is None:
-        return []
-    size = 1005 * _PRG_TERMINAL_SIZE
-    raw = b""
-    try:
-        for first in range(0, size, 4032):
-            raw += await _mem(entry, native, base + first, min(4032, size - first))
-    except Exception:  # noqa: BLE001
-        return []
-    return [t for t in range(len(raw) // _PRG_TERMINAL_SIZE) if raw[t * _PRG_TERMINAL_SIZE + 11] == 1]
-
-
 async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> dict[int, list[tuple[str, str]]]:
     """{output id: [(event text, "attivazione" | "ripristino"), ...]} for the events
     of the objects this panel has (zones, areas, codes, ...). With calls, also
@@ -532,15 +508,19 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
         return {}
     await names.load("user", "key", "keypad", "reader", "phone", "timer", "prog", "term")
     zones_n = 1505 if names.major == "5" else 1005
-    counts = {"zone2": 2 * zones_n, "zone": zones_n, "area": 10, "user": 50, "key": 50, "keypad": 30,
+    # the table is numbered as STUDIO's formulas and event titles ("8846 -
+    # Evento programmabile - Apertura porta" = record 8845): 30 numbers per
+    # area range, 500 codes, 500 keys, 45 thermostats
+    counts = {"zone2": 2 * zones_n, "zone": zones_n, "area": 30, "user": 500, "key": 500, "keypad": 30,
               "reader": 60, "phone": 15, "timer": 40, "scenario": 50, "prog": 60, "super": 3,
               "panic": 15, "test": 4}
+    used_n = {"user": _CODE_COUNT, "key": 50}   # records worth reading in those ranges
     zone_ids = [z for z in (getattr(gw, "zones", None) or {}) if isinstance(z, int) and z >= 0]
     # event number ranges worth reading
     ranges = []
     start = 0
-    for _title, kind in _EVENT_TABLE_RANGES:
-        n = counts[kind]
+    for title, kind in _EVENT_TABLE_RANGES:
+        n = 45 if title == "Termostato su tastiera" else counts[kind]
         if kind in ("zone", "zone2"):
             used = [z for z in zone_ids if z < n]
             if used:
@@ -549,7 +529,7 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
             if names.parts:
                 ranges.append((start, min(n, max(names.parts) + 1), False, kind))
         else:
-            ranges.append((start, n, False, kind))
+            ranges.append((start, min(n, used_n.get(kind, n)), False, kind))
         start += n
     ranges.append((start, len(_EVENT_SINGLE), False, "single"))
     zone_set = set(zone_ids)
@@ -559,26 +539,14 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
         extra = b""
     extra_on = [int.from_bytes(extra[2 * k:2 * k + 2], "little") for k in range(16)] if len(extra) >= 48 else []
     extra_off = [int.from_bytes(extra[32 + 2 * k:34 + 2 * k], "little") for k in range(8)] if len(extra) >= 48 else []
-    order = await _output_terminals(entry, native, names.major)
     result: dict[int, list[tuple[str, str]]] = {}
 
-    def terminal(value: int) -> int | None:
-        """The output terminal an event's output number stands for: 1..1005 the
-        n-th output terminal, beyond that the panel's own outputs (1006 = the
-        relay, terminal 1005; 1506 on firmware 5)."""
-        if value > zones_n:
-            return value - 1
-        if 1 <= value <= len(order):
-            return order[value - 1]
-        return None
-
     def add(value, ev, when):
-        # The event table's numbering is not decoded yet (a record of every
-        # event of a group carries the same output number): show nothing
-        # rather than outputs the event does not switch on.
-        out_id = terminal(value) if _EVENT_OUTPUTS_DECODED else None
+        # the output: terminal number + 1 (31 = terminal 30 "APERTURA NIOZEN",
+        # 9 = "USCITA PEDONALE", 1008 = the panel's 3rd own output, terminal 1007)
+        out_id = value - 1 if 0 < value < 0xFFFF else None
         if out_id is not None:
-            text = names.event(ev, table=True)
+            text = names.event(ev, equation=True)
             if text and (text, when) not in result.setdefault(out_id, []):
                 result[out_id].append((text, when))
 
@@ -586,7 +554,10 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
         if count <= 0:
             continue
         try:
-            raw = await _mem(entry, native, base + first * _EVENT_SIZE, count * _EVENT_SIZE)
+            raw = b""
+            size = count * _EVENT_SIZE
+            for off in range(0, size, 4032):   # 112 records a read
+                raw += await _mem(entry, native, base + first * _EVENT_SIZE + off, min(4032, size - off))
         except Exception:  # noqa: BLE001
             continue
         for k in range(count):
@@ -594,9 +565,8 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
             if len(rec) < 19 or rec[:4] == b"\xff\xff\xff\xff" and rec[10:14] == b"\xff\xff\xff\xff":
                 continue
             ev = first + k
-            # only the zones the panel has, and the programmable events in use
-            # (bit 7 of byte 5; the others keep a copied default record)
-            if zones_only and k not in zone_set or kind == "prog" and not rec[5] & 0x80:
+            # only the zones the panel has
+            if zones_only and k not in zone_set:
                 continue
             on = int.from_bytes(rec[10:12], "little")
             off = int.from_bytes(rec[12:14], "little")
@@ -618,7 +588,7 @@ async def _event_outputs(entry, names: "_Names", calls: dict | None = None) -> d
                     text = None
                     for bit in range(15):
                         if mask >> bit & 1:
-                            text = text or names.event(ev, table=True)
+                            text = text or names.event(ev, equation=True)
                             if text and (text, when) not in calls.setdefault(bit + 1, []):
                                 calls[bit + 1].append((text, when))
     return result
