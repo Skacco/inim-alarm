@@ -34,7 +34,7 @@
 - [SMARTLIVING] fix registro eventi pieno e nomi eventi
 - [SMARTLIVING] fix radio sulla 10100, periferiche più veloci
 - [PRIME] Native con PrimeLAN 4.00: comandi come Prime/STUDIO (prova)
-- [PRIME] codici: «Tasti funzione del codice» al posto di «Tastiera»
+- [PRIME] codici: «Tasti F dopo il PIN» al posto di «Tastiera»
 
 ### Cosa fare per aggiornare
 

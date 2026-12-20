@@ -1258,7 +1258,7 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
             if c["outputs"]:
                 out.append(f"        Uscite: {', '.join(c['outputs'])}")
             if c["keys"]:
-                out.append("        Tasti funzione del codice:")
+                out.append("        Tasti F dopo il PIN:")
             for k in c["keys"]:
                 out.append(f"          {k}")
         if not codes:
