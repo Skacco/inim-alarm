@@ -3246,8 +3246,8 @@ class InimAlarmPanel extends HTMLElement {
   }
 
   _wireOnce(fn) {
-    if (this._wiring) { fn(); return; }   // a redraw from inside a redraw
-    this._wiring = true;
+    if (this._inWireOnce) { fn(); return; }   // a redraw from inside a redraw
+    this._inWireOnce = true;
     const gen = this._wireGen = (this._wireGen || 0) + 1;
     const root = this.shadowRoot;
     const add = EventTarget.prototype.addEventListener;
@@ -3261,7 +3261,7 @@ class InimAlarmPanel extends HTMLElement {
       }
       return add.call(this, type, handler, opts);
     };
-    try { fn(); } finally { EventTarget.prototype.addEventListener = add; this._wiring = false; }
+    try { fn(); } finally { EventTarget.prototype.addEventListener = add; this._inWireOnce = false; }
   }
 
   // the Zone tab: its history column (zone openings and closings, from the recorder and then live)
