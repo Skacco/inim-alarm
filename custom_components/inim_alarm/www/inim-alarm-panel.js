@@ -3143,13 +3143,21 @@ class InimAlarmPanel extends HTMLElement {
         this._toast(`${t("Nessuna risposta dalla centrale")}: ${b.what}`);
       }
     });
+    // measured values (voltages, currents, resistances, temperatures: sensors
+    // with a number) change every few seconds: they redraw the page at most
+    // once a minute, the rest (zones, areas, faults, outputs...) at once
+    const ids = this._ids();
+    const measure = (id) => id.startsWith("sensor.") && st[id]?.attributes?.unit_of_measurement
+      && st[id].state !== "" && !isNaN(Number(st[id].state));
     const sig = [
       this._roles ? this._roles.length : -1, this._entry, this._narrow, this._pending?.service, this._tab, this._zoneFilter, this._evFilter, this._outFilter,
       this._code.length, this._error, Math.floor(Date.now() / 60000), this._zoneSig(), this._overlayHidden, this._saving, this._sound, [...this._busy.keys()].join(","), (this._p?.favorites || []).join(","),
-      ...this._ids().map((id) => `${id}=${st[id]?.last_updated}`),
+      ...ids.filter((id) => !measure(id)).map((id) => `${id}=${st[id]?.last_updated}`),
     ].join("|");
-    if (sig === this._sig) return;
+    const valSig = ids.filter(measure).map((id) => `${id}=${st[id]?.state}`).join("|");
+    if (sig === this._sig && (valSig === this._valSig || Date.now() - (this._valAt || 0) < 60000)) return;
     this._sig = sig;
+    this._valSig = valSig; this._valAt = Date.now();
     // the page keeps its height across the re-render for a moment: the new
     // content (charts, cards placed afterwards) can be shorter at first, and
     // the browser would scroll the page by itself (seen on phones)
@@ -6397,10 +6405,10 @@ class InimAlarmPanel extends HTMLElement {
         <div class="pgt"><ha-icon icon="mdi:account-key-outline"></ha-icon><span>${esc(c.name)}</span>
           ${c.enabled === false ? `<i class="pgoff">${t("disabilitato")}</i>` : ""}</div>
         ${kv("Aree", aNames(c.areas))}${kv("Opzioni", (c.options || []).map((o) => t(o)).join(", "))}
-        ${(c.menus || []).length || (c.outputs || []).length ? `<div class="pgbtns">
+        ${(c.menus || []).length || (c.outputs || []).length || (c.keys || []).length ? `<div class="pgbtns">
           ${listBtn(`code${i}:menu`, `${c.name} · ${t("Menu")}`, (c.menus || []).map((o) => t(o)), "Menu", "mdi:menu")}
-          ${listBtn(`code${i}:out`, `${c.name} · ${t("Uscite")}`, c.outputs || [], "Uscite", "mdi:toggle-switch-outline")}</div>` : ""}
-        ${(c.keys || []).length ? `<div class="pgkeys">${c.keys.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
+          ${listBtn(`code${i}:out`, `${c.name} · ${t("Uscite")}`, c.outputs || [], "Uscite", "mdi:toggle-switch-outline")}
+          ${listBtn(`code${i}:keys`, `${c.name} · ${t("Tastiera")}`, c.keys || [], "Tastiera", "mdi:dialpad")}</div>` : ""}
       </div>`).join("")}</div>`;
     }
     const keysP = prog?.keys || [];
