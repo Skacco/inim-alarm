@@ -205,6 +205,23 @@ _MACROS = [
     "Ora/data", "Visualizzazione guasti", "Menu termostato", "Panico",
 ]
 
+# function keys of the user codes: Prime/STUDIO's "Macro" list (language table
+# 0009041), without the two GSM menus of the keypads: same numbers up to
+# "Menu attivazioni", then two less
+_CODE_MACROS = [
+    "Esegui inserimenti", "Ferma allarmi", "Cancella telefonate", "Cancella memoria",
+    "Attivazione uscita", "Disattivazione uscita", "Straordinario", "Richiedi assistenza",
+    "Informazioni vocali", "Ascolto ambiente", "Chiamata citofono", "Menu inserimenti",
+    "Menu gestione allarmi", "Menu funzioni vocali", "Menu attivazioni", "Menu visualizzazione",
+    "Menu prova impianto", "Menu imposta tastiera", "Menu attivazione zone", "Casella vocale",
+    "Menu gestione uscite", "Abilitazione risponditore", "Abilitazione teleassistenza",
+    "Abilitazione codici", "Abilitazione chiavi", "Abilitazione timer", "Attivazione auto-inserimenti",
+    "Visualizzazione registro eventi", "Visualizzazione registro allarmi",
+    "Visualizzazione registro guasti", "Visualizzazione registro inserimenti",
+    "Visualizzazione stato impianto", "Visualizzazione stato zone", "Cambio codice PIN",
+    "Ora/data", "Visualizzazione guasti", "Menu termostato", "Panico",
+]
+
 # readers: 20 bytes each: [0:4] areas, then four functions (red, yellow, green,
 # blue LED), each type u16 (macro, 1-based) + parameter u16
 _READER_ADDRESS = {"4": 0x1407BFF8, "5": 0x140977B4}
@@ -343,10 +360,10 @@ class _Names:
     def other(self, kind: str, i: int, default: str) -> str:
         return (self.cache.get(kind) or {}).get(i) or default
 
-    def macro(self, kind: int, param: int) -> str:
-        if kind in (0, 0xFF, 0xFFFF) or kind > len(_MACROS):
+    def macro(self, kind: int, param: int, table: list[str] = _MACROS) -> str:
+        if kind in (0, 0xFF, 0xFFFF) or kind > len(table):
             return "—"
-        text = _MACROS[kind - 1]
+        text = table[kind - 1]
         if kind == 1:
             text += f": {self.scenario(param)}"
         elif kind in (5, 6):
@@ -477,7 +494,7 @@ async def _codes(entry, names: "_Names") -> list[dict]:
         for k in range(12):
             kind, param = rec[6 + 4 * k], int.from_bytes(rec[8 + 4 * k:10 + 4 * k], "little")
             if kind not in (0, 0xFF):
-                keys.append(f"F{k + 1}: {names.macro(kind, param)}")
+                keys.append(f"F{k + 1}: {names.macro(kind, param, _CODE_MACROS)}")
         outmask = rec[96:96 + mask_size]
         outs = [names.output(o) for o in sorted(outputs) if 0 <= o < 8 * len(outmask) and outmask[o // 8] & (1 << (o % 8))]
         out.append({
