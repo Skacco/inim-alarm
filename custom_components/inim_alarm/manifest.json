@@ -24,9 +24,9 @@
     "inim.smartliving"
   ],
   "requirements": [
-    "inim-prime-native==0.3.10",
+    "inim-prime-native==0.3.11",
     "inim-prime-primelan==0.1.6",
     "inim-smartliving==0.3.8"
   ],
-  "version": "2.0.0b10"
+  "version": "2.0.0b11"
 }
