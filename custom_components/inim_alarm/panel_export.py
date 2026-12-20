@@ -646,6 +646,22 @@ async def _prog_events(entry, names: "_Names") -> list[dict]:
     return out
 
 
+def _prog_effects(progs: list[dict], evout: dict, calls: dict, names: "_Names") -> None:
+    """What each programmable event does, from the event table: the outputs it
+    switches on when it becomes true ("on") and when it ends ("off"), and the
+    phone book numbers it calls."""
+    for pe in progs:
+        ev = f"Evento programmabile ({pe['index']})"
+        for key, when in (("on", "attivazione"), ("off", "ripristino")):
+            outs = [names.output(oid) for oid, evs in sorted(evout.items()) if (ev, when) in evs]
+            if outs:
+                pe[key] = outs
+        phones = [names.other("phone", ph - 1, f"Numero {ph}") for ph, evs in sorted(calls.items())
+                  if (ev, "attivazione") in evs or (ev, "ripristino") in evs]
+        if phones:
+            pe["calls"] = phones
+
+
 # keypads: [0:4] areas, 12 function keys of 5 bytes (type, 0, parameter u16,
 # options), [64] flags, [65:73] temperature probes
 _KEYPAD_FLAGS = {0x01: "Senza temperatura", 0x02: "Muta tempo di uscita", 0x04: "Muta tempo di ingresso",
@@ -1200,8 +1216,17 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     out.append(_line("EVENTI PROGRAMMABILI"))
     try:
         progs = await _prog_events(entry, names)
+        if progs:
+            pcalls: dict = {}
+            try:
+                _prog_effects(progs, await _event_outputs(entry, names, pcalls), pcalls, names)
+            except Exception:  # noqa: BLE001 - the formulas alone
+                pass
         for pe in progs:
             out.append(f"  {pe['index']:>3}  {pe['formula']}")
+            for key, label in (("on", "Attiva"), ("off", "Al ripristino attiva"), ("calls", "Chiama")):
+                if pe.get(key):
+                    out.append(f"        {label}: {', '.join(pe[key])}")
         if not progs:
             out.append("  (nessun evento programmabile)")
     except Exception as err:  # noqa: BLE001
@@ -1405,4 +1430,6 @@ async def read_programming(entry) -> dict:
             rows = []
         if rows:
             result[key] = rows
+    if result.get("prog_events"):
+        _prog_effects(result["prog_events"], evout or {}, calls, names)
     return result

@@ -6444,7 +6444,9 @@ class InimAlarmPanel extends HTMLElement {
     const progEv = prog?.prog_events || [];
     if (progEv.length) {
       parts.evprog = `<div class="card pgc">${progEv.map((e) =>
-        `<div class="pgrow"><span>${t("Evento")} ${e.index}</span><b class="pgf">${esc(e.formula)}</b></div>`).join("")}</div>`;
+        `<div class="pgrow"><span>${t("Evento")} ${e.index}</span><b class="pgf">${esc(e.formula)}${
+          [["on", "Attiva"], ["off", "Al ripristino attiva"], ["calls", "Chiama"]].filter(([k]) => (e[k] || []).length)
+            .map(([k, l]) => `<div class="pgeff">${t(l)}: ${e[k].map(esc).join(", ")}</div>`).join("")}</b></div>`).join("")}</div>`;
     }
     const readers = prog?.readers || [];
     if (readers.length) {
@@ -8231,6 +8233,13 @@ const STYLE = `
   .psrow.phead { border-top: none; cursor: default; font-size: 12px; color: var(--secondary-text-color); padding-top: 0; }
   .psrow .sv { font-size: 17px; }
   .pgbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pgeff { font-family: var(--paper-font-body1_-_font-family, inherit); font-weight: 400; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; }
+  .pgbtns .small { margin-top: 0; }
+  @media (max-width: 600px) {
+    .pgbtns { flex-wrap: nowrap; gap: 4px; }
+    .pgbtns .small { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 6px; font-size: 12px; white-space: nowrap; }
+    .pgbtns .small ha-icon { --mdc-icon-size: 15px; }
+  }
   .proglo { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--secondary-text-color); }
   @media (max-width: 600px) {
     .sgrid { grid-template-columns: 1fr 1fr; gap: 6px; }
