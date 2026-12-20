@@ -298,7 +298,22 @@ class SmartLivingAdapter:
     async def update_peripherals(self) -> list:
         """As the Prime's peripherals: kind, index, name, voltage, firmware and
         extra["status"] = [missing, tampered]."""
-        found = await self._client.read_peripherals()
+        # type, firmware and voltage take one read per device (slow on a big
+        # SmartLAN/G panel): read again every 5 minutes, kept in between;
+        # presence, missing and tampered at every update
+        now = time.monotonic()
+        details = now - getattr(self, "_periph_details_at", -1e9) > 300 or not getattr(self, "_periph_details", None)
+        found = await self._client.read_peripherals(details=details)
+        if details:
+            self._periph_details_at = now
+            self._periph_details = {(p.kind, p.index): p for p in found}
+        else:
+            cached = getattr(self, "_periph_details", {})
+            found = [
+                replace(p, voltage=c.voltage, firmware=c.firmware, model=c.model, device_type=c.device_type)
+                if (c := cached.get((p.kind, p.index))) is not None else p
+                for p in found
+            ]
         self._peripherals = [
             SimpleNamespace(
                 kind = p.kind, index = p.index, name = p.name, voltage = p.voltage, firmware = p.firmware,
