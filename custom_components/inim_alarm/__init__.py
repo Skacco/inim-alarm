@@ -484,6 +484,51 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
                 gateway = inim_gateway,
             )
 
+        # Wireless devices (field and battery): kept only if the receiver's
+        # device table is known for this firmware and lists zone devices.
+        if inim_gateway.supports_radio:
+            probe = InimPrimeRadioUpdateCoordinator(
+                hass = hass,
+                update_interval = timedelta(milliseconds = RADIO_SCAN_INTERVAL),
+                entry = entry,
+                gateway = inim_gateway,
+            )
+            await probe.async_refresh()
+            if probe.last_update_success and inim_gateway.radio:
+                radio_probe["coordinator"] = probe
+
+    async def _run_primelan() -> None:
+        for coordinator in primelan_chain:
+            await _timed_first_refresh(coordinator)
+        # Output names/filter from PrimeLAN: read here, after the scenarios,
+        # so it doesn't run next to another PrimeLAN request (the panel is
+        # much slower when it serves two at once) nor hold up the Native reads.
+        started = time.monotonic()
+        try:
+            await inim_gateway.load_primelan_output_labels()
+        finally:
+            inim_gateway.defer_output_labels = False
+        _LOGGER.debug(
+            "Setup: PrimeLAN output names took %.2fs", time.monotonic() - started
+        )
+
+    # The PrimeLAN output names/filter change only when the panel is
+    # reprogrammed, and reading them takes 7-10s: start from the ones saved
+    # last time and re-read them in the background (see below).
+    labels_store = Store(
+        hass, 1, f"{DOMAIN}_{data['serial_number']}_{STORAGE_KEY_OUTPUT_LABELS}"
+    )
+    cached_labels: dict[int, str] | None = None
+    if inim_gateway.uses_primelan_output_labels:
+        stored = await labels_store.async_load()
+        if isinstance(stored, dict) and isinstance(stored.get("labels"), dict):
+            cached_labels = {int(k): v for k, v in stored["labels"].items()}
+            inim_gateway.set_primelan_output_labels(cached_labels)
+            _LOGGER.debug("Setup: using %d saved PrimeLAN output names", len(cached_labels))
+
+    inim_gateway.defer_output_labels = True
+
+    reads_started = time.monotonic()
     await asyncio.gather(_run_native(), _run_primelan())
     _LOGGER.debug(
         "Setup: all first reads done in %.2fs", time.monotonic() - reads_started
