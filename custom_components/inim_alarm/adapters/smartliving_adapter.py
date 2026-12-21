@@ -17,6 +17,8 @@ from ..models.gsm import UnifiedGSM
 from ..models.system_faults import UnifiedSystemFault, UnifiedSystemFaults
 from ..models.log_events import UnifiedLogEvent
 from ..models.thermostats import UnifiedThermostat
+from inim.prime.native.climate import ThermostatProgram
+from inim.smartliving import extras as sl_extras
 from ..models.timers import UnifiedTimer
 from ..models.outputs import UnifiedOutput
 from ..models.partitions import UnifiedArmingStatus, UnifiedPartition, UnifiedPartitionState
@@ -202,6 +204,7 @@ class SmartLivingAdapter:
         # timers, thermostats, radio devices, Nexus (models with `extras`)
         self._timers: dict[int, UnifiedTimer] = {}
         self._thermostats: dict[int, UnifiedThermostat] = {}
+        self._thermostat_programs: dict = {}
         self._radio: dict = {}
         self._gsm: UnifiedGSM | None = None
         self._system_faults: UnifiedSystemFaults | None = None
@@ -336,7 +339,34 @@ class SmartLivingAdapter:
             k: UnifiedThermostat(index = k, name = t.name, temperature = t.temperature)
             for k, t in thermostats.items() if t.temperature is not None
         }
+        # mode, season and set points, for the climate entities
+        self._thermostat_programs = {
+            k: _thermostat_program(k, t) for k, t in thermostats.items()
+            if k in self._thermostats and len(t.program) >= sl_extras.THERMOSTAT_PROGRAM_SIZE
+        }
         return self._thermostats
+
+    @property
+    def thermostat_programs(self) -> dict:
+        return self._thermostat_programs
+
+    async def set_thermostat(self, index: int, what: str, value, day: int | None = None):
+        """Mode, season or manual set point of a keypad thermostat, read back;
+        the daily and weekly programs are changed at the keypad."""
+        modes = {v: k for k, v in sl_extras.THERMOSTAT_MODES.items()}
+        seasons = {v: k for k, v in sl_extras.THERMOSTAT_SEASONS.items()}
+        client = self._client
+        if what == "mode" and value in modes:
+            coro = client.set_thermostat_mode(index, modes[value])
+        elif what == "season" and value in seasons:
+            coro = client.set_thermostat_season(index, seasons[value])
+        elif what == "manual":
+            coro = client.set_thermostat_setpoint(index, float(value))
+        else:
+            raise ValueError(f"SmartLiving: thermostat {what} {value!r} not supported")
+        await self._command(coro)
+        await self.update_thermostats()
+        return self._thermostat_programs.get(index)
 
     @property
     def radio(self) -> dict:
@@ -671,3 +701,19 @@ class SmartLivingAdapter:
 
     async def set_output(self, output_id: int, state: bool) -> None:
         await self._command(self._client.set_output(self._require_pin(), output_id, state))
+
+
+def _thermostat_program(keypad: int, thermostat) -> ThermostatProgram:
+    """A SmartLiving keypad thermostat as the climate entities read it (the
+    Prime's ThermostatProgram); a set point not programmed reads 10 °C."""
+    def point(value):
+        return value if value is not None else 10.0
+    block = thermostat.program
+    return ThermostatProgram(
+        index = keypad,
+        mode = sl_extras.THERMOSTAT_MODES.get(thermostat.mode, "unknown"),
+        season = sl_extras.THERMOSTAT_SEASONS.get(thermostat.season, "unknown"),
+        manual = point(sl_extras.setpoint(block[sl_extras.THERMOSTAT_SETPOINT_INDEX])),
+        daily = tuple(point(v) for v in sl_extras.program_daily(block)),
+        weekly = tuple(tuple(point(v) for v in day) for day in sl_extras.program_weekly(block)),
+    )

@@ -512,10 +512,15 @@ class InimPrimeGateway:
 
     @property
     def thermostat_programs(self) -> dict:
-        """{index: ThermostatProgram} (native only): mode, season, set points."""
+        """{index: ThermostatProgram}: mode, season, set points (Native, or
+        SmartLiving keypad thermostats)."""
+        if self._native is None and self._smartliving_has("thermostats"):
+            return self._smartliving.thermostat_programs
         return self._native.thermostat_programs if self._native is not None else {}
 
     async def set_thermostat(self, index: int, what: str, value, day: int | None = None):
+        if self._native is None and self._smartliving_has("thermostats"):
+            return await self._smartliving.set_thermostat(index, what, value, day)
         if self._native is None:
             raise InimPrimeFeatureNotSupportedError("Thermostat control requires Native")
         return await self._native.set_thermostat(index, what, value, day)
