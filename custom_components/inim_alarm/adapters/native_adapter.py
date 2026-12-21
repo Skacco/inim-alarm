@@ -1457,14 +1457,22 @@ class NativeAdapter:
         self._scenario_areas = areas
 
     async def activate_scenario(self, scenario_id: int) -> None:
-        from ..const import NATIVE_SCENARIO_ACTIVATE_LENGTH, NATIVE_SCENARIO_PREPARE_LENGTH
+        from ..const import (
+            NATIVE_SCENARIO_ACTIVATE_LENGTH, NATIVE_SCENARIO_ACTIVATE_LENGTH_PT,
+            NATIVE_SCENARIO_PREPARE_LENGTH, NATIVE_SCENARIO_PREPARE_LENGTH_PT,
+        )
         if not 0 <= scenario_id < 50:
             raise ValueError(f"Invalid scenario {scenario_id}")
 
         async def _do() -> None:
-            # the same two commands, in the same order, as the Inim app
-            await self._command(extras.scenario_prepare_payload(scenario_id), NATIVE_SCENARIO_PREPARE_LENGTH)
-            await self._command(extras.scenario_activate_payload(scenario_id), NATIVE_SCENARIO_ACTIVATE_LENGTH)
+            # the same two commands, in the same order, as the Inim app; with
+            # the PT protocol (firmware 5) the answers are longer, and a
+            # PrimeLAN board sends only the length asked for
+            pt = getattr(self._client._protocol, "uses_pt", False)
+            await self._command(extras.scenario_prepare_payload(scenario_id),
+                                NATIVE_SCENARIO_PREPARE_LENGTH_PT if pt else NATIVE_SCENARIO_PREPARE_LENGTH)
+            await self._command(extras.scenario_activate_payload(scenario_id),
+                                NATIVE_SCENARIO_ACTIVATE_LENGTH_PT if pt else NATIVE_SCENARIO_ACTIVATE_LENGTH)
         await self._call_command(_do, ("scenario", scenario_id))
         self._commanded_scenario = scenario_id
         self._commanded_mask = None

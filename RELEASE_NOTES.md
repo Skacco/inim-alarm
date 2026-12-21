@@ -34,6 +34,7 @@
 - [SMARTLIVING] fix registro eventi pieno e nomi eventi
 - [SMARTLIVING] fix radio sulla 10100, periferiche più veloci
 - [PRIME Native] fix comandi con PIN su PrimeLAN 4.00
+- [PRIME Native] fix scenari su PrimeLAN 4.00
 - [PRIME PrimeLAN] fix errore sugli scenari con PrimeLAN 4.00
 - [PRIME] codici: «Tasti F dopo il PIN» al posto di «Tastiera»
 - [PRIME] fix funzioni di codici e chiavi (es. «Panico» dei telecomandi)
@@ -55,7 +56,7 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 
 1. Nel terminale (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b12/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b13/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
 2. Riavvia Home Assistant.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
