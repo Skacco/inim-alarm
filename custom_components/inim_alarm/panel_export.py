@@ -205,6 +205,10 @@ _MACROS = [
     "Ora/data", "Visualizzazione guasti", "Menu termostato", "Panico",
 ]
 
+# codes and keys number their functions without the two GSM menus of the
+# keypads (a remote's "Panico" is 38 here, as before the keypads' fix)
+_MACROS_CODES = [m for m in _MACROS if m not in ("Menu stato GSM", "Menu stato Q-GSM")]
+
 # readers: 20 bytes each: [0:4] areas, then four functions (red, yellow, green,
 # blue LED), each type u16 (macro, 1-based) + parameter u16
 _READER_ADDRESS = {"4": 0x1407BFF8, "5": 0x140977B4}
@@ -343,10 +347,10 @@ class _Names:
     def other(self, kind: str, i: int, default: str) -> str:
         return (self.cache.get(kind) or {}).get(i) or default
 
-    def macro(self, kind: int, param: int) -> str:
-        if kind in (0, 0xFF, 0xFFFF) or kind > len(_MACROS):
+    def macro(self, kind: int, param: int, table: list[str] = _MACROS) -> str:
+        if kind in (0, 0xFF, 0xFFFF) or kind > len(table):
             return "—"
-        text = _MACROS[kind - 1]
+        text = table[kind - 1]
         if kind == 1:
             text += f": {self.scenario(param)}"
         elif kind in (5, 6):
@@ -477,7 +481,7 @@ async def _codes(entry, names: "_Names") -> list[dict]:
         for k in range(12):
             kind, param = rec[6 + 4 * k], int.from_bytes(rec[8 + 4 * k:10 + 4 * k], "little")
             if kind not in (0, 0xFF):
-                keys.append(f"F{k + 1}: {names.macro(kind, param)}")
+                keys.append(f"F{k + 1}: {names.macro(kind, param, _MACROS_CODES)}")
         outmask = rec[96:96 + mask_size]
         outs = [names.output(o) for o in sorted(outputs) if 0 <= o < 8 * len(outmask) and outmask[o // 8] & (1 << (o % 8))]
         out.append({
@@ -721,7 +725,7 @@ async def _keys(entry, names: "_Names") -> list[dict]:
         for k in range(8):
             kind, param = rec[4 + 4 * k], int.from_bytes(rec[6 + 4 * k:8 + 4 * k], "little")
             if kind not in (0, 0xFF):
-                funcs.append(names.macro(kind, param))
+                funcs.append(names.macro(kind, param, _MACROS_CODES))
         out.append({
             "index": i + 1, "name": label, "areas": [b for b in range(32) if mask & (1 << b)],
             "options": [n for b, n in _KEY_OPTIONS.items() if rec[36] & b], "timer": rec[37],
