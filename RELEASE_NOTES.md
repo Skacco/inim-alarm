@@ -47,7 +47,7 @@
 - [PRIME Native] avvio di HA più veloce: nomi e configurazione presi dall'avvio precedente e ricontrollati dopo 2 minuti; la ricarica dell'integrazione li rilegge dalla centrale
 - [PRIME Native] avvio più veloce: stato uscite, timer e resistenze di linea letti dopo l'avvio
 - pannello Allarme: fix bip che continuava dopo il disinserimento
-- [SMARTLIVING] termostati modificabili: modo, stagione e temperatura manuale
+- [SMARTLIVING] termostati modificabili: modo, stagione, temperatura manuale e programmi
 
 ### Cosa fare per aggiornare
 

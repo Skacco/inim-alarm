@@ -351,8 +351,8 @@ class SmartLivingAdapter:
         return self._thermostat_programs
 
     async def set_thermostat(self, index: int, what: str, value, day: int | None = None):
-        """Mode, season or manual set point of a keypad thermostat, read back;
-        the daily and weekly programs are changed at the keypad."""
+        """Mode, season, manual set point or a program (daily, or one day of
+        the weekly one) of a keypad thermostat; written and read back."""
         modes = {v: k for k, v in sl_extras.THERMOSTAT_MODES.items()}
         seasons = {v: k for k, v in sl_extras.THERMOSTAT_SEASONS.items()}
         client = self._client
@@ -362,6 +362,10 @@ class SmartLivingAdapter:
             coro = client.set_thermostat_season(index, seasons[value])
         elif what == "manual":
             coro = client.set_thermostat_setpoint(index, float(value))
+        elif what == "daily":
+            coro = client.set_thermostat_daily(index, value)
+        elif what == "weekly" and day is not None:
+            coro = client.set_thermostat_weekly_day(index, day, value)
         else:
             raise ValueError(f"SmartLiving: thermostat {what} {value!r} not supported")
         await self._command(coro)
