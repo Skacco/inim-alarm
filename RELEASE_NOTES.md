@@ -41,6 +41,7 @@
 - pannello Allarme: opzione «solo per gli amministratori»
 - pannello Allarme: in «Schede visibili» si può togliere l'intero pannello a una persona
 - passando da PrimeLAN a Native, zone e aree prendono i tempi della Native
+- riconfigurazione: l'integrazione si ferma durante la prova di connessione (niente due connessioni insieme)
 
 ### Cosa fare per aggiornare
 

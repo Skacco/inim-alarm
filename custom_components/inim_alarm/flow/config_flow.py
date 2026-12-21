@@ -7,7 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntryState, ConfigEntry
 from homeassistant.core import callback
 
 from .. import native_handoff
@@ -745,12 +745,22 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
                 )
 
             # Reconfigure never touches the serial number, only the
-            # connection itself is verified here.
+            # connection itself is verified here. The running integration is
+            # stopped first: the panel (and a PrimeLAN) serves one connection
+            # at a time, and the test must not run beside the integration's own.
+            entry = self._get_reconfigure_entry()
+            was_loaded = entry.state is ConfigEntryState.LOADED
+            if was_loaded:
+                await self.hass.config_entries.async_unload(entry.entry_id)
             errors, placeholders = await _run_connection_tests(self._data, get_serial = False, hass = self.hass)
             if not errors:
+                # saved: the entry is set up again with the new connection
                 return self._finish_reconfigure(
                     port_check_passed = placeholders.get("port_check_outcome") == "closed",
                 )
+            if was_loaded:
+                # the test failed: the integration goes back to what it had
+                await self.hass.config_entries.async_setup(entry.entry_id)
 
         schema = vol.Schema(
             build_connection_schema(
