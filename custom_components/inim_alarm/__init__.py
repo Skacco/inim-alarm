@@ -3,7 +3,7 @@ import logging
 import time
 from datetime import timedelta
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -95,6 +95,9 @@ PLATFORMS = [
 
 
 _LOGGER = logging.getLogger(__name__)
+
+# seconds after a Home Assistant start before the saved discovery is checked
+NATIVE_DISCOVERY_CHECK_DELAY = 120
 
 
 def _build_gateway(data: InimPrimeConfigData) -> InimPrimeGateway:
@@ -213,10 +216,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     inim_gateway.show_hidden_outputs = bool(entry.options.get("show_hidden_outputs", False))
     inim_gateway.output_user = int(entry.options.get("output_user") or 0)
     inim_gateway.hide_unused_partitions = bool(entry.options.get("hide_unused_partitions", False))
-    # Native: the discovery (names, configuration) saved at the last start, so
-    # the start does not wait for those reads; checked in the background below
+    # Native: while Home Assistant starts, the discovery (names, configuration)
+    # saved last time, so the start does not wait for those reads; checked
+    # against the panel 2 minutes later (see below). A reload (or options,
+    # reconfigure) reads everything from the panel: the way to take in a
+    # programming changed with Prime/STUDIO.
     native_init_store = Store(hass, 1, f"{DOMAIN}_{data['serial_number']}_native_init")
-    if inim_gateway.native_adapter is not None:
+    if inim_gateway.native_adapter is not None and hass.state is not CoreState.running:
         inim_gateway.native_adapter.set_init_cache(
             await native_init_store.async_load(), data["serial_number"],
         )
@@ -646,11 +652,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
             _remove_empty_group_devices(hass, entry, only = ("terminals",))
 
     async def _check_native_discovery() -> None:
-        """The discovery taken from the cache: read it again from the panel,
-        save it, and reload if terminals, names or configuration changed."""
+        """The discovery taken from the cache: read it again from the panel
+        2 minutes after the start, save it, and reload if terminals, names or
+        configuration changed. Read from the panel: save it."""
         if native_adapter is None:
             return
         if native_adapter.init_from_cache:
+            await asyncio.sleep(NATIVE_DISCOVERY_CHECK_DELAY)
             started = time.monotonic()
             try:
                 same = await native_adapter.check_initialization()
@@ -719,7 +727,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
             if outputs_coordinator is not None and defer_outputs:
                 await outputs_coordinator.async_refresh()
             await _first_reads_after_setup()
-            await _check_native_discovery()
             if warm_module_names:
                 try:
                     await _warm_module_names()
@@ -737,6 +744,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
 
         entry.async_create_background_task(
             hass, _load_deferred(), "inim_alarm_deferred"
+        )
+    if native_adapter is not None:
+        entry.async_create_background_task(
+            hass, _check_native_discovery(), "inim_alarm_discovery_check"
         )
 
     # the programming read ahead for the Centrale page (Native only)

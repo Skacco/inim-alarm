@@ -893,9 +893,11 @@ class NativeAdapter:
 
     async def check_initialization(self) -> bool:
         """Read the discovery again from the panel: True when nothing changed."""
-        return await self._call_with_reconnect(
-            self._client.check_initialization, kind = "discovery",
-        )
+        # not through the link lock: the status reads and the commands go on
+        # between these reads (the connection takes one request at a time)
+        if self._suspended or self.paused:
+            raise ConnectionError(LINK_SUSPENDED_MESSAGE)
+        return await self._client.check_initialization()
 
     async def close(self) -> None:
         self._closed = True
