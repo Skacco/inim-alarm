@@ -421,7 +421,7 @@ const EN = {
   "Nessun problema": "No problems",
   "Tasti F dopo il PIN": "F keys after the PIN",
   "Pannello": "Panel", "Ora il pannello è solo per gli amministratori (opzioni dell'integrazione).": "The panel is now for administrators only (integration options).", "Pannello non disponibile per questo utente.": "The panel is not available for this user.",
-  "Senza «Pannello» la persona non vede niente del pannello. La Dashboard la vedono tutti quelli che hanno il pannello; le Impostazioni solo gli amministratori, che vedono sempre tutto.": "Without «Panel» the person sees nothing of the panel. Everyone with the panel sees the Dashboard; only administrators see the Settings, and they always see everything.", "Tasti F": "F keys",
+  "Senza «Pannello» la persona non vede niente del pannello. Senza «Dashboard» non può inserire né disinserire dal pannello e lo apre sulla prima scheda che ha. Gli amministratori vedono sempre pannello e Dashboard.": "Without «Panel» the person sees nothing of the panel. Without «Dashboard» they cannot arm or disarm from the panel and it opens on their first tab. Administrators always see the panel and the Dashboard.", "Tasti F": "F keys",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sonde di temperatura": "Temperature probes", "Sonda": "Probe", "Sirene": "Sirens", "Sirena": "Siren",
   "Isolatori": "Isolators", "Isolatore": "Isolator", "Lettori": "Readers", "Lettore": "Reader",
@@ -3001,9 +3001,11 @@ class InimAlarmPanel extends HTMLElement {
     this._onTouch = () => { this._lastTouch = Date.now(); this._unlockAudio(); };
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => this.addEventListener(t, this._onTouch, { passive: true }));
     this._idle = setInterval(() => {
-      if (!this._card && this._saverOn && !this._narrow && this._tab !== "allarme" && !this._pending
+      // the first tab this person has (the Dashboard, unless hidden in "Schede visibili")
+      const home = (this._p && this._tabs(this._p)[0]?.id) || "allarme";
+      if (!this._card && this._saverOn && !this._narrow && this._tab !== home && !this._pending
           && !(this._p && this._walkLoad(this._p)) && Date.now() - this._lastTouch > 120000) {
-        this._tab = "allarme";
+        this._tab = home;
         this._sig = ""; this._maybeRender();
         this.shadowRoot.querySelector(".content")?.scrollIntoView({ block: "start" });
       }
@@ -3429,7 +3431,8 @@ class InimAlarmPanel extends HTMLElement {
       this._wire();
       return;
     }
-    if (this._card || !this._tabs(p).some((t) => t.id === this._tab)) this._tab = "allarme";
+    if (this._card) this._tab = "allarme";
+    else if (!this._tabs(p).some((t) => t.id === this._tab)) this._tab = this._tabs(p)[0]?.id || "allarme";
     if (this._tab !== "allarme") {
       const body = { zone: () => this._zonesTab(p), uscite: () => this._outputsTab(p, true), clima: () => this._climateTab(p), timer: () => this._timersTab(p), camere: () => this._camerasTab(p), piantina: () => this._planTab(p), notifiche: () => this._notifyTab(p),
         radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p) }[this._tab]();
@@ -3498,7 +3501,10 @@ class InimAlarmPanel extends HTMLElement {
     const since = isNaN(changedAt) ? "" : this._ago(new Date(changedAt).toISOString());
     const sinceLine = [since && `${t("da")} ${since}`, who].filter(Boolean).join(" · ");
 
-    const keypad = this._pending ? `
+    // without the Dashboard (Schede visibili) the alarm screen only shows, no disarm
+    const noControls = !this._hass.user?.is_admin
+      && ((p.hidden_tabs || {})[this._hass.user?.id] || []).includes("allarme");
+    const keypad = noControls ? "" : this._pending ? `
       <div class="keypad card">
         <div class="kp-title">${t("Codice per")} ${esc(t(this._pending.label))}</div>
         <div class="kp-code">${"●".repeat(this._code.length) || "&nbsp;"}</div>
@@ -3993,9 +3999,10 @@ class InimAlarmPanel extends HTMLElement {
     // settings: everyone (the sound of this device); notifications and tabs only for admins
     tabs.push({ id: "notifiche", label: "Impostazioni", icon: "mdi:cog-outline" });
     if (all) return tabs;
-    // the tabs an admin hid for this user (the Dashboard and the settings stay)
+    // the tabs an admin hid for this user (the settings stay; admins keep the Dashboard)
     const hidden = new Set((p.hidden_tabs || {})[this._hass.user?.id] || []);
-    return tabs.filter((tab) => !hidden.has(tab.id) || tab.id === "allarme" || tab.id === "notifiche");
+    return tabs.filter((tab) => !hidden.has(tab.id) || tab.id === "notifiche"
+      || (tab.id === "allarme" && this._hass.user?.is_admin));
   }
 
   // Downloads a file inside the page (session auth) and saves it from a blob:
@@ -6054,7 +6061,7 @@ class InimAlarmPanel extends HTMLElement {
   // which tabs each person sees (people with an HA user; the Dashboard always)
   _tabsCard(p) {
     const tabs = [{ id: "pannello", label: "Pannello", icon: "mdi:shield-home-outline" },
-      ...this._tabs(p, true).filter((tab) => tab.id !== "allarme" && tab.id !== "notifiche")];
+      ...this._tabs(p, true).filter((tab) => tab.id !== "notifiche")];
     const people = Object.entries(this._hass.states).filter(([id, s]) => id.startsWith("person.") && s?.attributes?.user_id)
       .map(([id, s]) => ({ entity_id: id, attributes: s.attributes }))
       .sort((a, b) => this._name(a.entity_id).localeCompare(this._name(b.entity_id), "it"));
@@ -6073,7 +6080,7 @@ class InimAlarmPanel extends HTMLElement {
               const admin = (p.admin_users || []).includes(uid);
               const noPanel = !admin && (p.admin_only || off.has("pannello"));
               return tabs.map((tab) => {
-                if (tab.id === "pannello" && (admin || p.admin_only)) {
+                if ((tab.id === "pannello" && (admin || p.admin_only)) || (tab.id === "allarme" && admin)) {
                   return `<label class="ncell"><input type="checkbox" disabled ${admin ? "checked" : ""}></label>`;
                 }
                 const dis = tab.id !== "pannello" && noPanel;
@@ -6082,7 +6089,7 @@ class InimAlarmPanel extends HTMLElement {
             })()}`;
         }).join("")}
       </div>
-      <div class="muted">${t("Senza «Pannello» la persona non vede niente del pannello. La Dashboard la vedono tutti quelli che hanno il pannello; le Impostazioni solo gli amministratori, che vedono sempre tutto.")}${p.admin_only ? ` ${t("Ora il pannello è solo per gli amministratori (opzioni dell'integrazione).")}` : ""}</div>
+      <div class="muted">${t("Senza «Pannello» la persona non vede niente del pannello. Senza «Dashboard» non può inserire né disinserire dal pannello e lo apre sulla prima scheda che ha. Gli amministratori vedono sempre pannello e Dashboard.")}${p.admin_only ? ` ${t("Ora il pannello è solo per gli amministratori (opzioni dell'integrazione).")}` : ""}</div>
     </div>`;
   }
 

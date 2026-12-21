@@ -42,6 +42,8 @@
 - pannello Allarme: in «Schede visibili» si può togliere l'intero pannello a una persona
 - passando da PrimeLAN a Native, zone e aree prendono i tempi della Native
 - riconfigurazione: l'integrazione si ferma durante la prova di connessione (niente due connessioni insieme)
+- pannello Allarme: in «Schede visibili» si può togliere anche la Dashboard (il pannello si apre sulla prima scheda permessa)
+- [PRIME Native] errore chiaro quando la PrimeLAN risponde vuoto
 
 ### Cosa fare per aggiornare
 

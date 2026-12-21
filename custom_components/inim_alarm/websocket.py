@@ -766,7 +766,7 @@ async def ws_set_hidden_tabs(hass: HomeAssistant, connection, msg: dict) -> None
     """The panel tabs a user does not see (admins only)."""
     fav = await _favorites(hass)
     hidden = dict(fav["data"].get(f"{msg['entry_id']}:hidden_tabs", {}))
-    tabs = [t for t in dict.fromkeys(msg["tabs"]) if t not in ("allarme", "notifiche")]
+    tabs = [t for t in dict.fromkeys(msg["tabs"]) if t != "notifiche"]
     if tabs:
         hidden[msg["user_id"]] = tabs
     else:
