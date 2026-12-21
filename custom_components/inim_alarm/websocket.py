@@ -327,6 +327,7 @@ async def ws_dashboard_entities(hass: HomeAssistant, connection, msg: dict) -> N
     ]
     favorites = (await _favorites(hass))["data"]
     panels = []
+    admin_users = [u.id for u in await hass.auth.async_get_users() if u.is_admin and not u.system_generated]
     for entry in entries:
         panel = entities_for_entry(hass, entry)
         panel["favorites"] = favorites.get(entry.entry_id, [])
@@ -340,6 +341,9 @@ async def ws_dashboard_entities(hass: HomeAssistant, connection, msg: dict) -> N
         panel["hidden_tabs"] = favorites.get(f"{entry.entry_id}:hidden_tabs", {})
         # the colour of each area on the floor plan, chosen by hand: {partition id: "#rrggbb"}
         panel["area_colors"] = favorites.get(f"{entry.entry_id}:area_colors", {})
+        # panel for administrators only (option): the others don't see it at all
+        panel["admin_only"] = bool(entry.options.get("sidebar_admin_only"))
+        panel["admin_users"] = admin_users
         panels.append(panel)
     connection.send_result(msg["id"], {"panels": panels})
 

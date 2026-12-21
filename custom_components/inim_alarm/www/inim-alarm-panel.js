@@ -420,7 +420,7 @@ const EN = {
   "Uscita programmata nella centrale ma non in Home Assistant: l'utente scelto in «Utente per le uscite» non la può comandare.": "Output programmed in the panel but not in Home Assistant: the user chosen in «Output user» cannot operate it.", "Uscite della centrale": "Panel outputs", "Blocco": "Block",
   "Nessun problema": "No problems",
   "Tasti F dopo il PIN": "F keys after the PIN",
-  "Pannello": "Panel", "Pannello non disponibile per questo utente.": "The panel is not available for this user.",
+  "Pannello": "Panel", "Ora il pannello è solo per gli amministratori (opzioni dell'integrazione).": "The panel is now for administrators only (integration options).", "Pannello non disponibile per questo utente.": "The panel is not available for this user.",
   "Senza «Pannello» la persona non vede niente del pannello. La Dashboard la vedono tutti quelli che hanno il pannello; le Impostazioni solo gli amministratori, che vedono sempre tutto.": "Without «Panel» the person sees nothing of the panel. Everyone with the panel sees the Dashboard; only administrators see the Settings, and they always see everything.", "Tasti F": "F keys",
   "Periferiche": "Peripherals", "Tastiere": "Keypads", "Tastiera": "Keypad", "Espansioni": "Expansions", "Espansione": "Expansion",
   "Moduli domotici": "Home automation modules", "Modulo": "Module", "Sonde di temperatura": "Temperature probes", "Sonda": "Probe", "Sirene": "Sirens", "Sirena": "Siren",
@@ -3418,7 +3418,7 @@ class InimAlarmPanel extends HTMLElement {
     // the whole panel turned off for this user by an admin ("Schede visibili",
     // column "Pannello"): nothing but a note (admins always see it)
     if (!this._card && !this._houseCard && !this._hass.user?.is_admin
-        && ((p.hidden_tabs || {})[this._hass.user?.id] || []).includes("pannello")) {
+        && (p.admin_only || ((p.hidden_tabs || {})[this._hass.user?.id] || []).includes("pannello"))) {
       root.innerHTML = `${css}${`<div class="toolbar"><ha-menu-button></ha-menu-button><div class="title">${t("Allarme")}</div></div>`}<div class="content"><div class="card">${t("Pannello non disponibile per questo utente.")}</div></div>`;
       this._wire();
       return;
@@ -6067,10 +6067,17 @@ class InimAlarmPanel extends HTMLElement {
         ${people.map((pr) => {
           const uid = pr.attributes.user_id, off = new Set(hidden[uid] || []);
           return `<div class="nph"><ha-icon icon="mdi:account"></ha-icon>${esc(this._name(pr.entity_id))}</div>
-            ${tabs.map((tab) => `<label class="ncell"><input type="checkbox" data-tabuser="${esc(uid)}" value="${tab.id}" ${off.has(tab.id) ? "" : "checked"}></label>`).join("")}`;
+            ${tabs.map((tab) => {
+              // "Pannello": admins always have it; with "administrators only" the others never do
+              const admin = (p.admin_users || []).includes(uid);
+              if (tab.id === "pannello" && (admin || p.admin_only)) {
+                return `<label class="ncell"><input type="checkbox" disabled ${admin ? "checked" : ""}></label>`;
+              }
+              return `<label class="ncell"><input type="checkbox" data-tabuser="${esc(uid)}" value="${tab.id}" ${off.has(tab.id) ? "" : "checked"}></label>`;
+            }).join("")}`;
         }).join("")}
       </div>
-      <div class="muted">${t("Senza «Pannello» la persona non vede niente del pannello. La Dashboard la vedono tutti quelli che hanno il pannello; le Impostazioni solo gli amministratori, che vedono sempre tutto.")}</div>
+      <div class="muted">${t("Senza «Pannello» la persona non vede niente del pannello. La Dashboard la vedono tutti quelli che hanno il pannello; le Impostazioni solo gli amministratori, che vedono sempre tutto.")}${p.admin_only ? ` ${t("Ora il pannello è solo per gli amministratori (opzioni dell'integrazione).")}` : ""}</div>
     </div>`;
   }
 
