@@ -329,6 +329,10 @@ class SmartLivingAdapter:
         }
         return self._timers
 
+    async def set_timer_enabled(self, timer_id: int, enabled: bool) -> None:
+        await self._command(self._client.set_timer_enabled(timer_id, enabled))
+        await self.update_timers()
+
     @property
     def thermostats(self) -> dict[int, UnifiedThermostat]:
         return self._thermostats

@@ -48,6 +48,7 @@
 - [PRIME Native] avvio più veloce: stato uscite, timer e resistenze di linea letti dopo l'avvio
 - pannello Allarme: fix bip che continuava dopo il disinserimento
 - [SMARTLIVING] termostati modificabili: modo, stagione, temperatura manuale e programmi
+- [SMARTLIVING] timer attivabili e disattivabili
 
 ### Cosa fare per aggiornare
 

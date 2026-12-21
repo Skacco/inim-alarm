@@ -205,8 +205,9 @@ class InimPrimeGateway:
 
     @property
     def supports_timer_control(self) -> bool:
-        """Enable/disable and times: Prime (native) only."""
-        return self._native is not None
+        """Enable/disable: Prime (native) and SmartLiving (timers known);
+        the times: Prime only."""
+        return self._native is not None or self._smartliving_timers
 
     @property
     def _smartliving_extras(self) -> bool:
@@ -284,6 +285,9 @@ class InimPrimeGateway:
         return self.timers
 
     async def set_timer_enabled(self, timer_id: int, enabled: bool) -> None:
+        if self._native is None and self._smartliving_timers:
+            await self._smartliving.set_timer_enabled(timer_id, enabled)
+            return
         if self._native is None:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         await self._native.set_timer_enabled(timer_id, enabled)
