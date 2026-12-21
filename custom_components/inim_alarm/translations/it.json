@@ -414,6 +414,7 @@
           "alarm_pin": "PIN del pannello allarme aggiuntivo",
           "webhook_allow_remote": "Accetta richieste non locali (webhook)",
           "sidebar_panel": "Mostra il pannello Allarme nella barra laterale",
+          "sidebar_admin_only": "Pannello solo per gli amministratori",
           "sidebar_title": "Nome nella barra laterale",
           "sidebar_dashboard": "Mostra anche la plancia automatica nella barra laterale",
           "output_user": "Utente per le uscite"
@@ -426,6 +427,7 @@
           "alarm_pin": "Se inserisci un PIN viene creata una seconda entità allarme che lo richiede per **disinserire** (l'inserimento resta libero). Comoda per un tablet a parete in una stanza ad accesso libero, lasciando quella originale senza PIN per il telefono.",
           "webhook_allow_remote": "Normalmente il webhook accetta solo richieste dalla LAN. Se Home Assistant è dietro un reverse proxy e vede anche le richieste locali come «remote» (il webhook viene rifiutato), attiva questa opzione. È sicuro: il webhook esegue solo un refresh ed è protetto dall'id segreto nell'URL.",
           "sidebar_panel": "Pagina unica con stato e comandi dell'allarme, aree, zone, uscite preferite, termostati, radio, terminali e registro eventi.",
+          "sidebar_admin_only": "Gli altri utenti non vedono il pannello nella barra laterale. Le entità dell'allarme restano utilizzabili dalle plance.",
           "sidebar_title": "Vuoto: «Allarme».",
           "sidebar_dashboard": "La plancia fatta con le card di Home Assistant (strategia custom:inim-prime). Si può personalizzare con «Prendi il controllo».",
           "output_user": "Mostra solo le uscite che questo utente della centrale può comandare, come fa PrimeLAN con l'utente collegato. «—» = tutte le uscite."

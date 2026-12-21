@@ -36,6 +36,8 @@
 - [PRIME Native] fix comandi con PIN su PrimeLAN 4.00
 - [PRIME PrimeLAN] fix errore sugli scenari con PrimeLAN 4.00
 - [PRIME] codici: «Tasti F dopo il PIN» al posto di «Tastiera»
+- pannello Allarme: opzione «solo per gli amministratori»
+- passando da PrimeLAN a Native, zone e aree prendono i tempi della Native
 
 ### Cosa fare per aggiornare
 

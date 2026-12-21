@@ -779,6 +779,16 @@ class InimPrimeConfigFlow(config_entries.ConfigFlow, domain = DOMAIN):
         primelan = self._data.use_primelan
         options = dict(entry.options)
         intervals = dict(options.get("scan_intervals") or {})
+        # from PrimeLAN only to Native: the zones and areas still on the
+        # PrimeLAN defaults (5 s) take the Native ones (0.5 s); a value the
+        # user changed is kept
+        if native and not entry.data.get("native"):
+            for key, old_default, new_default in (
+                ("zones", ZONES_SCAN_INTERVAL_PRIMELAN_DEFAULT, ZONES_SCAN_INTERVAL_NATIVE_DEFAULT),
+                ("partitions", PARTITIONS_SCAN_INTERVAL_PRIMELAN_DEFAULT, PARTITIONS_SCAN_INTERVAL_NATIVE_DEFAULT),
+            ):
+                if intervals.get(key) == old_default:
+                    intervals[key] = new_default
         intervals.setdefault("zones", (
             ZONES_SCAN_INTERVAL_NATIVE_DEFAULT if native
             else ZONES_SCAN_INTERVAL_PRIMELAN_DEFAULT

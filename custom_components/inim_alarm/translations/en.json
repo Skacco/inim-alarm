@@ -414,6 +414,7 @@
           "alarm_pin": "PIN of the extra alarm panel",
           "webhook_allow_remote": "Accept non-local requests (webhook)",
           "sidebar_panel": "Show the Alarm panel in the sidebar",
+          "sidebar_admin_only": "Panel for administrators only",
           "sidebar_title": "Name in the sidebar",
           "sidebar_dashboard": "Also show the automatic dashboard in the sidebar",
           "output_user": "User for the outputs"
@@ -426,6 +427,7 @@
           "alarm_pin": "With a PIN entered, a second alarm entity is created that requires it to **disarm** (arming stays free). Handy for a wall tablet in a free-access room, leaving the original one without a PIN for your phone.",
           "webhook_allow_remote": "The webhook normally accepts LAN requests only. If Home Assistant is behind a reverse proxy and sees even local requests as «remote» (the webhook gets rejected), enable this. It is safe: the webhook only triggers a refresh and is guarded by the secret id in the URL.",
           "sidebar_panel": "A single page with alarm status and commands, areas, zones, favourite outputs, thermostats, radio, terminals and event log.",
+          "sidebar_admin_only": "Other users don't see the panel in the sidebar. The alarm entities can still be used from dashboards.",
           "sidebar_title": "Empty: «Alarm».",
           "sidebar_dashboard": "The dashboard made of Home Assistant cards (custom:inim-prime strategy). Can be customised with “Take control”.",
           "output_user": "Show only the outputs this panel user may command, as PrimeLAN does for its linked user. \"—\" = every output."

@@ -63,6 +63,14 @@ def _panel_title(hass: HomeAssistant) -> str:
     return _title(hass, PANEL_TITLE)
 
 
+def _admin_only(hass: HomeAssistant) -> bool:
+    """The panel for administrators only, if an entry asks for it."""
+    return any(
+        entry.options.get(OptionsKey.SIDEBAR_ADMIN_ONLY)
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 def _wanted(hass: HomeAssistant, unloading: str | None) -> tuple[bool, bool]:
     """(panel, dashboard): wanted by at least one loaded entry."""
     panel = dashboard = False
@@ -231,7 +239,7 @@ def _register_panel_entry(hass: HomeAssistant, icon: str, update: bool = False) 
         sidebar_title = _panel_title(hass),
         sidebar_icon = icon,
         frontend_url_path = PANEL_URL_PATH,
-        require_admin = False,
+        require_admin = _admin_only(hass),
         config = {
             "_panel_custom": {
                 "name": PANEL_ELEMENT,
@@ -306,6 +314,9 @@ async def _async_register_panel(hass: HomeAssistant, state: dict) -> None:
     from homeassistant.components import frontend
 
     if frontend.async_panel_exists(hass, PANEL_URL_PATH):
+        # already there: register it again, the options (name, administrators
+        # only) may have changed
+        _register_panel_entry(hass, state.get("icon") or PANEL_ICON, update = True)
         return
     _register_panel_entry(hass, PANEL_ICON)
     state["icon"] = PANEL_ICON

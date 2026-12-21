@@ -393,7 +393,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
                     self._pending[OptionsKey.WEBHOOK_ID] = webhook.async_generate_id()
                     # First activation: also surface the URL once in a notification.
                     self._notify_webhook_url = True
-            for key in (OptionsKey.SIDEBAR_PANEL, OptionsKey.SIDEBAR_DASHBOARD):
+            for key in (OptionsKey.SIDEBAR_PANEL, OptionsKey.SIDEBAR_DASHBOARD, OptionsKey.SIDEBAR_ADMIN_ONLY):
                 if key in user_input:
                     self._pending[key] = bool(user_input[key])
             # empty: the default name ("Allarme")
@@ -602,6 +602,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             sidebar_panel=o.get("sidebar_panel"),
             sidebar_dashboard=o.get("sidebar_dashboard"),
             sidebar_title=o.get("sidebar_title"),
+            sidebar_admin_only=o.get("sidebar_admin_only"),
         )
 
     def _scenario_choices(self) -> list[tuple[int, str]]:
