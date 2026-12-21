@@ -4,6 +4,7 @@ from .entities.timer import TimerEnabledSwitch
 from .cover import discover_shutters
 from .runtime_data import InimPrimeConfigEntry
 from .entities.link_suspend import LinkSuspendSwitch
+from .entities.deferred import add_when_read
 
 async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entities):
 
@@ -31,8 +32,11 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
 
     timers_coordinator = entry.runtime_data.coordinators.timers
     if timers_coordinator is not None and timers_coordinator.gateway.supports_timer_control:
-        for timer in (timers_coordinator.gateway.timers or {}).values():
-            entities.append(TimerEnabledSwitch(timers_coordinator, timer))
+        # the timers are read after setup
+        add_when_read(entry, timers_coordinator, lambda: [
+            TimerEnabledSwitch(timers_coordinator, timer)
+            for timer in (timers_coordinator.gateway.timers or {}).values()
+        ], async_add_entities)
 
     gateway = next(
         (c.gateway for c in (zones_coordinator, outputs_coordinator,

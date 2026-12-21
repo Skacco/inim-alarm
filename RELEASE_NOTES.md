@@ -44,6 +44,8 @@
 - riconfigurazione: l'integrazione si ferma durante la prova di connessione (niente due connessioni insieme)
 - pannello Allarme: in «Schede visibili» si può togliere anche la Dashboard (il pannello si apre sulla prima scheda permessa)
 - [PRIME Native] errore chiaro quando la PrimeLAN risponde vuoto
+- [PRIME Native] avvio più veloce: nomi e configurazione presi dall'avvio precedente e ricontrollati subito dopo
+- [PRIME Native] avvio più veloce: stato uscite, timer e resistenze di linea letti dopo l'avvio
 
 ### Cosa fare per aggiornare
 

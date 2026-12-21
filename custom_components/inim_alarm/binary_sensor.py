@@ -10,6 +10,7 @@ from .entities.panel import SystemFaultBinarySensor, BackendConnectivityBinarySe
 from .entities.partition import PartitionAlarmMemoryBinarySensor
 from .entities.timer import TimerActiveBinarySensor, TimerEnabledBinarySensor
 from .entities.zone import ZoneStateBinarySensor, ZoneAlarmMemoryBinarySensor
+from .entities.deferred import add_when_read
 
 
 def _first(*coordinators):
@@ -51,11 +52,16 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
             entities.append(PanelFlagBinarySensor(system_faults_coordinator, flag))
 
     timers_coordinator = entry.runtime_data.coordinators.timers
-    if timers_coordinator is not None and timers_coordinator.gateway.timers:
-        for timer in timers_coordinator.gateway.timers.values():
-            entities.append(TimerActiveBinarySensor(timers_coordinator, timer))
-            if not timers_coordinator.gateway.supports_timer_control:
-                entities.append(TimerEnabledBinarySensor(timers_coordinator, timer))
+    if timers_coordinator is not None:
+        # the timers are read after setup
+        def _timer_entities() -> list:
+            new = []
+            for timer in (timers_coordinator.gateway.timers or {}).values():
+                new.append(TimerActiveBinarySensor(timers_coordinator, timer))
+                if not timers_coordinator.gateway.supports_timer_control:
+                    new.append(TimerEnabledBinarySensor(timers_coordinator, timer))
+            return new
+        add_when_read(entry, timers_coordinator, _timer_entities, async_add_entities)
 
     # One connectivity sensor per configured backend: two when both are set up,
     # otherwise just the one in use. Each tracks a representative coordinator of

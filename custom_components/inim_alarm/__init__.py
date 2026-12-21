@@ -213,6 +213,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     inim_gateway.show_hidden_outputs = bool(entry.options.get("show_hidden_outputs", False))
     inim_gateway.output_user = int(entry.options.get("output_user") or 0)
     inim_gateway.hide_unused_partitions = bool(entry.options.get("hide_unused_partitions", False))
+    # Native: the discovery (names, configuration) saved at the last start, so
+    # the start does not wait for those reads; checked in the background below
+    native_init_store = Store(hass, 1, f"{DOMAIN}_{data['serial_number']}_native_init")
+    if inim_gateway.native_adapter is not None:
+        inim_gateway.native_adapter.set_init_cache(
+            await native_init_store.async_load(), data["serial_number"],
+        )
     # The panel can reset the native TCP link (one client at a time) or drop
     # the PrimeLAN HTTP connection. Treat a connect failure as "not ready" so
     # Home Assistant retries with backoff instead of leaving the entry failed.
@@ -408,7 +415,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     # below would then delete the Uscite / Tapparelle devices entirely.
     # the outputs of the chosen panel user only (one memory read)
     await inim_gateway.load_output_user()
-    defer_outputs = False
+    # Native: the outputs are known from the discovery, their status is read
+    # after setup (they are "unknown" for a moment)
+    defer_outputs = inim_gateway.native_adapter is not None
     state_coordinators = [
         c for c in (zones_coordinator, partitions_coordinator)
         if c is not None
@@ -417,8 +426,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
         state_coordinators.append(outputs_coordinator)
     native_chain = list(state_coordinators) if prefer_native else []
     primelan_chain = [] if prefer_native else list(state_coordinators)
-    if timers_coordinator is not None:
-        native_chain.append(timers_coordinator)
+    # timers: read after setup, their entities are added then
     # Scenarios block setup: the scenario buttons and the active-scenario sensor
     # are built from the scenario list during platform setup, so it must be loaded
     # first. Outputs, GSM, system faults and the event log are loaded in the
@@ -466,73 +474,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
             )
             if probe.last_update_success and inim_gateway.thermostats:
                 thermostats_probe["coordinator"] = probe
-        # Line resistances: kept only if the panel memory has the expected
-        # layout (on another firmware no terminal is recognised).
+        # Line resistances: read after setup (see below), their sensors added
+        # once the panel memory layout is recognised.
         if lines_interval and inim_gateway.supports_line_resistances:
-            probe = InimPrimeLineResistancesUpdateCoordinator(
+            lines_probe["coordinator"] = InimPrimeLineResistancesUpdateCoordinator(
                 hass = hass,
                 update_interval = timedelta(milliseconds = lines_interval),
                 entry = entry,
                 gateway = inim_gateway,
             )
-            probe_started = time.monotonic()
-            await probe.async_refresh()
-            _LOGGER.debug(
-                "Setup: line resistances probe took %.2fs", time.monotonic() - probe_started
-            )
-            if probe.last_update_success and inim_gateway.line_resistances:
-                lines_probe["coordinator"] = probe
-            else:
-                _LOGGER.warning(
-                    "Zone line resistances enabled, but the panel memory layout "
-                    "was not recognised: no line sensor created"
-                )
 
-        # Wireless devices (field and battery): kept only if the receiver's
-        # device table is known for this firmware and lists zone devices.
-        if inim_gateway.supports_radio:
-            probe = InimPrimeRadioUpdateCoordinator(
-                hass = hass,
-                update_interval = timedelta(milliseconds = RADIO_SCAN_INTERVAL),
-                entry = entry,
-                gateway = inim_gateway,
-            )
-            await probe.async_refresh()
-            if probe.last_update_success and inim_gateway.radio:
-                radio_probe["coordinator"] = probe
-
-    async def _run_primelan() -> None:
-        for coordinator in primelan_chain:
-            await _timed_first_refresh(coordinator)
-        # Output names/filter from PrimeLAN: read here, after the scenarios,
-        # so it doesn't run next to another PrimeLAN request (the panel is
-        # much slower when it serves two at once) nor hold up the Native reads.
-        started = time.monotonic()
-        try:
-            await inim_gateway.load_primelan_output_labels()
-        finally:
-            inim_gateway.defer_output_labels = False
-        _LOGGER.debug(
-            "Setup: PrimeLAN output names took %.2fs", time.monotonic() - started
-        )
-
-    # The PrimeLAN output names/filter change only when the panel is
-    # reprogrammed, and reading them takes 7-10s: start from the ones saved
-    # last time and re-read them in the background (see below).
-    labels_store = Store(
-        hass, 1, f"{DOMAIN}_{data['serial_number']}_{STORAGE_KEY_OUTPUT_LABELS}"
-    )
-    cached_labels: dict[int, str] | None = None
-    if inim_gateway.uses_primelan_output_labels:
-        stored = await labels_store.async_load()
-        if isinstance(stored, dict) and isinstance(stored.get("labels"), dict):
-            cached_labels = {int(k): v for k, v in stored["labels"].items()}
-            inim_gateway.set_primelan_output_labels(cached_labels)
-            _LOGGER.debug("Setup: using %d saved PrimeLAN output names", len(cached_labels))
-
-    inim_gateway.defer_output_labels = True
-
-    reads_started = time.monotonic()
     await asyncio.gather(_run_native(), _run_primelan())
     _LOGGER.debug(
         "Setup: all first reads done in %.2fs", time.monotonic() - reads_started
@@ -596,17 +547,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     _setup_realtime_webhook(hass, entry)
     setup_cycle_pause(hass, entry, inim_gateway.native_adapter, inim_gateway.primelan_adapter)
     _remove_stale_output_entities(hass, entry, inim_gateway)
-    _remove_stale_timer_entities(hass, entry, inim_gateway)
     _remove_hidden_partition_entities(hass, entry, inim_gateway)
     _remove_hidden_zone_entities(hass, entry, inim_gateway)
     _remove_renamed_state_entities(hass, entry)
     _remove_old_connectivity_entities(hass, entry)
     _remove_stale_number_entities(hass, entry)
     _remove_old_grouped_devices(hass, entry)
-    _remove_stale_line_entities(hass, entry)
     # After the stale-entity cleanups above, drop any optional grouping device
-    # (Timer, Uscite, Tapparelle, Termostati) now left without entities.
-    _remove_empty_group_devices(hass, entry)
+    # (Uscite, Tapparelle, Termostati) now left without entities. Timer and
+    # Terminali: after their first read (below).
+    _remove_empty_group_devices(hass, entry, exclude = ("timers", "terminals"))
 
     # PrimeLAN diagnostics are slow and don't need to gate startup: load system
     # faults and GSM, then the event log (the slowest single fetch), in one
@@ -624,6 +574,52 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
         )
         if c is not None
     ]
+    native_adapter = inim_gateway.native_adapter
+
+    async def _first_reads_after_setup() -> None:
+        """Timers and line resistances, read after setup: their entities are
+        added when they land; then the cleanups that need them."""
+        if timers_coordinator is not None:
+            started = time.monotonic()
+            await timers_coordinator.async_refresh()
+            _LOGGER.debug("Timers: first read after setup took %.2fs", time.monotonic() - started)
+            if timers_coordinator.last_update_success:
+                _remove_stale_timer_entities(hass, entry, inim_gateway)
+                _remove_empty_group_devices(hass, entry, only = ("timers",))
+        if line_resistances_coordinator is not None:
+            started = time.monotonic()
+            await line_resistances_coordinator.async_refresh()
+            _LOGGER.debug("Line resistances: first read after setup took %.2fs", time.monotonic() - started)
+            if not line_resistances_coordinator.last_update_success:
+                return
+            if not inim_gateway.line_resistances:
+                _LOGGER.warning(
+                    "Zone line resistances enabled, but the panel memory layout "
+                    "was not recognised: no line sensor created"
+                )
+            _remove_stale_line_entities(hass, entry)
+            _remove_empty_group_devices(hass, entry, only = ("terminals",))
+
+    async def _check_native_discovery() -> None:
+        """The discovery taken from the cache: read it again from the panel,
+        save it, and reload if terminals, names or configuration changed."""
+        if native_adapter is None:
+            return
+        if native_adapter.init_from_cache:
+            started = time.monotonic()
+            try:
+                same = await native_adapter.check_initialization()
+            except Exception:  # noqa: BLE001 - checked again at the next start
+                _LOGGER.debug("Discovery check failed", exc_info = True)
+                return
+            _LOGGER.debug("Discovery checked in %.2fs, unchanged: %s", time.monotonic() - started, same)
+            if native_adapter.init_cache:
+                await native_init_store.async_save(native_adapter.init_cache)
+            if not same:
+                _LOGGER.info("Panel terminals, names or configuration changed: reloading")
+                hass.config_entries.async_schedule_reload(entry.entry_id)
+        elif native_adapter.init_cache:
+            await native_init_store.async_save(native_adapter.init_cache)
     refresh_labels = inim_gateway.uses_primelan_output_labels
 
     async def _refresh_output_labels() -> None:
@@ -670,14 +666,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     if (
             deferred or panel_log_events_coordinator is not None
             or refresh_labels or warm_module_names
+            or timers_coordinator is not None or line_resistances_coordinator is not None
+            or native_adapter is not None
     ):
         async def _load_deferred() -> None:
+            # the outputs status first (shown "unknown" until then)
+            if outputs_coordinator is not None and defer_outputs:
+                await outputs_coordinator.async_refresh()
+            await _first_reads_after_setup()
+            await _check_native_discovery()
             if warm_module_names:
                 try:
                     await _warm_module_names()
                 except Exception:  # noqa: BLE001 - names are cosmetic
                     _LOGGER.debug("Shutter module names: read ahead failed", exc_info = True)
             for coordinator in deferred:
+                if coordinator is outputs_coordinator and defer_outputs:
+                    continue
                 await coordinator.async_refresh()
             if refresh_labels:
                 await _refresh_output_labels()
@@ -717,7 +722,10 @@ def _remove_stale_line_entities(hass: HomeAssistant, entry: InimPrimeConfigEntry
             entity_registry.async_remove(entity.entity_id)
 
 
-def _remove_empty_group_devices(hass: HomeAssistant, entry: InimPrimeConfigEntry) -> None:
+def _remove_empty_group_devices(
+        hass: HomeAssistant, entry: InimPrimeConfigEntry,
+        exclude: tuple[str, ...] = (), only: tuple[str, ...] | None = None,
+) -> None:
     """Drop optional grouping devices left without any entity.
 
     Timer, Uscite, Tapparelle and Termostati create their entities only when the
@@ -728,6 +736,7 @@ def _remove_empty_group_devices(hass: HomeAssistant, entry: InimPrimeConfigEntry
     optional_ids = {
         f"{serial_number}_{kind}"
         for kind in ("timers", "outputs", "shutters", "thermostats", "terminals", "radio")
+        if kind not in exclude and (only is None or kind in only)
     }
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)

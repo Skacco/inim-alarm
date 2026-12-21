@@ -306,6 +306,9 @@ def _bit(mask: bytes, index: int) -> bool:
 class NativeAdapter:
     """Wraps a connected inim.prime.native.Client instance."""
     __slots__ = (
+        "_init_cache_in",
+        "_expected_serial",
+        "init_from_cache",
         "_client",
         "_zones",
         "_partitions",
@@ -367,6 +370,10 @@ class NativeAdapter:
         self._client = client
         # True when the client was handed over already connected (setup form).
         self._already_connected = connected
+        # the discovery saved at the last start (set_init_cache)
+        self._init_cache_in: dict | None = None
+        self._expected_serial: str | None = None
+        self.init_from_cache = False
 
         self._zones: dict[int, UnifiedZone] = {}
         self._partitions: dict[int, UnifiedPartition] = {}
@@ -847,11 +854,48 @@ class NativeAdapter:
             await self._client.connect()
             self._fresh_connection = True
         try:
+            # the discovery saved at the last start (names, configuration): no
+            # reads; checked against the panel in the background after setup
+            cache, self._init_cache_in = self._init_cache_in, None
+            if cache and not self._client.is_initialized:
+                ok = await self._client.initialize_cached(cache)
+                info = self._client.panel_info if ok else None
+                if ok and self._expected_serial and info and info[0] != self._expected_serial:
+                    ok = False
+                    await self._client.initialize()
+                self.init_from_cache = ok
             await self._client.ensure_initialized()
         except (ConnectionError, TimeoutError, OSError, ValueError) as err:
             self._raise_if_password_rejected(err)
             raise
         self._fresh_connection = False
+        if not self._outputs:
+            # the outputs known from the discovery, their state still unknown:
+            # the outputs status is read after setup
+            self._outputs = {
+                output_id: UnifiedOutput(
+                    output_id = output_id,
+                    label = (output.label or "").strip(),
+                    state = None,
+                )
+                for output_id, output in self._client.outputs.items()
+            }
+
+    def set_init_cache(self, cache: dict | None, serial_number: str | None) -> None:
+        """The discovery saved at the last start, used by the next connect()."""
+        self._init_cache_in = cache if isinstance(cache, dict) else None
+        self._expected_serial = serial_number
+
+    @property
+    def init_cache(self) -> dict | None:
+        """The discovery answers to save for the next start (no PIN)."""
+        return self._client.init_cache
+
+    async def check_initialization(self) -> bool:
+        """Read the discovery again from the panel: True when nothing changed."""
+        return await self._call_with_reconnect(
+            self._client.check_initialization, kind = "discovery",
+        )
 
     async def close(self) -> None:
         self._closed = True

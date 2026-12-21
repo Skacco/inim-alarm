@@ -10,6 +10,7 @@ from .entities.thermostat import ThermostatTemperatureSensor
 from .entities.line_resistance import LineConfigurationSensor, LineResistanceSensor
 from .entities.radio import RadioBatterySensor, RadioFieldSensor
 from .runtime_data import InimPrimeConfigEntry
+from .entities.deferred import add_when_read
 
 
 async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entities):
@@ -70,14 +71,19 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
 
     lines_coordinator = entry.runtime_data.coordinators.line_resistances
     if lines_coordinator is not None:
-        gateway = lines_coordinator.gateway
-        for line in gateway.line_resistances.values():
-            labels = [
-                zone.label for zone in (gateway.get_zone(zone_id) for zone_id in line.zone_ids)
-                if zone is not None
-            ]
-            entities.append(LineResistanceSensor(lines_coordinator, line, labels))
-            entities.append(LineConfigurationSensor(lines_coordinator, line, labels))
+        # the line resistances are read after setup
+        def _line_entities() -> list:
+            gateway = lines_coordinator.gateway
+            new = []
+            for line in gateway.line_resistances.values():
+                labels = [
+                    zone.label for zone in (gateway.get_zone(zone_id) for zone_id in line.zone_ids)
+                    if zone is not None
+                ]
+                new.append(LineResistanceSensor(lines_coordinator, line, labels))
+                new.append(LineConfigurationSensor(lines_coordinator, line, labels))
+            return new
+        add_when_read(entry, lines_coordinator, _line_entities, async_add_entities)
 
     radio_coordinator = entry.runtime_data.coordinators.radio
     if radio_coordinator is not None:
