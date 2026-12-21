@@ -6067,14 +6067,19 @@ class InimAlarmPanel extends HTMLElement {
         ${people.map((pr) => {
           const uid = pr.attributes.user_id, off = new Set(hidden[uid] || []);
           return `<div class="nph"><ha-icon icon="mdi:account"></ha-icon>${esc(this._name(pr.entity_id))}</div>
-            ${tabs.map((tab) => {
-              // "Pannello": admins always have it; with "administrators only" the others never do
+            ${(() => {
+              // "Pannello": admins always have it; with "administrators only" the others never do;
+              // without the panel the other tabs mean nothing: shown greyed out
               const admin = (p.admin_users || []).includes(uid);
-              if (tab.id === "pannello" && (admin || p.admin_only)) {
-                return `<label class="ncell"><input type="checkbox" disabled ${admin ? "checked" : ""}></label>`;
-              }
-              return `<label class="ncell"><input type="checkbox" data-tabuser="${esc(uid)}" value="${tab.id}" ${off.has(tab.id) ? "" : "checked"}></label>`;
-            }).join("")}`;
+              const noPanel = !admin && (p.admin_only || off.has("pannello"));
+              return tabs.map((tab) => {
+                if (tab.id === "pannello" && (admin || p.admin_only)) {
+                  return `<label class="ncell"><input type="checkbox" disabled ${admin ? "checked" : ""}></label>`;
+                }
+                const dis = tab.id !== "pannello" && noPanel;
+                return `<label class="ncell"><input type="checkbox" data-tabuser="${esc(uid)}" value="${tab.id}" ${off.has(tab.id) ? "" : "checked"} ${dis ? "disabled" : ""}></label>`;
+              }).join("");
+            })()}`;
         }).join("")}
       </div>
       <div class="muted">${t("Senza «Pannello» la persona non vede niente del pannello. La Dashboard la vedono tutti quelli che hanno il pannello; le Impostazioni solo gli amministratori, che vedono sempre tutto.")}${p.admin_only ? ` ${t("Ora il pannello è solo per gli amministratori (opzioni dell'integrazione).")}` : ""}</div>
