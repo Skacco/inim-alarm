@@ -2844,6 +2844,33 @@ window.addEventListener("keyup", (e) => {
 });
 window.addEventListener("blur", () => { W3D_KEYS.space = false; });
 
+// The alarm sound: one for the whole page, however many panels ask for it, so
+// two of them never ring together. It rings while a panel that is still on the
+// page and still connected to Home Assistant sees the alarm going off: a panel
+// taken off the page, or one that no longer gets the states (connection lost),
+// stops it instead of ringing on with an old state.
+const INIM_BEEP = { owners: new Set(), timer: null, ac: null };
+function inimBeepWants(el) {
+  return el.isConnected && el._hass?.connection?.connected !== false;
+}
+function inimBeepTick() {
+  INIM_BEEP.owners.forEach((el) => { if (!inimBeepWants(el)) INIM_BEEP.owners.delete(el); });
+  if (!INIM_BEEP.owners.size) { clearInterval(INIM_BEEP.timer); INIM_BEEP.timer = null; return; }
+  try {
+    if (!INIM_BEEP.ac) INIM_BEEP.ac = new (window.AudioContext || window.webkitAudioContext)();
+    const ac = INIM_BEEP.ac;
+    if (ac.state === "suspended") ac.resume();
+    [[880, 0], [660, 0.3]].forEach(([f, at]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "square"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.15, ac.currentTime + at);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + at + 0.28);
+      o.connect(g).connect(ac.destination);
+      o.start(ac.currentTime + at); o.stop(ac.currentTime + at + 0.3);
+    });
+  } catch (e) { /* no audio */ }
+}
+
 class InimAlarmPanel extends HTMLElement {
   constructor() {
     super();
@@ -3814,32 +3841,21 @@ class InimAlarmPanel extends HTMLElement {
       </div>`;
   }
 
-  // alarm sound (Web Audio): a two-tone beep every second while the alarm screen is shown
+  // alarm sound (Web Audio): a two-tone beep every second while the alarm screen is shown,
+  // one for the whole page (see INIM_BEEP)
   _unlockAudio() {
     try {
-      if (!this._ac) this._ac = new (window.AudioContext || window.webkitAudioContext)();
-      if (this._ac.state === "suspended") this._ac.resume();
+      if (!INIM_BEEP.ac) INIM_BEEP.ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (INIM_BEEP.ac.state === "suspended") INIM_BEEP.ac.resume();
     } catch (e) { /* no audio */ }
   }
   _beep(on) {
-    if (!on) { clearInterval(this._beeper); this._beeper = null; return; }
-    if (this._beeper) return;
-    const tone = () => {
-      try {
-        this._unlockAudio();
-        const ac = this._ac;
-        [[880, 0], [660, 0.3]].forEach(([f, at]) => {
-          const o = ac.createOscillator(), g = ac.createGain();
-          o.type = "square"; o.frequency.value = f;
-          g.gain.setValueAtTime(0.15, ac.currentTime + at);
-          g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + at + 0.28);
-          o.connect(g).connect(ac.destination);
-          o.start(ac.currentTime + at); o.stop(ac.currentTime + at + 0.3);
-        });
-      } catch (e) { /* no audio */ }
-    };
-    tone();
-    this._beeper = setInterval(tone, 1000);
+    if (on && inimBeepWants(this)) {
+      INIM_BEEP.owners.add(this);
+      if (!INIM_BEEP.timer) { inimBeepTick(); INIM_BEEP.timer = setInterval(inimBeepTick, 1000); }
+    } else {
+      INIM_BEEP.owners.delete(this);
+    }
   }
 
   // full screen while the panel is in alarm: the zone that triggered it and a big "Disinserisci"
