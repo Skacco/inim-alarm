@@ -60,6 +60,8 @@ class TimerActiveBinarySensor(_TimerEntity, BinarySensorEntity):
         elif timer.days is not None:
             # Monday first; each day: list of [on, off]
             attrs["schedule"] = [[list(slot) for slot in day] for day in timer.days]
+        if timer.single_times:
+            attrs["single_times"] = True
         if timer.exceptions is not None and timer.astro is None:
             attrs["exceptions"] = [
                 {"from": f, "to": t, "on": on, "off": off} for f, t, on, off in timer.exceptions

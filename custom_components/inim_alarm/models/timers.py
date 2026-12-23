@@ -14,3 +14,5 @@ class UnifiedTimer:
     astro: tuple[int, int] | None = None
     # Exceptions: ("dd/mm" from, "dd/mm" to, "HH:MM" on, "HH:MM" off)
     exceptions: tuple[tuple[str, str, str, str], ...] | None = None
+    # a slot may have only its on or only its off time, the other "" (SmartLiving)
+    single_times: bool = False

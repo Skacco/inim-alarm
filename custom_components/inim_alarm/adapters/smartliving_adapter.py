@@ -205,12 +205,13 @@ def _timer_program(program) -> dict:
     days = []
     for day in range(7):
         slots = program.days[(day + 1) % 7]
-        days.append(tuple((on, off) for on, off in slots if on is not None and off is not None))
+        # a slot can have only one of the two times (seen on a real 1050)
+        days.append(tuple((on or "", off or "") for on, off in slots if on is not None or off is not None))
     exceptions = tuple(
         (f"{e.start[1]:02d}/{e.start[0]:02d}", f"{e.stop[1]:02d}/{e.stop[0]:02d}", e.on or "", e.off or "")
         for e in program.exceptions
     )
-    return {"days": tuple(days), "exceptions": exceptions}
+    return {"days": tuple(days), "exceptions": exceptions, "single_times": True}
 
 
 class SmartLivingPinMissing(SmartLivingError):
@@ -395,7 +396,8 @@ class SmartLivingAdapter:
         """One day (0 = Monday, as the Prime) of a timer: up to two (on, off)
         slots; written, read back and returned as read."""
         weekday = (day + 1) % 7          # SmartLiving: 0 = Sunday
-        await self._command(self._client.set_timer_day(timer_id, weekday, [tuple(s) for s in slots]))
+        await self._command(self._client.set_timer_day(
+            timer_id, weekday, [(on or None, off or None) for on, off in slots]))
         self._programming_at = None
         await self.update_timers()
         timer = self._timers.get(timer_id)

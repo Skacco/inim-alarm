@@ -24,7 +24,7 @@ class FakeClient:
         return {1: self.program}
 
     async def read_codes(self):
-        return {1: sl.Code(1, "MARIO", True)}
+        return {1: sl.Code(1, "MARIO", True, frozenset({1}), None)}
 
     async def read_keys(self):
         return {1: sl.Key(1, "ROSSA", False, True, frozenset({2}), 3)}
@@ -52,3 +52,24 @@ def test_adapter_reads_and_writes():
     asyncio.run(adapter.set_timer_day(1, 6, [("10:00", "11:00")]))    # Sunday
     assert client.calls == [("day", 1, 0, [("10:00", "11:00")])]
     assert asyncio.run(adapter.update_zone_values()) == {3: 42.5}
+
+
+def test_slot_with_only_the_off_time():
+    """Timer 1 of a real 1050 5.11: only off, at 06:00."""
+    program = sl.parse_timer_program(1, (bytes.fromhex("ffff06ffffff00ff") * 7).ljust(176, b"\xff"), 10)
+    assert _timer_program(program)["days"][0] == (("", "06:00"),)
+    client = FakeClient()
+    adapter = SmartLivingAdapter(client, None)
+    asyncio.run(adapter.set_timer_day(1, 0, [("", "06:00")]))
+    assert client.calls == [("day", 1, 1, [(None, "06:00")])]
+
+
+def test_slot_formats_of_the_action():
+    import pytest
+    import voluptuous as vol
+    from custom_components.inim_alarm.timer_services import SET_TIMER_SCHEDULE_SCHEMA as schema
+    schema({"timer": 1, "days": ["lun"], "slots": ["07:00-08:00", "-06:00"]})
+    schema({"timer": 1, "slots": ["07:00-"], "exceptions": ["24/12-06/01", "24/12-06/01 -06:00"]})
+    for bad in ("-", "07:00", ""):
+        with pytest.raises(vol.Invalid):
+            schema({"timer": 1, "slots": [bad]})

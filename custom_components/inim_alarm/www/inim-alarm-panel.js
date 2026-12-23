@@ -804,6 +804,7 @@ const InimTimerDialog = {
     const attrs = hass.states[id]?.attributes || {};
     const sched = attrs.schedule || [];
     this.origKind = attrs.sunset_offset !== undefined ? "astro" : "ord";
+    this.single = !!attrs.single_times;   // SmartLiving: ON or OFF alone is fine
     this.kind = this.origKind;
     this.origAstro = [attrs.sunset_offset || 0, attrs.sunrise_offset || 0];
     this.astro = [...this.origAstro];
@@ -865,12 +866,12 @@ const InimTimerDialog = {
         () => { this.origKind = "astro"; this.origAstro = [...this.astro]; });
     }
     // a slot needs both times; only the days that changed are written, the same slots in one call
-    for (const d of this.days) for (const k of [0, 1]) if (!d[k * 2] !== !d[k * 2 + 1]) { this.msg = t("Ogni fascia vuole ON e OFF"); return this.draw(); }
+    for (const d of this.days) for (const k of [0, 1]) if (!this.single && !d[k * 2] !== !d[k * 2 + 1]) { this.msg = t("Ogni fascia vuole ON e OFF"); return this.draw(); }
     const DAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
     const groups = new Map();
     this.days.forEach((d, i) => {
       if (d.join() === this.orig[i].join()) return;
-      const slots = [0, 1].filter((k) => d[k * 2]).map((k) => `${d[k * 2]}-${d[k * 2 + 1]}`);
+      const slots = [0, 1].filter((k) => d[k * 2] || d[k * 2 + 1]).map((k) => `${d[k * 2]}-${d[k * 2 + 1]}`);
       const key = slots.join(",");
       if (!groups.has(key)) groups.set(key, { slots, days: [] });
       groups.get(key).days.push(DAYS[i]);
@@ -881,10 +882,10 @@ const InimTimerDialog = {
     const exList = this.ex.filter((e) => e.some((v) => v));
     for (const e of exList) {
       if (!dm.test(e[0]) || !dm.test(e[1])) { this.msg = t("Le date delle eccezioni vanno scritte gg/mm"); return this.draw(); }
-      if (!e[2] !== !e[3]) { this.msg = t("Ogni fascia vuole ON e OFF"); return this.draw(); }
+      if (!this.single && !e[2] !== !e[3]) { this.msg = t("Ogni fascia vuole ON e OFF"); return this.draw(); }
     }
     if (JSON.stringify(exList) !== JSON.stringify(this.origEx)) {
-      calls.push({ timer: this.no, exceptions: exList.map((e) => `${e[0].trim()}-${e[1].trim()}${e[2] ? ` ${e[2]}-${e[3]}` : ""}`) });
+      calls.push({ timer: this.no, exceptions: exList.map((e) => `${e[0].trim()}-${e[1].trim()}${e[2] || e[3] ? ` ${e[2]}-${e[3]}` : ""}`) });
     }
     // from astronomical to ordinary: first the type, then the days
     if (this.origKind === "astro") calls.unshift({ timer: this.no, type: "ordinario" });
@@ -975,7 +976,7 @@ const InimTimerDialog = {
     <div class="hd"><ha-icon icon="mdi:timer-outline"></ha-icon>
       <div class="nm">${esc(st?.attributes?.friendly_name || this.id)}</div>
       <button class="x" data-t="x" title="${t("Chiudi")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
-    <div class="kd">${[["ord", "Ordinario"], ["astro", "Astronomico"]].map(([k, l]) =>
+    <div class="kd">${(this.single ? [["ord", "Ordinario"]] : [["ord", "Ordinario"], ["astro", "Astronomico"]]).map(([k, l]) =>
       `<button class="${this.kind === k ? "sel" : ""}" data-t="kind" data-k="${k}">${t(l)}</button>`).join("")}</div>
     ${this.kind === "astro" ? `
     <div class="as">
@@ -4417,7 +4418,7 @@ class InimAlarmPanel extends HTMLElement {
     const ex = Array.isArray(a.exceptions) ? a.exceptions : [];
     if (!ex.length) return "";
     const row = (e) => `<div class="tmex"><ha-icon icon="mdi:calendar-alert"></ha-icon>
-      <b>${esc(e.from)}–${esc(e.to)}</b><span>${e.on ? `${esc(e.on)}–${esc(e.off)}` : t("spento")}</span></div>`;
+      <b>${esc(e.from)}–${esc(e.to)}</b><span>${e.on || e.off ? `${esc(e.on || "—")}–${esc(e.off || "—")}` : t("spento")}</span></div>`;
     return `<div class="tmexs">${ex.slice(0, 3).map(row).join("")}${ex.length > 3 ? `<div class="tmex more">+${ex.length - 3} ${t("eccezioni")}</div>` : ""}</div>`;
   }
 
@@ -4439,10 +4440,11 @@ class InimAlarmPanel extends HTMLElement {
     if (!a.schedule.some((d) => (d || []).length)) return `<div class="tmempty">${t("Nessun orario")}</div>`;
     const rows = a.schedule.map((d, i) => {
       const segs = (d || []).flatMap(([on, off]) => {
+        if (!on || !off) { const s = mins(on || off); return [[s, Math.min(1440, s + 12)]]; }   // one time only: a mark
         const s1 = mins(on), s2 = mins(off);
         return s2 > s1 ? [[s1, s2]] : [[s1, 1440], [0, s2]];   // through midnight
       }).map(([s1, s2]) => `<i style="left:${(s1 / 1440) * 100}%;width:${((s2 - s1) / 1440) * 100}%"></i>`).join("");
-      const txt = (d || []).map(([on, off]) => `${on}–${off}`).join("  ");
+      const txt = (d || []).map(([on, off]) => on && off ? `${on}–${off}` : on ? `ON ${on}` : `OFF ${off}`).join("  ");
       return `<div class="tmday ${i === today ? "today" : ""}"><b>${t(DAYS[i])}</b>
         <span class="tmbar">${segs}${i === today ? `<em style="left:${nowPct}%"></em>` : ""}</span>
         <span class="tmtxt">${esc(txt) || "—"}</span></div>`;

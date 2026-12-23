@@ -16,8 +16,9 @@ from .const import DOMAIN
 
 SERVICE_SET_TIMER_SCHEDULE = "set_timer_schedule"
 DAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
-_EXCEPTION = vol.All(str, vol.Match(r"^\s*\d{1,2}/\d{1,2}\s*-\s*\d{1,2}/\d{1,2}(\s+\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})?\s*$"))
-_SLOT = vol.All(str, vol.Match(r"^\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*$"))
+_EXCEPTION = vol.All(str, vol.Match(r"^\s*\d{1,2}/\d{1,2}\s*-\s*\d{1,2}/\d{1,2}(\s+(\d{1,2}:\d{2}\s*-\s*(\d{1,2}:\d{2})?|-\s*\d{1,2}:\d{2}))?\s*$"))
+# "HH:MM-HH:MM"; SmartLiving also "HH:MM-" (only on) and "-HH:MM" (only off)
+_SLOT = vol.All(str, vol.Match(r"^\s*(\d{1,2}:\d{2}\s*-\s*(\d{1,2}:\d{2})?|-\s*\d{1,2}:\d{2})\s*$"))
 
 SET_TIMER_SCHEDULE_SCHEMA = vol.Schema({
     vol.Required("timer"): vol.All(vol.Coerce(int), vol.Range(min = 1, max = 40)),
@@ -50,6 +51,8 @@ async def _set_timer_schedule(hass: HomeAssistant, call: ServiceCall) -> Service
     # native ids are 0-based, SmartLiving ids 1-based
     timer_id = call.data["timer"] - (0 if gateway.timer_ids_from_one else 1)
     written: dict = {}
+    if not gateway.timer_ids_from_one and any("" in slot for slot in slots):
+        raise ServiceValidationError("Each slot needs both times (HH:MM-HH:MM)")
     kind = call.data.get("type")
     if not call.data["days"] and "enabled" not in call.data and kind is None and "exceptions" not in call.data:
         raise ServiceValidationError("Give the days, a type or enabled")

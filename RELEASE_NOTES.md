@@ -53,6 +53,8 @@
 - [SMARTLIVING] uscita attivata da ogni scenario (attributo)
 - [SMARTLIVING] valore della linea (%) di ogni zona (opzione «resistenze terminali»)
 - [SMARTLIVING] SmartLAN/G: nomi e configurazione letti all'indirizzo giusto (1050 firmware 6.x)
+- [SMARTLIVING] 505, 515 e 10100 firmware 5.1: zone, aree, scenari, timer, termostati, codici e chiavi
+- [SMARTLIVING] scritture dei timer non ancora provate su una centrale vera
 
 ### Cosa fare per aggiornare
 
