@@ -156,7 +156,7 @@
               "panel_log_events": "How often Home Assistant fetches new panel log events.",
               "outputs": "How often Home Assistant reads the outputs status.",
               "scenarios": "How often Home Assistant reads which scenario is active.",
-              "line_resistances": "Recommended 30000 ms. 0 = off, at least 5000 ms. Creates the «Terminali» device with the resistance (kΩ) and state of every wired terminal."
+              "line_resistances": "Recommended 30000 ms. 0 = off, at least 5000 ms. Creates the «Terminali» device with the resistance (kΩ) and state of every wired terminal (SmartLiving: the line value in % of each zone)."
             }
           },
           "alarm_panel": {
@@ -454,7 +454,7 @@
           "panel_log_events": "How often Home Assistant fetches new panel log events.",
           "outputs": "How often Home Assistant reads the outputs status.",
           "scenarios": "How often Home Assistant reads which scenario is active.",
-          "line_resistances": "Recommended 30000 ms. 0 = off, at least 5000 ms. Creates the «Terminali» device with the resistance (kΩ) and state of every wired terminal."
+          "line_resistances": "Recommended 30000 ms. 0 = off, at least 5000 ms. Creates the «Terminali» device with the resistance (kΩ) and state of every wired terminal (SmartLiving: the line value in % of each zone)."
         }
       },
       "cmd_detail": {

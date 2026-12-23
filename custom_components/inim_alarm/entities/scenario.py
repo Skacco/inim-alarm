@@ -36,10 +36,13 @@ class ScenarioButton(
     def extra_state_attributes(self) -> dict[str, Any]:
         scenarios = self.coordinator.gateway.scenarios or {}
         scenario = scenarios.get(self.scenario_id)
-        return {
+        attrs = {
             "scenario_id": self.scenario_id,
             "active": scenario.active if scenario else None,
         }
+        if scenario is not None and scenario.output is not None:
+            attrs["output"] = scenario.output
+        return attrs
 
     async def async_press(self) -> None:
         await self.coordinator.gateway.activate_scenario(self.scenario_id)

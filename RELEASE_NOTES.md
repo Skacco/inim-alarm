@@ -49,6 +49,10 @@
 - pannello Allarme: fix bip che continuava dopo il disinserimento
 - [SMARTLIVING] termostati modificabili: modo, stagione, temperatura manuale e programmi
 - [SMARTLIVING] timer attivabili e disattivabili
+- [SMARTLIVING] orari ed eccezioni dei timer modificabili (azione «set_timer_schedule»)
+- [SMARTLIVING] uscita attivata da ogni scenario (attributo)
+- [SMARTLIVING] valore della linea (%) di ogni zona (opzione «resistenze terminali»)
+- [SMARTLIVING] SmartLAN/G: nomi e configurazione letti all'indirizzo giusto (1050 firmware 6.x)
 
 ### Cosa fare per aggiornare
 

@@ -37,15 +37,18 @@ SET_TIMER_SCHEDULE_SCHEMA = vol.Schema({
 def _gateway(hass: HomeAssistant):
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         gateway = getattr(entry.runtime_data, "gateway", None)
-        if gateway is not None and getattr(gateway, "_native", None) is not None:
+        if gateway is not None and (
+            getattr(gateway, "_native", None) is not None or getattr(gateway, "timer_ids_from_one", False)
+        ):
             return entry, gateway
-    raise ServiceValidationError("No loaded Inim entry with the native protocol")
+    raise ServiceValidationError("No loaded Inim entry with timers that can be programmed")
 
 
 async def _set_timer_schedule(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     entry, gateway = _gateway(hass)
     slots = [tuple(part.strip() for part in s.split("-")) for s in call.data["slots"]]
-    timer_id = call.data["timer"] - 1
+    # native ids are 0-based, SmartLiving ids 1-based
+    timer_id = call.data["timer"] - (0 if gateway.timer_ids_from_one else 1)
     written: dict = {}
     kind = call.data.get("type")
     if not call.data["days"] and "enabled" not in call.data and kind is None and "exceptions" not in call.data:

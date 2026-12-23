@@ -223,7 +223,7 @@ class InimPrimeGateway:
 
     @property
     def supports_radio(self) -> bool:
-        return self.supports_line_resistances or self._smartliving_has("radio")
+        return self._native is not None or self._smartliving_has("radio")
 
     @property
     def native_adapter(self) -> NativeAdapter | None:
@@ -292,7 +292,14 @@ class InimPrimeGateway:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         await self._native.set_timer_enabled(timer_id, enabled)
 
+    @property
+    def timer_ids_from_one(self) -> bool:
+        """SmartLiving timer ids are 1-based (the native ones 0-based)."""
+        return self._native is None and self._smartliving_timers
+
     async def set_timer_day(self, timer_id: int, day: int, slots: list[tuple[str, str]]) -> tuple:
+        if self._native is None and self._smartliving_has("timer_programs"):
+            return await self._smartliving.set_timer_day(timer_id, day, slots)
         if self._native is None:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         return await self._native.set_timer_day(timer_id, day, slots)
@@ -303,9 +310,27 @@ class InimPrimeGateway:
         await self._native.set_timer_astro(timer_id, offsets)
 
     async def set_timer_exceptions(self, timer_id: int, items: list) -> None:
+        if self._native is None and self._smartliving_has("timer_programs"):
+            await self._smartliving.set_timer_exceptions(timer_id, items)
+            return
         if self._native is None:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         await self._native.set_timer_exceptions(timer_id, items)
+
+    # ------------------------------------------------------------------
+    # User codes and keys (SmartLiving): enabled, read with the timers
+    # ------------------------------------------------------------------
+    @property
+    def supports_codes(self) -> bool:
+        return self._native is None and self._smartliving_has("codes")
+
+    @property
+    def codes(self) -> dict:
+        return self._smartliving.codes if self.supports_codes else {}
+
+    @property
+    def keys(self) -> dict:
+        return self._smartliving.keys if self.supports_codes else {}
 
     @property
     def backends_active(self) -> list[str]:
@@ -414,13 +439,18 @@ class InimPrimeGateway:
 
     @property
     def supports_line_resistances(self) -> bool:
-        return self._native is not None
+        """Native: line resistances; SmartLiving: the line value (%) of each zone."""
+        return self._native is not None or self._smartliving_has("zone_values")
 
     @property
     def line_resistances(self) -> dict:
+        if self._native is None and self._smartliving_has("zone_values"):
+            return self._smartliving.zone_values
         return self._native.lines if self._native is not None else {}
 
     async def update_line_resistances(self) -> dict:
+        if self._native is None and self._smartliving_has("zone_values"):
+            return await self._smartliving.update_zone_values()
         if self._native is None:
             return {}
         if self._polling_held() and self.line_resistances:

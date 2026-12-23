@@ -636,7 +636,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
             _LOGGER.debug("Timers: first read after setup took %.2fs", time.monotonic() - started)
             if timers_coordinator.last_update_success:
                 _remove_stale_timer_entities(hass, entry, inim_gateway)
-                _remove_empty_group_devices(hass, entry, only = ("timers",))
+                _remove_stale_code_entities(hass, entry, inim_gateway)
+                _remove_empty_group_devices(hass, entry, only = ("timers", "codes", "keys"))
         if line_resistances_coordinator is not None:
             started = time.monotonic()
             await line_resistances_coordinator.async_refresh()
@@ -791,7 +792,7 @@ def _remove_empty_group_devices(
     serial_number = entry.data["serial_number"]
     optional_ids = {
         f"{serial_number}_{kind}"
-        for kind in ("timers", "outputs", "shutters", "thermostats", "terminals", "radio")
+        for kind in ("timers", "outputs", "shutters", "thermostats", "terminals", "radio", "codes", "keys")
         if kind not in exclude and (only is None or kind in only)
     }
     device_registry = dr.async_get(hass)
@@ -923,6 +924,19 @@ def _remove_stale_timer_entities(hass: HomeAssistant, entry: InimPrimeConfigEntr
             continue
         suffix = entity.unique_id[len(prefix):].removesuffix("_enabled")
         if suffix.isdigit() and int(suffix) not in timers:
+            entity_registry.async_remove(entity.entity_id)
+
+
+def _remove_stale_code_entities(hass: HomeAssistant, entry: InimPrimeConfigEntry, gateway) -> None:
+    """Delete code and key switches no longer exposed (name removed, key
+    deleted, or a panel without codes)."""
+    serial_number = entry.data["serial_number"]
+    keep = {f"{serial_number}_code_{c.code_id}" for c in gateway.codes.values() if c.name}
+    keep |= {f"{serial_number}_key_{k.key_id}" for k in gateway.keys.values() if k.programmed}
+    prefixes = (f"{serial_number}_code_", f"{serial_number}_key_")
+    entity_registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
+        if entity.domain == "switch" and entity.unique_id.startswith(prefixes) and entity.unique_id not in keep:
             entity_registry.async_remove(entity.entity_id)
 
 

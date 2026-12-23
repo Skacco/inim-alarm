@@ -187,6 +187,32 @@ def _event_type(code: int) -> str:
     return _EVENT_NAMES[index] + ("" if code & 0x80 else " [Ripristino]")
 
 
+PROGRAMMING_REFRESH = 1800
+
+
+def _output_label(config: Configuration, output_id: int | None) -> str | None:
+    if output_id is None:
+        return None
+    output = config.outputs.get(output_id)
+    return (output.name if output is not None and output.name else None) or f"Uscita {output_id}"
+
+
+def _timer_program(program) -> dict:
+    """UnifiedTimer fields from a SmartLiving TimerProgram (days Monday
+    first, as the Prime; exceptions "dd/mm")."""
+    if program is None:
+        return {}
+    days = []
+    for day in range(7):
+        slots = program.days[(day + 1) % 7]
+        days.append(tuple((on, off) for on, off in slots if on is not None and off is not None))
+    exceptions = tuple(
+        (f"{e.start[1]:02d}/{e.start[0]:02d}", f"{e.stop[1]:02d}/{e.stop[0]:02d}", e.on or "", e.off or "")
+        for e in program.exceptions
+    )
+    return {"days": tuple(days), "exceptions": exceptions}
+
+
 class SmartLivingPinMissing(SmartLivingError):
     """A command was asked but no user PIN is configured."""
 
@@ -203,6 +229,13 @@ class SmartLivingAdapter:
         self._refreshed_at: float | None = None
         # timers, thermostats, radio devices, Nexus (models with `extras`)
         self._timers: dict[int, UnifiedTimer] = {}
+        # timer programs, codes and keys change only when the panel is
+        # reprogrammed: read again every PROGRAMMING_REFRESH or after a write
+        self._timer_programs: dict = {}
+        self._codes: dict = {}
+        self._keys: dict = {}
+        self._programming_at: float | None = None
+        self._zone_values: dict[int, float] = {}
         self._thermostats: dict[int, UnifiedThermostat] = {}
         self._thermostat_programs: dict = {}
         self._radio: dict = {}
@@ -323,15 +356,83 @@ class SmartLivingAdapter:
 
     async def update_timers(self) -> dict[int, UnifiedTimer]:
         timers = await self._client.read_timers()
+        await self._update_programming()
         self._timers = {
-            t.timer_id: UnifiedTimer(timer_id = t.timer_id, label = t.name, active = t.active, enabled = t.enabled)
+            t.timer_id: UnifiedTimer(
+                timer_id = t.timer_id, label = t.name, active = t.active, enabled = t.enabled,
+                **_timer_program(self._timer_programs.get(t.timer_id)),
+            )
             for t in timers.values()
         }
         return self._timers
 
+    async def _update_programming(self) -> None:
+        """Timer programs, codes and keys, at most every PROGRAMMING_REFRESH."""
+        now = time.monotonic()
+        if self._programming_at is not None and now - self._programming_at < PROGRAMMING_REFRESH:
+            return
+        client = self._client
+        if getattr(client, "supports_timer_programs", False):
+            self._timer_programs = await client.read_timer_programs()
+        if getattr(client, "supports_codes", False):
+            self._codes = await client.read_codes()
+            self._keys = await client.read_keys()
+        self._programming_at = now
+
     async def set_timer_enabled(self, timer_id: int, enabled: bool) -> None:
         await self._command(self._client.set_timer_enabled(timer_id, enabled))
         await self.update_timers()
+
+    @property
+    def supports_timer_programs(self) -> bool:
+        return bool(getattr(self._client, "supports_timer_programs", False))
+
+    async def set_timer_day(self, timer_id: int, day: int, slots: list[tuple[str, str]]) -> tuple:
+        """One day (0 = Monday, as the Prime) of a timer: up to two (on, off)
+        slots; written, read back and returned as read."""
+        weekday = (day + 1) % 7          # SmartLiving: 0 = Sunday
+        await self._command(self._client.set_timer_day(timer_id, weekday, [tuple(s) for s in slots]))
+        self._programming_at = None
+        await self.update_timers()
+        timer = self._timers.get(timer_id)
+        return timer.days[day] if timer is not None and timer.days is not None else ()
+
+    async def set_timer_exceptions(self, timer_id: int, items: list[tuple[str, str, str, str]]) -> None:
+        """All 15 exceptions of a timer from ("dd/mm", "dd/mm", on, off)."""
+        exceptions = []
+        for start, end, on, off in items:
+            (ds, ms), (de, me) = (tuple(int(x) for x in d.split("/")) for d in (start, end))
+            exceptions.append(sl_extras.TimerException((ms, ds), (me, de), on or None, off or None))
+        await self._command(self._client.set_timer_exceptions(timer_id, exceptions))
+        self._programming_at = None
+        await self.update_timers()
+
+    @property
+    def supports_codes(self) -> bool:
+        return bool(getattr(self._client, "supports_codes", False))
+
+    @property
+    def codes(self) -> dict:
+        return self._codes
+
+    @property
+    def keys(self) -> dict:
+        return self._keys
+
+    @property
+    def supports_zone_values(self) -> bool:
+        return self._client_supports("supports_timers")
+
+    @property
+    def zone_values(self) -> dict[int, float]:
+        return self._zone_values
+
+    async def update_zone_values(self) -> dict[int, float]:
+        """{zone: line value %} (SmartLeague's terminal test)."""
+        if self._suspended:
+            raise ConnectionError(LINK_SUSPENDED_MESSAGE)
+        self._zone_values = await self._client.read_zone_values()
+        return self._zone_values
 
     @property
     def thermostats(self) -> dict[int, UnifiedThermostat]:
@@ -531,6 +632,7 @@ class SmartLivingAdapter:
                 scenario_id = sid - 1,
                 label = scenario.name or f"Scenario {sid}",
                 active = sid in status.active_scenarios,
+                output = _output_label(config, getattr(scenario, "output", None)),
             )
             for sid, scenario in config.scenarios.items()
         }

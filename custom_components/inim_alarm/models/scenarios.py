@@ -9,6 +9,8 @@ class UnifiedScenario:
     # The panel can report several scenarios as active at once (all those
     # whose areas match); `current` marks the one known to be activated.
     current: bool = False
+    # output the scenario turns on (SmartLiving), its name
+    output: str | None = None
 
     ### Special methods
     def __hash__(self) -> int:
