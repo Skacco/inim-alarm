@@ -935,10 +935,6 @@ def _remove_stale_timer_entities(hass: HomeAssistant, entry: InimPrimeConfigEntr
         if (suffix.isdigit() and int(suffix) not in timers) or (
                 entity.domain == other and entity.unique_id.endswith("_enabled")):
             entity_registry.async_remove(entity.entity_id)
-    if gateway.smartliving_read_only:   # the thermostats' climate entities of 2.0.0b18
-        for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
-            if entity.domain == "climate":
-                entity_registry.async_remove(entity.entity_id)
 
 
 def _remove_stale_code_entities(hass: HomeAssistant, entry: InimPrimeConfigEntry, gateway) -> None:

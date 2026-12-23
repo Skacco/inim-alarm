@@ -59,7 +59,7 @@
 - [SMARTLIVING] scenari area per area nella pagina «Centrale»
 - [SMARTLIVING] fix codici e chiavi che potevano sparire dopo una lettura fallita
 - [SMARTLIVING] messaggi chiari quando la centrale rifiuta un comando o non risponde
-- [SMARTLIVING] SmartLAN/SI: timer, codici, chiavi e termostati in sola lettura
+- [SMARTLIVING] SmartLAN/SI: timer e termostati modificabili
 - fix sensori delle resistenze che restavano dopo averle disattivate
 - [SMARTLIVING] scritture dei timer non ancora provate su una centrale vera
 

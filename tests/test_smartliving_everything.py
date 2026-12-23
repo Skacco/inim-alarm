@@ -67,10 +67,9 @@ async def test_everything(hass: HomeAssistant, hass_ws_client, caplog, model, fi
         live = [e for e in entities if e.disabled_by is None and hass.states.get(e.entity_id) is not None]
         assert [e.entity_id for e in live if hass.states.get(e.entity_id).state == "unavailable"] == []
         assert count["event"] == 1 and count["alarm_control_panel"] == 1
-        # no entity with a write that the panel's network card cannot take
         writable = {k: any(e.domain == "switch" and k in e.unique_id for e in live) for k in ("code_", "key_", "timer")}
-        assert writable == dict.fromkeys(writable, g)
-        assert count.get("climate", 0) == (1 if g and family >= "3.0" else 0)
+        assert writable == dict.fromkeys(writable, True)
+        assert count.get("climate", 0) == (1 if family >= "3.0" else 0)
         errors = []
 
         async def call(domain, service, data):
@@ -108,16 +107,12 @@ async def test_everything(hass: HomeAssistant, hass_ws_client, caplog, model, fi
         schedule = (
             {"timer": 1, "days": ["lun", "dom"], "slots": ["06:00-07:00"], "exceptions": ["24/12-06/01"]},
             {"timer": 1, "days": ["mar"], "slots": ["-06:00"]})
-        if g:
-            for data in schedule:
-                await call(DOMAIN, "set_timer_schedule", data)
-            await hass.async_block_till_done()
-            timer = next(s.attributes for s in hass.states.async_all() if "schedule" in s.attributes)
-            assert timer["schedule"][0] == [["06:00", "07:00"]]
-            assert timer["exceptions"][0]["from"] == "24/12"
-        else:
-            with pytest.raises(HomeAssistantError):
-                await hass.services.async_call(DOMAIN, "set_timer_schedule", schedule[0], blocking=True)
+        for data in schedule:
+            await call(DOMAIN, "set_timer_schedule", data)
+        await hass.async_block_till_done()
+        timer = next(s.attributes for s in hass.states.async_all() if "schedule" in s.attributes)
+        assert timer["schedule"][0] == [["06:00", "07:00"]]
+        assert timer["exceptions"][0]["from"] == "24/12"
         assert errors == []
         # every configuration read is one of SmartLeague's tables (0x3000F.. bank 0 low: live data)
         assert [x for x in panel.unknown if x.startswith("00:ff") or x.startswith("00:01")] in ([], ["00:012000+7"] * panel.unknown.count("00:012000+7"))
@@ -192,19 +187,4 @@ async def test_a_failed_command_says_why(hass: HomeAssistant, error):
         for x in patches:
             x.stop()
         assert wrong == []
-        await hass.config_entries.async_unload(entry.entry_id)
-
-
-async def test_smartlan_si_drops_the_entities_it_cannot_write(hass: HomeAssistant):
-    panel = MemoryPanel("SmartLiving 1050", "6.08", "6.0", False)
-    with patched(panel):
-        entry = await setup(hass, panel, False)
-        registry = er.async_get(hass)
-        old = [("switch", f"{SERIAL}_timer_1_enabled"), ("switch", f"{SERIAL}_code_1"), ("climate", f"{SERIAL}_thermostat_1_climate")]
-        for domain, unique_id in old:
-            registry.async_get_or_create(domain, DOMAIN, unique_id, config_entry=entry)
-        assert await hass.config_entries.async_reload(entry.entry_id)
-        await hass.async_block_till_done()
-        assert [x for x in old if registry.async_get_entity_id(x[0], DOMAIN, x[1])] == []
-        assert registry.async_get_entity_id("binary_sensor", DOMAIN, f"{SERIAL}_timer_1_enabled")
         await hass.config_entries.async_unload(entry.entry_id)

@@ -406,13 +406,6 @@ class SmartLivingAdapter:
         await self.update_timers()
 
     @property
-    def can_write(self) -> bool:
-        """Programming writes (timers, codes, keys, thermostats): through a
-        SmartLAN/G only; how a SmartLAN/SI takes them is not known."""
-        model = self._client.model
-        return model is not None and model.config_base == 0xFF0000
-
-    @property
     def supports_timer_programs(self) -> bool:
         return bool(getattr(self._client, "supports_timer_programs", False))
 

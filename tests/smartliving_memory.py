@@ -105,6 +105,13 @@ class MemoryPanel:
     async def exchange(self, protocol, request: bytes, answer_length: int) -> bytes:
         assert checksum(request[:7]) == request[7]
         bank, address = request[1], int.from_bytes(request[2:5], "big")
+        if request[0] == 0x11:   # SmartLAN/SI: type 0xFC, the thermostats
+            assert self.base == 0x010000 and address >> 16 == 0xFC
+            address = 0x010000 + (address & 0xFFFF)
+            assert (bank, address) in self.mem
+            self.writes.append((bank, address, request[8:]))
+            self.put(bank, address, request[8:])
+            return bytes([checksum(request[8:])])
         if request[0] == 0x01:
             payload = request[8:]
             if address in COMMANDS:
@@ -112,6 +119,7 @@ class MemoryPanel:
                 self.commands.append((address, payload))
             else:
                 self.writes.append((bank, address, payload))
+                assert address >> 16 in ((0xFF, 0xFD) if self.base == 0xFF0000 else (0x01,))
                 if address >> 16 == 0xFD:
                     address += 0x020000
                 assert (bank, address) in self.mem, f"write out of the known memory {bank:02x}:{address:06x}"

@@ -205,14 +205,8 @@ class InimPrimeGateway:
 
     @property
     def supports_timer_control(self) -> bool:
-        """Enable/disable and times: Prime (native) and SmartLiving (through
-        a SmartLAN/G)."""
-        return self._native is not None or (self._smartliving_timers and self._smartliving.can_write)
-
-    @property
-    def smartliving_read_only(self) -> bool:
-        """SmartLiving through a SmartLAN/SI: its programming is only read."""
-        return self._smartliving is not None and not self._smartliving.can_write
+        """Enable/disable and times: Prime (native) and SmartLiving."""
+        return self._native is not None or self._smartliving_timers
 
     @property
     def _smartliving_extras(self) -> bool:
@@ -332,7 +326,7 @@ class InimPrimeGateway:
     # ------------------------------------------------------------------
     @property
     def supports_codes(self) -> bool:
-        return self._native is None and self._smartliving_has("codes") and self._smartliving.can_write
+        return self._native is None and self._smartliving_has("codes")
 
     @property
     def codes_read(self) -> bool:
@@ -564,8 +558,7 @@ class InimPrimeGateway:
         """{index: ThermostatProgram}: mode, season, set points (Native, or
         SmartLiving keypad thermostats)."""
         if self._native is None and self._smartliving_has("thermostats"):
-            # not writable (SmartLAN/SI): temperatures only, no climate entity
-            return self._smartliving.thermostat_programs if self._smartliving.can_write else {}
+            return self._smartliving.thermostat_programs
         return self._native.thermostat_programs if self._native is not None else {}
 
     async def set_thermostat(self, index: int, what: str, value, day: int | None = None):
