@@ -1416,6 +1416,13 @@ async def read_programming(entry) -> dict:
                 }
                 for pid, rec in times.items() if pid in parts
             }
+    scenario_modes = getattr(gw, "scenario_modes", None)
+    if isinstance(scenario_modes, dict) and scenario_modes:   # SmartLiving
+        names = getattr(gw, "scenarios", None) or {}
+        result["scenarios"] = {
+            sid: {"name": getattr(names.get(sid), "label", None) or str(sid + 1), "modes": modes}
+            for sid, modes in scenario_modes.items()
+        }
     settings = await _zone_settings(entry)
     if settings:
         detectors = await _zone_detectors(entry, getattr(gw, "zones", None) or {})

@@ -14,6 +14,9 @@ READ_ONLY = {
     "debug_memory_diff",
     "debug_find_bytes",
     "debug_primelan_outputs",
+    "debug_read_status",
+    "debug_bus_query",
+    "debug_stop",
 }
 
 
@@ -30,6 +33,9 @@ async def test_non_admin_cannot_call_them(hass, hass_read_only_user, service):
     data = {"address": 0, "length": 1} if service in ("debug_read_memory", "debug_memory_diff") else {}
     if service == "debug_find_bytes":
         data = {"address": 0, "length": 1, "pattern": "00"}
+
+    if service == "debug_bus_query":
+        data = {"bus_type": 0, "index": 0}
 
     with pytest.raises(Unauthorized):
         await hass.services.async_call(

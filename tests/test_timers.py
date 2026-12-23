@@ -25,7 +25,7 @@ def _fake_client():
         reads.append(address)
         return memory[address][:length]
 
-    client = SimpleNamespace(_lock = asyncio.Lock(), _protocol = SimpleNamespace(read_memory = read_memory))
+    client = SimpleNamespace(_lock = asyncio.Lock(), _protocol = SimpleNamespace(read_memory = read_memory), panel_info = ("1", "4.07", "Prime 120"))
     return client, reads
 
 

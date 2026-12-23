@@ -4393,7 +4393,7 @@ class InimAlarmPanel extends HTMLElement {
       const na = !en || en.state === "unavailable";
       const busy = this._busy.has(x.enabled);
       const a = act?.attributes || {};
-      const editable = admin && (Array.isArray(a.schedule) || a.sunset_offset !== undefined);
+      const editable = admin && !!x.enabled?.startsWith("switch.") && (Array.isArray(a.schedule) || a.sunset_offset !== undefined);
       return `
         <div class="tmcard ${isAct && isEn ? "tm-act" : ""} ${isEn ? "" : "tm-off"} ${editable ? "tm-edit" : ""}" ${editable ? `data-timeredit="${esc(x.active)}" data-timerno="${x.number ?? x.timer_id + 1}"` : ""}>
           <div class="tmhead">

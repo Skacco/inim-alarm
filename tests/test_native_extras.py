@@ -47,7 +47,7 @@ def _fake_client(active=d.SCENARIOS_ACTIVE_SPENTO, status=d.SYSTEM_STATUS_OK):
     client = SimpleNamespace(
         _lock = asyncio.Lock(),
         _protocol = SimpleNamespace(read_memory = read_memory, exchange_payload = exchange_payload),
-        is_connected = True,
+        is_connected = True, panel_info = None,
     )
     return client, commands
 

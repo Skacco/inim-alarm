@@ -636,8 +636,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
             _LOGGER.debug("Timers: first read after setup took %.2fs", time.monotonic() - started)
             if timers_coordinator.last_update_success:
                 _remove_stale_timer_entities(hass, entry, inim_gateway)
-                _remove_stale_code_entities(hass, entry, inim_gateway)
-                _remove_empty_group_devices(hass, entry, only = ("timers", "codes", "keys"))
+                groups = ["timers"]
+                if inim_gateway.codes_read or not inim_gateway.supports_codes:
+                    # never after a failed read: it would delete them all
+                    _remove_stale_code_entities(hass, entry, inim_gateway)
+                    groups += ["codes", "keys"]
+                _remove_empty_group_devices(hass, entry, only = tuple(groups))
         if line_resistances_coordinator is not None:
             started = time.monotonic()
             await line_resistances_coordinator.async_refresh()
@@ -649,6 +653,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
                     "Zone line resistances enabled, but the panel memory layout "
                     "was not recognised: no line sensor created"
                 )
+            _remove_stale_line_entities(hass, entry)
+            _remove_empty_group_devices(hass, entry, only = ("terminals",))
+        elif not lines_interval:   # turned off in the options
             _remove_stale_line_entities(hass, entry)
             _remove_empty_group_devices(hass, entry, only = ("terminals",))
 
@@ -923,8 +930,15 @@ def _remove_stale_timer_entities(hass: HomeAssistant, entry: InimPrimeConfigEntr
         if entity.domain not in ("binary_sensor", "switch") or not entity.unique_id.startswith(prefix):
             continue
         suffix = entity.unique_id[len(prefix):].removesuffix("_enabled")
-        if suffix.isdigit() and int(suffix) not in timers:
+        # a switch where the enable can be written, a binary sensor elsewhere
+        other = "binary_sensor" if gateway.supports_timer_control else "switch"
+        if (suffix.isdigit() and int(suffix) not in timers) or (
+                entity.domain == other and entity.unique_id.endswith("_enabled")):
             entity_registry.async_remove(entity.entity_id)
+    if gateway.smartliving_read_only:   # the thermostats' climate entities of 2.0.0b18
+        for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
+            if entity.domain == "climate":
+                entity_registry.async_remove(entity.entity_id)
 
 
 def _remove_stale_code_entities(hass: HomeAssistant, entry: InimPrimeConfigEntry, gateway) -> None:

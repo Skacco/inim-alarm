@@ -240,6 +240,8 @@ async def test_alarm_panel_uses_scenarios(hass: HomeAssistant):
         with patch("custom_components.inim_alarm.entities.alarm_panel.time.monotonic", return_value=_t.monotonic() + 60):
             await entry_refresh(hass)
             assert hass.states.get(eid).state == "armed_custom_bypass"
+        await hass.config_entries.async_unload(hass.config_entries.async_entries(DOMAIN)[0].entry_id)
+        await hass.async_block_till_done()
 
 
 async def entry_refresh(hass):
@@ -287,14 +289,14 @@ async def test_zone_devices_linked_to_panel(hass: HomeAssistant):
     entry = await _setup(hass, panel)
     reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
-    panel_dev = reg.async_get_device(identifiers={(DOMAIN, SERIAL)})
-    zones = reg.async_get_device(identifiers={(DOMAIN, f"{SERIAL}_zones")})
-    parts = reg.async_get_device(identifiers={(DOMAIN, f"{SERIAL}_partitions")})
+    panel_dev = reg.async_get_device_by_identifier((DOMAIN, SERIAL), config_entry_id=entry.entry_id)
+    zones = reg.async_get_device_by_identifier((DOMAIN, f"{SERIAL}_zones"), config_entry_id=entry.entry_id)
+    parts = reg.async_get_device_by_identifier((DOMAIN, f"{SERIAL}_partitions"), config_entry_id=entry.entry_id)
     # The grouping devices hang off the panel...
     assert zones.via_device_id == panel_dev.id and parts.via_device_id == panel_dev.id
     # ...and there are no per-item zone/partition devices any more.
-    assert reg.async_get_device(identifiers={(DOMAIN, f"{SERIAL}_zone_1")}) is None
-    assert reg.async_get_device(identifiers={(DOMAIN, f"{SERIAL}_partition_1")}) is None
+    assert reg.async_get_device_by_identifier((DOMAIN, f"{SERIAL}_zone_1"), config_entry_id=entry.entry_id) is None
+    assert reg.async_get_device_by_identifier((DOMAIN, f"{SERIAL}_partition_1"), config_entry_id=entry.entry_id) is None
     # Each zone/partition entity lives on the grouping device.
     zone_entity = ent_reg.async_get_entity_id("binary_sensor", DOMAIN, f"{SERIAL}_zone_1_triggered")
     part_entity = ent_reg.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_partition_1_stato")
@@ -890,7 +892,7 @@ async def test_user_names_survive_a_restart(hass: HomeAssistant):
     entry = await _setup(hass, panel)
     devices = dr.async_get(hass)
     registry = er.async_get(hass)
-    areas = devices.async_get_device(identifiers={(DOMAIN, f"{SERIAL}_partitions")})
+    areas = devices.async_get_device_by_identifier((DOMAIN, f"{SERIAL}_partitions"), config_entry_id=entry.entry_id)
     assert areas.name == "Aree"
     devices.async_update_device(areas.id, name_by_user="Partizioni")
     area_entity = next(

@@ -205,9 +205,14 @@ class InimPrimeGateway:
 
     @property
     def supports_timer_control(self) -> bool:
-        """Enable/disable: Prime (native) and SmartLiving (timers known);
-        the times: Prime only."""
-        return self._native is not None or self._smartliving_timers
+        """Enable/disable and times: Prime (native) and SmartLiving (through
+        a SmartLAN/G)."""
+        return self._native is not None or (self._smartliving_timers and self._smartliving.can_write)
+
+    @property
+    def smartliving_read_only(self) -> bool:
+        """SmartLiving through a SmartLAN/SI: its programming is only read."""
+        return self._smartliving is not None and not self._smartliving.can_write
 
     @property
     def _smartliving_extras(self) -> bool:
@@ -327,7 +332,12 @@ class InimPrimeGateway:
     # ------------------------------------------------------------------
     @property
     def supports_codes(self) -> bool:
-        return self._native is None and self._smartliving_has("codes")
+        return self._native is None and self._smartliving_has("codes") and self._smartliving.can_write
+
+    @property
+    def codes_read(self) -> bool:
+        """False until the codes and keys have been read once."""
+        return self.supports_codes and self._smartliving.codes_read
 
     @property
     def codes(self) -> dict:
@@ -554,7 +564,8 @@ class InimPrimeGateway:
         """{index: ThermostatProgram}: mode, season, set points (Native, or
         SmartLiving keypad thermostats)."""
         if self._native is None and self._smartliving_has("thermostats"):
-            return self._smartliving.thermostat_programs
+            # not writable (SmartLAN/SI): temperatures only, no climate entity
+            return self._smartliving.thermostat_programs if self._smartliving.can_write else {}
         return self._native.thermostat_programs if self._native is not None else {}
 
     async def set_thermostat(self, index: int, what: str, value, day: int | None = None):
@@ -691,8 +702,18 @@ class InimPrimeGateway:
 
     @property
     def scenario_areas(self) -> dict[int, frozenset[int]]:
-        """Areas each scenario arms, when the panel tells (native only)."""
-        return self._native.scenario_areas if self._native is not None else {}
+        """Areas each scenario arms, when the panel tells (native, SmartLiving)."""
+        if self._native is not None:
+            return self._native.scenario_areas
+        return {
+            sid: frozenset(area for area, mode in modes.items() if mode in ("total", "partial", "instant"))
+            for sid, modes in self.scenario_modes.items()
+        }
+
+    @property
+    def scenario_modes(self) -> dict[int, dict[int, str]]:
+        """SmartLiving: {scenario: {area: mode}}, as programmed."""
+        return self._smartliving.scenario_modes if self._smartliving is not None else {}
 
     @property
     def gsm(self) -> UnifiedGSM | None:

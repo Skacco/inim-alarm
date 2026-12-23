@@ -165,6 +165,13 @@ def _panel_client():
     return client, reads
 
 
+async def _settle(hass):
+    """The first reads after setup run in the background (the polling never ends: no waiting for all)."""
+    for _ in range(40):
+        await asyncio.sleep(0.02)
+        await hass.async_block_till_done()
+
+
 def _zone(zone_id, terminal_id, label):
     return UnifiedZone(zone_id, terminal_id, label, None, None, None, None)
 
@@ -206,6 +213,7 @@ async def test_unknown_layout_creates_nothing(hass):
     """Enabled on a panel whose memory has no recognisable records: the entry
     loads, no Terminali sensor is created."""
     from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from homeassistant.helpers import entity_registry as er
     from custom_components.inim_alarm import native_handoff
     from custom_components.inim_alarm.const import DOMAIN
 
@@ -221,12 +229,13 @@ async def test_unknown_layout_creates_nothing(hass):
     )
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await _settle(hass)
 
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.runtime_data.coordinators.line_resistances is None
+    assert not entry.runtime_data.gateway.line_resistances
+    assert not [e for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id) if "_line_" in e.unique_id]
     await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    await _settle(hass)
 
 
 async def test_sensors_created_on_terminali(hass):
@@ -270,7 +279,7 @@ async def test_sensors_created_on_terminali(hass):
         )
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+        await _settle(hass)
         return entry
 
     entry = await _setup(5000)
@@ -316,17 +325,17 @@ async def test_sensors_created_on_terminali(hass):
 
     # turned off: sensors and device go away
     await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    await _settle(hass)
     hass.config_entries.async_update_entry(
         entry, options = {"scan_intervals": {"zones": 500, "partitions": 500, "line_resistances": 0}},
     )
     native_handoff.keep(HOST, 6004, _Client())
     await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await _settle(hass)
     assert ent.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_line_0") is None
     assert dr.async_get(hass).async_get_device_by_identifier((DOMAIN, f"{SERIAL}_terminals"), config_entry_id = entry.entry_id) is None
     await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    await _settle(hass)
 
 
 async def test_options_form_refuses_a_too_short_interval(hass):

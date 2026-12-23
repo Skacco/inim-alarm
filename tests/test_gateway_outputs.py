@@ -54,10 +54,10 @@ async def test_primelan_only_uses_primelan_for_outputs():
 async def test_native_only_has_outputs_scenarios_faults_and_events():
     gw = InimPrimeGateway(native=FakeBackend("native"))
     assert gw.supports_outputs and gw.supports_scenarios
-    assert gw.supports_system_faults and gw.supports_log_events and not gw.supports_gsm
+    assert gw.supports_system_faults and gw.supports_log_events and gw.supports_gsm
 
 
-def test_outer_frame_hidden_with_primelan():
+def test_outer_frame_is_asked_with_and_without_primelan():
     from custom_components.inim_alarm.flow.models import ConfigData
     from custom_components.inim_alarm.flow.schemas import build_connection_schema
 
@@ -66,7 +66,7 @@ def test_outer_frame_hidden_with_primelan():
         native = next(v for k, v in schema.items() if str(k) == "native")
         return {str(k) for k in native.schema.schema}
 
-    assert "use_outer_frame" not in native_keys(True)
+    assert "use_outer_frame" in native_keys(True)
     assert "use_outer_frame" in native_keys(False)
 
 
@@ -83,7 +83,7 @@ async def test_connection_errors_say_which_backend_failed():
         raise TimeoutError()
 
     async def ok(*a, **k):
-        return "SER1"
+        return "SER1", None
 
     with patch.object(cf, "test_native_connection_and_get_serial", boom), \
          patch.object(cf, "test_primelan_connection", ok):

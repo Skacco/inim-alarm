@@ -14,7 +14,7 @@ from custom_components.inim_alarm.flow.models import ConfigData
 def _finish(options: dict, *, native: bool, primelan: bool) -> dict:
     flow = InimPrimeConfigFlow()
     flow._data = ConfigData(serial_number = "1", host = "192.0.2.10", use_native = native, use_primelan = primelan)
-    entry = SimpleNamespace(options = options)
+    entry = SimpleNamespace(options = options, data = {"native": {"port": 6004}})
     flow._get_reconfigure_entry = lambda: entry
     saved = {}
 

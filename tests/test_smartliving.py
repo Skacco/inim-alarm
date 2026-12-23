@@ -114,10 +114,12 @@ async def test_config_flow_creates_a_smartliving_entry(hass: HomeAssistant):
         # first the panel type: Prime (then how to connect) or SmartLiving
         assert result["menu_options"] == ["prime", "smartliving"]
         prime = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "prime"})
-        assert prime["menu_options"] == ["native_only", "primelan_only", "both"]
+        assert prime["menu_options"] == ["native_only", "primelan_only"]
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "smartliving"})
-        assert result["step_id"] == "smartliving"
+        assert result["menu_options"] == ["smartliving_si", "smartliving_g"]
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "smartliving_si"})
+        assert result["step_id"] == "smartliving_si"
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"host": "192.0.2.20", "port": 5004, "pin": "123456"},
         )
@@ -125,6 +127,7 @@ async def test_config_flow_creates_a_smartliving_entry(hass: HomeAssistant):
     assert result["result"].unique_id == SERIAL
     assert result["data"]["smartliving"] == {
         "port": 5004, "password": "", "pin": "123456", "port_check_server": "https://ifconfig.co",
+        "board": "SI", "encrypted": False, "username": None,
     }
     assert not panel.commands
 
@@ -136,7 +139,7 @@ async def test_zones_areas_and_panel(hass: HomeAssistant):
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
     zone_entities = [e for e in entities if "_zone_" in e.unique_id and e.domain == "binary_sensor"]
     # 22 terminals programmed, 2 of them outputs
-    assert len({e.unique_id.split("_zone_")[1].split("_")[0] for e in zone_entities}) == 20
+    assert len({e.unique_id.split("_zone_")[1].split("_")[0] for e in zone_entities if "_flag_" not in e.unique_id}) == 20
     panels = [e for e in entities if e.domain == "alarm_control_panel"]
     assert panels
     state = hass.states.get(panels[0].entity_id)
@@ -237,7 +240,7 @@ async def test_outputs_and_event_log(hass: HomeAssistant):
         await hass.async_block_till_done()
         events = await gateway.get_log_events(10)
     assert (0x002007, bytes.fromhex("010203040506") + bytes([9, 1])) in panel.commands
-    assert [e.type for e in events] == ["Allarme zona", "Inserimento"]
+    assert [e.type for e in events] == ["Allarme zona", "Inserimento effettivo di area"]
     assert events[0].location == "Zona prova 08"
     assert events[1].location == "Casa" and events[1].agent == "Utente 5"
     await hass.config_entries.async_unload(entry.entry_id)
@@ -249,6 +252,8 @@ async def test_experimental_model_is_flagged_before_creating(hass: HomeAssistant
     with _patched(panel), patch("custom_components.inim_alarm.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "smartliving"})
+        assert result["menu_options"] == ["smartliving_si", "smartliving_g"]
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "smartliving_si"})
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"host": "192.0.2.21", "port": 5004, "pin": "123456"},
         )
@@ -268,6 +273,8 @@ async def test_smartlan_port_reachable_from_the_internet_stops_the_setup(hass: H
     with _patched(panel), patch("custom_components.inim_alarm.flow.config_flow.async_port_reachable", exposed):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "smartliving"})
+        assert result["menu_options"] == ["smartliving_si", "smartliving_g"]
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "smartliving_si"})
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"host": "192.0.2.20", "port": 5004, "check_port_exposed": True},
         )

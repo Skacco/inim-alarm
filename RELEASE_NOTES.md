@@ -56,6 +56,11 @@
 - [SMARTLIVING] 505, 515, 1050 e 10100: supportati i firmware dall'1.0 al 5.1 (non ancora provati, tranne la 1050 5.11)
 - [SMARTLIVING] registro eventi ed esclusione zone anche sui firmware 5.x e precedenti
 - [SMARTLIVING] fix pagina «Periferiche» del pannello
+- [SMARTLIVING] scenari area per area nella pagina «Centrale»
+- [SMARTLIVING] fix codici e chiavi che potevano sparire dopo una lettura fallita
+- [SMARTLIVING] messaggi chiari quando la centrale rifiuta un comando o non risponde
+- [SMARTLIVING] SmartLAN/SI: timer, codici, chiavi e termostati in sola lettura
+- fix sensori delle resistenze che restavano dopo averle disattivate
 - [SMARTLIVING] scritture dei timer non ancora provate su una centrale vera
 
 ### Cosa fare per aggiornare

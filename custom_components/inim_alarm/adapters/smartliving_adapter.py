@@ -8,6 +8,7 @@ import time
 from dataclasses import replace
 from types import MappingProxyType
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from types import SimpleNamespace
@@ -31,6 +32,7 @@ from inim.smartliving import (
     ArmMode,
     Client,
     Configuration,
+    InvalidPinError,
     SmartLivingConnectionError,
     SmartLivingError,
     ZoneState,
@@ -189,6 +191,16 @@ def _event_type(code: int) -> str:
 
 
 PROGRAMMING_REFRESH = 1800
+PROGRAMMING_RETRY = 60       # after a failed read
+
+
+class SmartLivingLinkDown(HomeAssistantError, ConnectionError):
+    """Panel not reachable: a ConnectionError for the coordinators, a readable
+    message for who gave the command."""
+
+
+class SmartLivingCommandRefused(HomeAssistantError):
+    """The panel did not take a command: shown to the user as it is."""
 
 
 def _output_label(config: Configuration, output_id: int | None) -> str | None:
@@ -215,7 +227,7 @@ def _timer_program(program) -> dict:
     return {"days": tuple(days), "exceptions": exceptions, "single_times": True}
 
 
-class SmartLivingPinMissing(SmartLivingError):
+class SmartLivingPinMissing(HomeAssistantError):
     """A command was asked but no user PIN is configured."""
 
 
@@ -237,6 +249,7 @@ class SmartLivingAdapter:
         self._codes: dict = {}
         self._keys: dict = {}
         self._programming_at: float | None = None
+        self.codes_read = False
         self._zone_values: dict[int, float] = {}
         self._thermostats: dict[int, UnifiedThermostat] = {}
         self._thermostat_programs: dict = {}
@@ -265,7 +278,7 @@ class SmartLivingAdapter:
         try:
             await self._client.read_configuration()
         except SmartLivingConnectionError as err:
-            raise ConnectionError(str(err)) from err
+            raise SmartLivingLinkDown(str(err)) from err
         await self._refresh(force = True)
         self._event_log = await self._check_event_log()
 
@@ -373,21 +386,31 @@ class SmartLivingAdapter:
         now = time.monotonic()
         if self._programming_at is not None and now - self._programming_at < PROGRAMMING_REFRESH:
             return
-        self._programming_at = now
+        # a failed read is tried again after PROGRAMMING_RETRY, keeping what was read before
+        self._programming_at = now - PROGRAMMING_REFRESH + PROGRAMMING_RETRY
         client = self._client
         # not readable on this panel: the timers' state goes on without them
         try:
             if getattr(client, "supports_timer_programs", False):
                 self._timer_programs = await client.read_timer_programs()
             if getattr(client, "supports_codes", False):
-                self._codes = await client.read_codes()
-                self._keys = await client.read_keys()
+                codes, keys = await client.read_codes(), await client.read_keys()
+                self._codes, self._keys = codes, keys
+                self.codes_read = True
+            self._programming_at = now
         except SmartLivingError as err:
             _LOGGER.warning("SmartLiving: timer programs, codes or keys not readable: %s", err)
 
     async def set_timer_enabled(self, timer_id: int, enabled: bool) -> None:
         await self._command(self._client.set_timer_enabled(timer_id, enabled))
         await self.update_timers()
+
+    @property
+    def can_write(self) -> bool:
+        """Programming writes (timers, codes, keys, thermostats): through a
+        SmartLAN/G only; how a SmartLAN/SI takes them is not known."""
+        model = self._client.model
+        return model is not None and model.config_base == 0xFF0000
 
     @property
     def supports_timer_programs(self) -> bool:
@@ -437,7 +460,7 @@ class SmartLivingAdapter:
     async def update_zone_values(self) -> dict[int, float]:
         """{zone: line value %} (SmartLeague's terminal test)."""
         if self._suspended:
-            raise ConnectionError(LINK_SUSPENDED_MESSAGE)
+            raise SmartLivingLinkDown(LINK_SUSPENDED_MESSAGE)
         # wireless zones have no line to measure
         self._zone_values = {
             z: v for z, v in (await self._client.read_zone_values()).items() if z not in self._radio
@@ -520,7 +543,7 @@ class SmartLivingAdapter:
     async def update_system_faults(self) -> UnifiedSystemFaults:
         status = await self._client.read_panel_status()
         if status is None:
-            raise ConnectionError("SmartLiving: panel status not readable")
+            raise SmartLivingLinkDown("SmartLiving: panel status not readable")
         f = status.flags
         faults = {fault for fault, on in (
             (UnifiedSystemFault.LOW_BATTERY, f["battery"]),
@@ -604,7 +627,7 @@ class SmartLivingAdapter:
         try:
             status = await self._client.read_status()
         except SmartLivingConnectionError as err:
-            raise ConnectionError(str(err)) from err
+            raise SmartLivingLinkDown(str(err)) from err
         config = self._client.configuration
         assert config is not None
         zones: dict[int, UnifiedZone] = {}
@@ -662,6 +685,16 @@ class SmartLivingAdapter:
         self._refreshed_at = time.monotonic()
 
     @property
+    def scenario_modes(self) -> dict[int, dict[int, str]]:
+        """{scenario (0-based): {area: mode}} as programmed."""
+        config = self.configuration
+        names = {1: "total", 2: "partial", 3: "instant", 4: "disarmed"}
+        return {
+            sid - 1: {area: names[int(mode)] for area, mode in scenario.modes.items() if int(mode) in names}
+            for sid, scenario in config.scenarios.items() if scenario.modes
+        } if config is not None else {}
+
+    @property
     def zones(self) -> MappingProxyType[int, UnifiedZone]:
         return MappingProxyType(self._zones)
 
@@ -688,7 +721,7 @@ class SmartLivingAdapter:
         try:
             events = await self._client.read_events(limit)
         except SmartLivingConnectionError as err:
-            raise ConnectionError(str(err)) from err
+            raise SmartLivingLinkDown(str(err)) from err
         config = self._client.configuration
         area_names = config.area_names if config is not None else {}
         result = []
@@ -767,17 +800,21 @@ class SmartLivingAdapter:
     # ------------------------------------------------------------------
     def _require_pin(self) -> str:
         if not self._pin:
-            raise SmartLivingPinMissing("no user PIN configured for SmartLiving commands")
+            raise SmartLivingPinMissing("Nessun PIN configurato per i comandi della SmartLiving")
         return self._pin
 
     async def _command(self, coro) -> None:
         if self._suspended:
             coro.close()
-            raise ConnectionError(LINK_SUSPENDED_MESSAGE)
+            raise SmartLivingLinkDown(LINK_SUSPENDED_MESSAGE)
         try:
             await coro
         except SmartLivingConnectionError as err:
-            raise ConnectionError(str(err)) from err
+            raise SmartLivingLinkDown(str(err)) from err
+        except InvalidPinError as err:
+            raise SmartLivingCommandRefused("La centrale ha rifiutato il PIN") from err
+        except SmartLivingError as err:
+            raise SmartLivingCommandRefused(f"La centrale non ha eseguito il comando: {err}") from err
         finally:
             # the next poll reads the new state
             self._refreshed_at = None
