@@ -60,6 +60,8 @@
 - [SMARTLIVING] programmazione nel pannello: tempi aree, zone, uscite, tastiere, lettori, rubrica, codici, chiavi, eventi programmabili
 - [SMARTLIVING] eventi che attivano le uscite, che chiamano i numeri e delle sirene
 - [SMARTLIVING] fotografia TXT completa
+- [SMARTLIVING] codici e chiavi solo in lettura
+- [SMARTLIVING] fix valore delle linee: resistenza in kΩ, non %
 - [SMARTLIVING] zone doppie anche su 505, 515 e 1050
 - [SMARTLIVING] fix nomi degli eventi del registro sui firmware 5.x e precedenti
 - [SMARTLIVING] messaggi chiari quando la centrale rifiuta un comando o non risponde
