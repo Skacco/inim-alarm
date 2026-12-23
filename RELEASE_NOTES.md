@@ -34,12 +34,6 @@
 - registro eventi con i nomi giusti per ogni firmware
 - provate su centrali vere: 1050 (5.11, 6.x) e 10100 (6.07); le altre e la modifica dei timer non ancora
 
-### Correzioni
-- fix bip che continuava dopo il disinserimento
-- fix stato delle zone normalmente chiuse con rivelatore inerziale o tapparella
-- fix sensori delle resistenze che restavano dopo averle disattivate
-- foto degli allarmi visibili solo dopo il login
-
 ### Attenzione
 - ogni centrale usa **o Native o PrimeLAN**, non più insieme: chi le aveva entrambe resta in Native
 
