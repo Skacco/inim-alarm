@@ -66,6 +66,7 @@
 - [SMARTLIVING] fix nomi degli eventi del registro sui firmware 5.x e precedenti
 - [SMARTLIVING] messaggi chiari quando la centrale rifiuta un comando o non risponde
 - [SMARTLIVING] SmartLAN/SI: timer e termostati modificabili
+- fix stato delle zone normalmente chiuse con rivelatore inerziale o tapparella
 - fix sensori delle resistenze che restavano dopo averle disattivate
 - [SMARTLIVING] scritture dei timer non ancora provate su una centrale vera
 

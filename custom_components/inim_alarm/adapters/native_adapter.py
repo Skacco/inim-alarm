@@ -37,8 +37,8 @@ from inim.prime.native.models.terminals import (
     Terminal as NativeTerminal,
 )
 from ..models.timers import UnifiedTimer
+from ..models.line_resistances import TerminalLine
 from inim.prime.native.models.line_resistances import (
-    TerminalLine,
     line_settings_base,
     panel_resistances_address,
     terminal_location,

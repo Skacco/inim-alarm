@@ -54,7 +54,8 @@ function bandsFor(type, t, max, pulse) {
       spec = [[-1, "alarm"], [3, "ok"]];
       break;
     case 1: // normally closed
-      spec = [[-1, "ok"], [1, "alarm"]];
+      // Tapparella / Inerziale: the alarm is counted from the pulses, no band
+      spec = pulse ? [[-1, "ok"]] : [[-1, "ok"], [1, "alarm"]];
       break;
     case 2: // single balancing ("Bilanciato")
       spec = pulse
@@ -161,7 +162,7 @@ class InimZoneGauge extends HTMLElement {
       }
     }
     // only the thresholds the balancing type uses (NC: the second one only)
-    const used = { 0: [3], 1: [1], 2: pulse ? [0, 1] : [1, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4] }[a.tipo_bilanciamento] || [];
+    const used = { 0: [3], 1: pulse ? [] : [1], 2: pulse ? [0, 1] : [1, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4] }[a.tipo_bilanciamento] || [];
     for (const k of used.map((i) => t[i]).filter((k) => k !== undefined)) {
       if (k > max) continue;
       const x0 = scaleX + 13;

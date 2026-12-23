@@ -18,7 +18,7 @@ from ..models.gsm import UnifiedGSM
 from ..models.system_faults import UnifiedSystemFault, UnifiedSystemFaults
 from ..models.line_resistances import (
     EXPANSION_TERMINALS, KEYPAD_FIRST_TERMINAL, KEYPAD_TERMINALS, PANEL_TERMINALS,
-    BalanceType, LineSetting, LineState, TerminalLine,
+    LineSetting, TerminalLine,
 )
 from ..models.log_events import UnifiedLogEvent
 from ..models.thermostats import UnifiedThermostat
@@ -72,16 +72,6 @@ class SmartLivingLineSetting(LineSetting):
     @property
     def balance_label(self) -> str:
         return "Personalizzato" if self.balance == 6 else super().balance_label
-
-
-class SmartLivingLine(TerminalLine):
-    @property
-    def states(self):
-        # SmartLeague: a normally closed inertial or shutter line is always at
-        # rest, the alarm is counted from its pulses
-        if self.ohm is not None and self.setting.balance == BalanceType.NORMALLY_CLOSED and self.setting.pulse_detector:
-            return LineState.STANDBY, None
-        return super().states
 
 
 def _terminal_id(kind: str, device: int, terminal: int) -> int:
@@ -370,7 +360,7 @@ class SmartLivingAdapter:
                 continue
             ohm = values.get(zone_id)
             terminal_id = _terminal_id(*setting.location)
-            lines[terminal_id] = SmartLivingLine(
+            lines[terminal_id] = TerminalLine(
                 terminal_id,
                 SmartLivingLineSetting(
                     terminal_id, tuple(round(t * 1000) for t in setting.thresholds), setting.balance, setting.detector),

@@ -379,3 +379,16 @@ def test_open_line_at_full_scale():
     assert TerminalLine(29, nc, (29,), 40380).is_open       # Esp.05 / 07 full scale
     assert not TerminalLine(0, nc, (0,), 18000).is_open
     assert not TerminalLine(0, nc, (0,), None).is_open
+
+
+def test_normally_closed_pulse_detectors_are_always_at_rest():
+    """Prime/STUDIO (ModificaColorazioneFasceSoglie): every band green."""
+    from dataclasses import replace
+    from custom_components.inim_alarm.adapters import native_adapter
+    from custom_components.inim_alarm.models.line_resistances import TerminalLine
+
+    assert native_adapter.TerminalLine is TerminalLine
+    thresholds = (1600, 5600, 9100, 12500, 18000)
+    for detector, state in ((0x40, LineState.STANDBY), (0x80, LineState.STANDBY), (0, LineState.OPEN)):
+        line = replace(TerminalLine(0, LineSetting(0, thresholds, 1, detector), (0,)), ohm = 450000)
+        assert line.states == (state, None) and line.is_open
