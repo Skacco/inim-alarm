@@ -305,6 +305,11 @@ class InimPrimeGateway:
         return await self._native.set_timer_day(timer_id, day, slots)
 
     async def set_timer_astro(self, timer_id: int, offsets: tuple[int, int] | None) -> None:
+        if self.timer_ids_from_one:
+            # SmartLiving timers are always ordinary
+            if offsets is None:
+                return
+            raise ValueError("SmartLiving: no astronomical timers")
         if self._native is None:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         await self._native.set_timer_astro(timer_id, offsets)

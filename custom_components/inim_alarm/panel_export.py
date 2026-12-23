@@ -936,7 +936,8 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     lines = {}
     lr = _coord(entry, "line_resistances")
     try:
-        lines = (getattr(lr, "data", None) or {}) if lr else {}
+        # SmartLiving: percentages, not terminal lines
+        lines = (getattr(lr, "data", None) or {}) if lr and getattr(gw, "native_adapter", None) is not None else {}
     except Exception:  # noqa: BLE001
         lines = {}
 

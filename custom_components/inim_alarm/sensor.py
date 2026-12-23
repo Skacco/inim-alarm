@@ -44,7 +44,7 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
         # native link only. Temperature and internal resistance: added when the
         # panel first reports them (the system status is read after setup, and
         # panels without the power supply page never do)
-        if system_faults_coordinator.gateway.supports_line_resistances:
+        if system_faults_coordinator.gateway.native_adapter is not None:
             entities.append(PanelBatteryVoltageSensor(system_faults_coordinator))
             _add_power_sensors_when_known(entry, system_faults_coordinator, async_add_entities)
 

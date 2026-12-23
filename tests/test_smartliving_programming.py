@@ -24,7 +24,7 @@ class FakeClient:
         return {1: self.program}
 
     async def read_codes(self):
-        return {1: sl.Code(1, "MARIO", True, frozenset({1}), None)}
+        return {1: sl.Code(1, "MARIO", True)}
 
     async def read_keys(self):
         return {1: sl.Key(1, "ROSSA", False, True, frozenset({2}), 3)}

@@ -4394,7 +4394,7 @@ class InimAlarmPanel extends HTMLElement {
       const a = act?.attributes || {};
       const editable = admin && (Array.isArray(a.schedule) || a.sunset_offset !== undefined);
       return `
-        <div class="tmcard ${isAct && isEn ? "tm-act" : ""} ${isEn ? "" : "tm-off"} ${editable ? "tm-edit" : ""}" ${editable ? `data-timeredit="${esc(x.active)}" data-timerno="${x.timer_id + 1}"` : ""}>
+        <div class="tmcard ${isAct && isEn ? "tm-act" : ""} ${isEn ? "" : "tm-off"} ${editable ? "tm-edit" : ""}" ${editable ? `data-timeredit="${esc(x.active)}" data-timerno="${x.number ?? x.timer_id + 1}"` : ""}>
           <div class="tmhead">
             ${edit ? this._star(p, x.active) : mv(x.active)}
             <div class="tmname">
@@ -6833,7 +6833,8 @@ class InimAlarmPanel extends HTMLElement {
   _cardsTab(p, kind) {
     const items = kind === "radio" ? (p.radio || []) : (p.terminals || []);
     let intro = "";
-    if (kind === "terminali") {
+    // SmartLiving: only a % per zone, no line state, so nothing to say about tampers
+    if (kind === "terminali" && items.some((it) => this._s(it.resistance)?.attributes?.stato !== undefined)) {
       const bad = items.filter((it) => this._tampered(it));
       const open = items.filter((it) => {
         const a = this._s(it.resistance)?.attributes || {};

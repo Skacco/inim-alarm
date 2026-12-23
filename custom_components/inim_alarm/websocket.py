@@ -232,7 +232,11 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
         elif match := _THERMOSTAT_CLIMATE.match(key):
             thermostats.setdefault(int(match[1]), {})["climate"] = entity.entity_id
         elif match := _TIMER.match(key):
-            timer = timers.setdefault(int(match[1]), {"timer_id": int(match[1])})
+            timer = timers.setdefault(int(match[1]), {
+                "timer_id": int(match[1]),
+                # its number on the panel: SmartLiving ids start from 1, the native ones from 0
+                "number": int(match[1]) + (0 if entry.data.get("smartliving") else 1),
+            })
             if match[2]:
                 timer["enabled"] = entity.entity_id
             else:

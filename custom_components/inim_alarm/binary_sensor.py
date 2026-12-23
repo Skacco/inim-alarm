@@ -44,7 +44,7 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
                 SystemFaultBinarySensor(system_faults_coordinator, exposedSystemFault, entry.runtime_data.coordinators.panel_log_events)
             )
         # panel flags: native link only
-        if system_faults_coordinator.gateway.supports_line_resistances:
+        if system_faults_coordinator.gateway.native_adapter is not None:
             for flag in PANEL_FLAG_INFO:
                 entities.append(PanelFlagBinarySensor(system_faults_coordinator, flag))
         # SmartLiving 6.x: the flags of its "Stato centrale"

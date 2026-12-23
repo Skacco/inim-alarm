@@ -371,13 +371,17 @@ class SmartLivingAdapter:
         now = time.monotonic()
         if self._programming_at is not None and now - self._programming_at < PROGRAMMING_REFRESH:
             return
-        client = self._client
-        if getattr(client, "supports_timer_programs", False):
-            self._timer_programs = await client.read_timer_programs()
-        if getattr(client, "supports_codes", False):
-            self._codes = await client.read_codes()
-            self._keys = await client.read_keys()
         self._programming_at = now
+        client = self._client
+        # not readable on this panel: the timers' state goes on without them
+        try:
+            if getattr(client, "supports_timer_programs", False):
+                self._timer_programs = await client.read_timer_programs()
+            if getattr(client, "supports_codes", False):
+                self._codes = await client.read_codes()
+                self._keys = await client.read_keys()
+        except SmartLivingError as err:
+            _LOGGER.warning("SmartLiving: timer programs, codes or keys not readable: %s", err)
 
     async def set_timer_enabled(self, timer_id: int, enabled: bool) -> None:
         await self._command(self._client.set_timer_enabled(timer_id, enabled))
@@ -431,7 +435,10 @@ class SmartLivingAdapter:
         """{zone: line value %} (SmartLeague's terminal test)."""
         if self._suspended:
             raise ConnectionError(LINK_SUSPENDED_MESSAGE)
-        self._zone_values = await self._client.read_zone_values()
+        # wireless zones have no line to measure
+        self._zone_values = {
+            z: v for z, v in (await self._client.read_zone_values()).items() if z not in self._radio
+        }
         return self._zone_values
 
     @property
