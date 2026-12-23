@@ -12,7 +12,6 @@ from inim.smartliving import InvalidPinError, SmartLivingCommandError, SmartLivi
 from inim.smartliving.protocol import Protocol
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.inim_alarm.adapters.smartliving_adapter import PROGRAMMING_RETRY
 from custom_components.inim_alarm.const import DOMAIN
 from custom_components.inim_alarm.panel_export import build_panel_txt, read_programming
 
@@ -67,7 +66,7 @@ async def test_everything(hass: HomeAssistant, hass_ws_client, caplog, model, fi
         live = [e for e in entities if e.disabled_by is None and hass.states.get(e.entity_id) is not None]
         assert [e.entity_id for e in live if hass.states.get(e.entity_id).state == "unavailable"] == []
         assert count["event"] == 1 and count["alarm_control_panel"] == 1
-        writable = {k: any(e.domain == "switch" and k in e.unique_id for e in live) for k in ("code_", "key_", "timer")}
+        writable = {k: any(e.domain == "switch" and k in e.unique_id for e in live) for k in ("timer",)}
         assert writable == dict.fromkeys(writable, True)
         assert count.get("climate", 0) == (1 if family >= "3.0" else 0)
         errors = []
@@ -85,7 +84,7 @@ async def test_everything(hass: HomeAssistant, hass_ws_client, caplog, model, fi
                 for s in ("turn_on", "turn_off", "turn_on"):
                     await call(e.domain, s, t)
                     want = "on" if s == "turn_on" else "off"
-                    if ("code_" in e.unique_id or "key_" in e.unique_id or "timer" in e.unique_id) and hass.states.get(e.entity_id).state != want:
+                    if "timer" in e.unique_id and hass.states.get(e.entity_id).state != want:
                         errors.append((e.entity_id, s, hass.states.get(e.entity_id).state))
             elif e.domain == "button":
                 await call("button", "press", t)
@@ -157,29 +156,21 @@ async def test_everything(hass: HomeAssistant, hass_ws_client, caplog, model, fi
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-def code_switches(hass, entry):
-    return sorted(e.unique_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-                  if e.domain == "switch" and ("code_" in e.unique_id or "key_" in e.unique_id))
-
-
-async def test_a_failed_read_keeps_the_codes(hass: HomeAssistant):
-    """Codes not read at a restart: the entities stay, and come back by themselves."""
+async def test_codes_and_keys_are_read_only(hass: HomeAssistant):
+    """No entity and no way to disable an alarm code or key from Home Assistant."""
+    from inim.smartliving import Client
+    assert not [n for n in dir(Client) if n.startswith(("set_", "write_")) and ("code" in n or "key" in n)]
     panel = MemoryPanel("SmartLiving 1050", "6.09", "6.0", True)
     with patched(panel):
         entry = await setup(hass, panel)
-        before = code_switches(hass, entry)
-        assert len(before) >= 4
-        with patch("inim.smartliving.Client.read_codes", side_effect=SmartLivingConnectionError("down")):
-            assert await hass.config_entries.async_reload(entry.entry_id)
-            await hass.async_block_till_done()
-            assert code_switches(hass, entry) == before
-        timers = entry.runtime_data.coordinators.timers
-        adapter = timers.gateway.smartliving_adapter if hasattr(timers.gateway, "smartliving_adapter") else timers.gateway._smartliving
-        assert not adapter.codes_read
-        adapter._programming_at -= PROGRAMMING_RETRY + 1
-        await timers.async_refresh()
+        registry = er.async_get(hass)
+        # switches left by a development build go away
+        for kind in ("code_1", "key_1"):
+            registry.async_get_or_create("switch", DOMAIN, f"{SERIAL}_{kind}", config_entry=entry)
+        assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
-        assert hass.states.get("switch.codici_mario").state == "on"
+        assert [e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+                if "_code_" in e.unique_id or "_key_" in e.unique_id] == []
         await hass.config_entries.async_unload(entry.entry_id)
 
 

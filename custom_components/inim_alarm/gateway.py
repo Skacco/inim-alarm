@@ -321,26 +321,6 @@ class InimPrimeGateway:
             raise InimPrimeFeatureNotSupportedError("Timers require the native protocol")
         await self._native.set_timer_exceptions(timer_id, items)
 
-    # ------------------------------------------------------------------
-    # User codes and keys (SmartLiving): enabled, read with the timers
-    # ------------------------------------------------------------------
-    @property
-    def supports_codes(self) -> bool:
-        return self._native is None and self._smartliving_has("codes")
-
-    @property
-    def codes_read(self) -> bool:
-        """False until the codes and keys have been read once."""
-        return self.supports_codes and self._smartliving.codes_read
-
-    @property
-    def codes(self) -> dict:
-        return self._smartliving.codes if self.supports_codes else {}
-
-    @property
-    def keys(self) -> dict:
-        return self._smartliving.keys if self.supports_codes else {}
-
     @property
     def backends_active(self) -> list[str]:
         active = []

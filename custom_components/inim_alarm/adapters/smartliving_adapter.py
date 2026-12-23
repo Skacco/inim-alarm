@@ -156,13 +156,10 @@ class SmartLivingAdapter:
         self._refreshed_at: float | None = None
         # timers, thermostats, radio devices, Nexus (models with `extras`)
         self._timers: dict[int, UnifiedTimer] = {}
-        # timer programs, codes and keys change only when the panel is
+        # timer programs change only when the panel is
         # reprogrammed: read again every PROGRAMMING_REFRESH or after a write
         self._timer_programs: dict = {}
-        self._codes: dict = {}
-        self._keys: dict = {}
         self._programming_at: float | None = None
-        self.codes_read = False
         self._lines: dict[int, TerminalLine] = {}
         self._thermostats: dict[int, UnifiedThermostat] = {}
         self._thermostat_programs: dict = {}
@@ -295,7 +292,7 @@ class SmartLivingAdapter:
         return self._timers
 
     async def _update_programming(self) -> None:
-        """Timer programs, codes and keys, at most every PROGRAMMING_REFRESH."""
+        """Timer programs, at most every PROGRAMMING_REFRESH."""
         now = time.monotonic()
         if self._programming_at is not None and now - self._programming_at < PROGRAMMING_REFRESH:
             return
@@ -306,13 +303,9 @@ class SmartLivingAdapter:
         try:
             if getattr(client, "supports_timer_programs", False):
                 self._timer_programs = await client.read_timer_programs()
-            if getattr(client, "supports_codes", False):
-                codes, keys = await client.read_codes(), await client.read_keys()
-                self._codes, self._keys = codes, keys
-                self.codes_read = True
             self._programming_at = now
         except SmartLivingError as err:
-            _LOGGER.warning("SmartLiving: timer programs, codes or keys not readable: %s", err)
+            _LOGGER.warning("SmartLiving: timer programs not readable: %s", err)
 
     @property
     def supports_programming(self) -> bool:
@@ -354,18 +347,6 @@ class SmartLivingAdapter:
         await self._command(self._client.set_timer_exceptions(timer_id, exceptions))
         self._programming_at = None
         await self.update_timers()
-
-    @property
-    def supports_codes(self) -> bool:
-        return bool(getattr(self._client, "supports_codes", False))
-
-    @property
-    def codes(self) -> dict:
-        return self._codes
-
-    @property
-    def keys(self) -> dict:
-        return self._keys
 
     @property
     def supports_lines(self) -> bool:

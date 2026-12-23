@@ -25,12 +25,6 @@ class FakeClient:
     async def read_timer_programs(self):
         return {1: self.program}
 
-    async def read_codes(self):
-        return {1: sl.Code(1, "MARIO", True, frozenset({1}), None)}
-
-    async def read_keys(self):
-        return {1: sl.Key(1, "ROSSA", False, True, frozenset({2}), 3)}
-
     async def set_timer_day(self, timer, weekday, slots):
         self.calls.append(("day", timer, weekday, slots))
 
@@ -58,7 +52,6 @@ def test_adapter_reads_and_writes():
     adapter = SmartLivingAdapter(client, None)
     timers = asyncio.run(adapter.update_timers())
     assert timers[1].days[0] == (("07:30", "08:15"),)
-    assert adapter.codes[1].name == "MARIO" and adapter.keys[1].timer == 3
     asyncio.run(adapter.set_timer_day(1, 6, [("10:00", "11:00")]))    # Sunday
     assert client.calls == [("day", 1, 0, [("10:00", "11:00")])]
     lines = asyncio.run(adapter.update_lines())

@@ -62,7 +62,6 @@
 - [SMARTLIVING] fotografia TXT completa
 - [SMARTLIVING] zone doppie anche su 505, 515 e 1050
 - [SMARTLIVING] fix nomi degli eventi del registro sui firmware 5.x e precedenti
-- [SMARTLIVING] fix codici e chiavi che potevano sparire dopo una lettura fallita
 - [SMARTLIVING] messaggi chiari quando la centrale rifiuta un comando o non risponde
 - [SMARTLIVING] SmartLAN/SI: timer e termostati modificabili
 - fix sensori delle resistenze che restavano dopo averle disattivate
