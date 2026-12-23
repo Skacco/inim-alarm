@@ -99,11 +99,11 @@ Mantiene opzioni, piantine, preferiti ed entità (stessi entity_id: storico, pla
 
 1. Nel **terminale** (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b1/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
 2. Riavvia Home Assistant.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, preferiti e la plancia della barra laterale.
-4. Ora la vecchia integrazione non ha più centrali. Nel Marketplace apri **Inim Alarm**, menu ⋮ → **Disinstalla** (cancella la cartella `custom_components/inim_prime`), poi **Installa** la 2.0.0b1 e riavvia: da qui in avanti gli aggiornamenti arrivano dal Marketplace.
+4. Ora la vecchia integrazione non ha più centrali. Nel Marketplace apri **Inim Alarm**, menu ⋮ → **Disinstalla** (cancella la cartella `custom_components/inim_prime`), poi **Installa** la 2.0.0 e riavvia: da qui in avanti gli aggiornamenti arrivano dal Marketplace.
 
 Da cambiare a mano:
 - le automazioni e gli script che chiamano i servizi `inim_prime.*`: diventano `inim_alarm.*`;

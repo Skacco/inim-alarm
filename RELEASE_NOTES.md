@@ -2,73 +2,46 @@
 
 **L'integrazione ora si chiama Inim Alarm.** Il repository è diventato `Skacco/inim-alarm` (il vecchio indirizzo funziona ancora) e il dominio è `inim_alarm`, prima `inim_prime`. Il nome nuovo vale per tutte le centrali, Prime e SmartLiving.
 
-### Funzioni nuove
+### Pannello Allarme
+- nuova voce **Allarme** nella barra laterale: dashboard, zone, piantina, uscite, termostati, timer, centrale, periferiche, terminali, telecamere
+- allarme in corso a tutto schermo, con zona, telecamera e foto
+- piantine 2D e **Casa 3D** (anche da ArchiFacile e Sweet Home 3D)
+- notifiche sul telefono: allarme, inserimento, disinserimento, guasti
+- walk test e cronologia delle zone
+- nuove card per le plance: allarme, uscite, tapparelle, casa
+- schede visibili per persona, pannello solo per amministratori
+- backup ZIP e fotografia TXT della programmazione
 
-- backup ZIP dei dati integrazione: esporta/ripristina dalle Impostazioni (PIN escluso e preservato)
-- fotografia TXT della programmazione centrale (aree, zone, terminali, scenari, uscite, timer…)
-- [PRIME] moduli domotici compatibile anche con fw 5.x
-- programmazione centrale nel pannello (amministratori): tempi area, dettagli zona, opzioni uscite, aree tastiere, rubrica
-- scenari nella pagina Centrale: modo per area, attivazione, stella per metterli nella Dashboard
-- fotografia TXT completa: tempi aree, scenari, uscite, tastiere, rubrica; file con nome modello-data
-- Periferiche e Icone si aprono subito
-- webhook in tempo reale anche con la sola modalità Native
-- outer frame selezionabile
-- modello centrale nel titolo
-- zone doppie subito dopo la principale
-- [PRIME] programmazione letta come Prime/STUDIO: tutte le opzioni zona (anche Incendio), tipo rivelatore (inerziale, tapparella), tempo di ingresso 2, altre opzioni uscite
-- [PRIME] fotografia TXT e pagina Centrale: codici utente (senza PIN), chiavi, lettori, sirene, tasti funzione delle tastiere, eventi programmabili con le formule, eventi che attivano le uscite, numeri della rubrica chiamati da ogni evento
-- [PRIME] sirene: valori in tempo reale (tensione batteria e linea, temperatura, schiuma, tamper)
-- [PRIME] timer anche su firmware 5
-- [SMARTLIVING] 10100 (firmware 6.x): guasti e stati della centrale, tensione batteria, periferiche (presenza, scomparsa, sabotaggio, tipo, firmware, tensione)
-- [SMARTLIVING] 1050 firmware 5.11: solo le zone vere, con terminale e area, e gli scenari
-- foto degli allarmi visibili solo dopo il login (non più nella cartella `www`)
-- [PRIME] eventi programmabili con il loro nome (es. «Apertura porta») e le uscite che attivano, all'evento e al ripristino
-- [PRIME] scenari con le uscite che attivano: quella della scheda dello scenario e quelle del suo evento «Applicazione scenario», nella pagina Centrale e nel TXT
-- [PRIME] uscite e numeri chiamati dagli eventi letti con la numerazione giusta di Prime/STUDIO; compaiono anche le uscite senza interruttore in Home Assistant
-- pagina Centrale: la parte con la programmazione compare subito (ultima lettura, aggiornata in sottofondo), con un avviso mentre la legge la prima volta
-- pannello: si aggiorna cambiando solo quello che cambia, senza ridisegnare la pagina (niente più icone che lampeggiano né pagine che scorrono da sole)
-- pannello sul telefono: zone su una colonna, righe dell'alimentazione allineate, codici con i pulsanti Menu, Uscite e Tastiera su una riga
-- [SMARTLIVING] 1050 firmware 5.x: timer, termostati, dispositivi radio e periferiche
-- [SMARTLIVING] 1050 firmware 6.x: timer, termostati, dispositivi radio, periferiche, stato centrale, batteria e Nexus
-- [SMARTLIVING] sulla 1050 gli indirizzi vengono dalle mappe di memoria di SmartLeague e non sono ancora provati su una centrale vera
-- [SMARTLIVING] fix registro eventi pieno e nomi eventi
-- [SMARTLIVING] fix radio sulla 10100, periferiche più veloci
-- [PRIME Native] fix comandi con PIN su PrimeLAN 4.00
-- [PRIME Native] fix scenari su PrimeLAN 4.00
-- [PRIME PrimeLAN] fix errore sugli scenari con PrimeLAN 4.00
-- [PRIME] codici: «Tasti F dopo il PIN» al posto di «Tastiera»
-- [PRIME] fix funzioni di codici e chiavi (es. «Panico» dei telecomandi)
-- pannello Allarme: opzione «solo per gli amministratori»
-- pannello Allarme: in «Schede visibili» si può togliere l'intero pannello a una persona
-- passando da PrimeLAN a Native, zone e aree prendono i tempi della Native
-- riconfigurazione: l'integrazione si ferma durante la prova di connessione (niente due connessioni insieme)
-- pannello Allarme: in «Schede visibili» si può togliere anche la Dashboard (il pannello si apre sulla prima scheda permessa)
-- [PRIME Native] errore chiaro quando la PrimeLAN risponde vuoto
-- [PRIME Native] avvio di HA più veloce: nomi e configurazione presi dall'avvio precedente e ricontrollati dopo 2 minuti; la ricarica dell'integrazione li rilegge dalla centrale
-- [PRIME Native] avvio più veloce: stato uscite, timer e resistenze di linea letti dopo l'avvio
-- pannello Allarme: fix bip che continuava dopo il disinserimento
-- [SMARTLIVING] termostati modificabili: modo, stagione, temperatura manuale e programmi
-- [SMARTLIVING] timer attivabili e disattivabili
-- [SMARTLIVING] orari ed eccezioni dei timer modificabili (azione «set_timer_schedule»)
-- [SMARTLIVING] uscita attivata da ogni scenario (attributo)
-- [SMARTLIVING] resistenza (kΩ), stato, bilanciamento e soglie di ogni linea, come sulla Prime (opzione «resistenze terminali»)
-- [SMARTLIVING] SmartLAN/G: nomi e configurazione letti all'indirizzo giusto (1050 firmware 6.x)
-- [SMARTLIVING] 505, 515, 1050 e 10100: supportati i firmware dall'1.0 al 5.1 (non ancora provati, tranne la 1050 5.11)
-- [SMARTLIVING] registro eventi ed esclusione zone anche sui firmware 5.x e precedenti
-- [SMARTLIVING] fix pagina «Periferiche» del pannello
-- [SMARTLIVING] scenari area per area nella pagina «Centrale»
-- [SMARTLIVING] programmazione nel pannello: tempi aree, zone, uscite, tastiere, lettori, rubrica, codici, chiavi, eventi programmabili
-- [SMARTLIVING] eventi che attivano le uscite, che chiamano i numeri e delle sirene
-- [SMARTLIVING] fotografia TXT completa
-- [SMARTLIVING] codici e chiavi solo in lettura
-- [SMARTLIVING] fix valore delle linee: resistenza in kΩ, non %
-- [SMARTLIVING] zone doppie anche su 505, 515 e 1050
-- [SMARTLIVING] fix nomi degli eventi del registro sui firmware 5.x e precedenti
-- [SMARTLIVING] messaggi chiari quando la centrale rifiuta un comando o non risponde
-- [SMARTLIVING] SmartLAN/SI: timer e termostati modificabili
+### Prime
+- programmazione in lettura: aree, zone, uscite, scenari, tastiere, lettori, sirene, rubrica, codici (senza PIN), chiavi, eventi programmabili
+- timer: orari, eccezioni e timer astronomici modificabili, anche su firmware 5
+- periferiche: firmware, tensione, stato e morsetti collegati
+- moduli domotici, sirene in tempo reale, Nexus e comandi SMS
+- opzione «Utente per le uscite»
+- webhook in tempo reale anche in Native
+- avvio di Home Assistant più veloce
+- fix comandi e scenari con PrimeLAN 4.00
+- fix registro e funzioni di codici e chiavi
+
+### SmartLiving
+- SmartLAN/G e SmartLAN/SI (anche con criptazione)
+- 505, 515, 1050 e 10100, firmware dall'1.0 al 6.x
+- timer: attivazione, orari ed eccezioni modificabili
+- termostati: modo, stagione, temperatura e programmi modificabili
+- programmazione in lettura come sulla Prime; codici e chiavi solo in lettura
+- resistenza (kΩ), stato, bilanciamento e soglie delle linee
+- zone doppie, radio, periferiche, stato centrale e batteria
+- registro eventi con i nomi giusti per ogni firmware
+- provate su centrali vere: 1050 (5.11, 6.x) e 10100 (6.07); le altre e la modifica dei timer non ancora
+
+### Correzioni
+- fix bip che continuava dopo il disinserimento
 - fix stato delle zone normalmente chiuse con rivelatore inerziale o tapparella
 - fix sensori delle resistenze che restavano dopo averle disattivate
-- [SMARTLIVING] scritture dei timer non ancora provate su una centrale vera
+- foto degli allarmi visibili solo dopo il login
+
+### Attenzione
+- ogni centrale usa **o Native o PrimeLAN**, non più insieme: chi le aveva entrambe resta in Native
 
 ### Cosa fare per aggiornare
 
@@ -77,18 +50,18 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 **Modo semplice: riparti da zero.** Riconfiguri la centrale a mano (perdi opzioni, piantine, preferiti e le automazioni basate sul dispositivo; le automazioni e le plance basate sulle entità restano, se elimini la vecchia integrazione **prima** di aggiungere la nuova).
 
 1. In `Impostazioni` → `Dispositivi e servizi` elimina la vecchia integrazione. Se chiede «Elimina e disinstalla?», qui va bene.
-2. Nel Marketplace apri **Inim Alarm**, menu ⋮ → **Disinstalla**, poi **Installa** l'ultima beta e riavvia.
+2. Nel Marketplace apri **Inim Alarm**, menu ⋮ → **Disinstalla**, poi **Installa** la 2.0 e riavvia.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e riconfigura la centrale.
 
 **Per non perdere la configurazione: dal terminale.** Mantiene opzioni, piantine, preferiti ed entità (stessi entity_id: storico, plance e automazioni restano). **Non usare** *Disinstalla* né *Elimina e disinstalla* finché le centrali sono configurate.
 
 1. Nel terminale (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0b13/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
 2. Riavvia Home Assistant.
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
-4. Ora la vecchia non ha più centrali: nel Marketplace **Disinstalla** (cancella `custom_components/inim_prime`), poi **Installa** l'ultima beta e riavvia.
+4. Ora la vecchia non ha più centrali: nel Marketplace **Disinstalla** (cancella `custom_components/inim_prime`), poi **Installa** la 2.0 e riavvia.
 
 ### Da cambiare a mano
 
@@ -98,8 +71,6 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 - I link salvati, per esempio sul tablet a parete: il pannello `/inim-prime-pannello` diventa `/inim-alarm` e la plancia `/inim-prime` diventa `/inim-alarm-plancia`.
 
 Le card (`inim-alarm-card`, `inim-zone-gauge`, ecc.) non cambiano.
-
-È una beta: per installarla in HACS attiva *Mostra versioni beta* nell'integrazione.
 
 ## Novità 1.6.0
 
