@@ -302,7 +302,7 @@ Device unico con le tapparelle configurate (cover con Apri/Chiudi ed eventuale p
 Device unico con i sensori di temperatura dei termostati (solo modalità Native, se presenti sulla centrale).
 
 ## Terminali (resistenza in tempo reale)
-**Consigliato: 30000 ms.** Solo modalità Native, disattivato di default.
+**Consigliato: 30000 ms.** Prime (modalità Native) e SmartLiving, disattivato di default.
 
 Per attivarlo: *Configura → Intervalli di scansione → "Intervallo lettura resistenze terminali"*.
 - `0` = disattivato (default);

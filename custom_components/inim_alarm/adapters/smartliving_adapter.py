@@ -16,6 +16,10 @@ from types import SimpleNamespace
 from ..const import LINK_SUSPENDED_MESSAGE
 from ..models.gsm import UnifiedGSM
 from ..models.system_faults import UnifiedSystemFault, UnifiedSystemFaults
+from ..models.line_resistances import (
+    EXPANSION_TERMINALS, KEYPAD_FIRST_TERMINAL, KEYPAD_TERMINALS, PANEL_TERMINALS,
+    BalanceType, LineSetting, LineState, TerminalLine,
+)
 from ..models.log_events import UnifiedLogEvent
 from ..models.thermostats import UnifiedThermostat
 from inim.prime.native.climate import ThermostatProgram
@@ -61,6 +65,33 @@ _ZONE_STATE_TO_UNIFIED: dict[ZoneState, UnifiedZoneState] = {
     ZoneState.OPEN: UnifiedZoneState.ALARM,
     ZoneState.TAMPER: UnifiedZoneState.TAMPER,
 }
+
+class SmartLivingLineSetting(LineSetting):
+    """The Prime's, with SmartLeague's "Personalizzato" too."""
+
+    @property
+    def balance_label(self) -> str:
+        return "Personalizzato" if self.balance == 6 else super().balance_label
+
+
+class SmartLivingLine(TerminalLine):
+    @property
+    def states(self):
+        # SmartLeague: a normally closed inertial or shutter line is always at
+        # rest, the alarm is counted from its pulses
+        if self.ohm is not None and self.setting.balance == BalanceType.NORMALLY_CLOSED and self.setting.pulse_detector:
+            return LineState.STANDBY, None
+        return super().states
+
+
+def _terminal_id(kind: str, device: int, terminal: int) -> int:
+    """The Prime's terminal number for a SmartLiving terminal."""
+    if kind == "keypad":
+        return KEYPAD_FIRST_TERMINAL + (device - 1) * KEYPAD_TERMINALS + terminal - 1
+    if kind == "expansion":
+        return PANEL_TERMINALS + (device - 1) * EXPANSION_TERMINALS + terminal - 1
+    return terminal - 1
+
 
 def _event_type(event) -> str:
     """Event name from the library, which knows the numbering of the panel's
@@ -132,7 +163,7 @@ class SmartLivingAdapter:
         self._keys: dict = {}
         self._programming_at: float | None = None
         self.codes_read = False
-        self._zone_values: dict[int, float] = {}
+        self._lines: dict[int, TerminalLine] = {}
         self._thermostats: dict[int, UnifiedThermostat] = {}
         self._thermostat_programs: dict = {}
         self._radio: dict = {}
@@ -337,22 +368,36 @@ class SmartLivingAdapter:
         return self._keys
 
     @property
-    def supports_zone_values(self) -> bool:
+    def supports_lines(self) -> bool:
         return self._client_supports("supports_timers")
 
     @property
-    def zone_values(self) -> dict[int, float]:
-        return self._zone_values
+    def lines(self) -> dict[int, TerminalLine]:
+        """{terminal: line}, numbered as on the Prime (panel, expansions, keypads)."""
+        return self._lines
 
-    async def update_zone_values(self) -> dict[int, float]:
-        """{zone: line value %} (SmartLeague's terminal test)."""
+    async def update_lines(self) -> dict[int, TerminalLine]:
+        """Resistance, balancing and thresholds of the wired zones."""
         if self._suspended:
             raise SmartLivingLinkDown(LINK_SUSPENDED_MESSAGE)
-        # wireless zones have no line to measure
-        self._zone_values = {
-            z: v for z, v in (await self._client.read_zone_values()).items() if z not in self._radio
-        }
-        return self._zone_values
+        values = await self._client.read_zone_values()
+        doubles = {z.double_of: z.zone_id for z in self._client.configuration.zones.values() if z.double_of is not None}
+        lines = {}
+        for zone_id, setting in self._client.line_settings.items():
+            # wireless zones have no line to measure
+            if zone_id in self._radio:
+                continue
+            ohm = values.get(zone_id)
+            terminal_id = _terminal_id(*setting.location)
+            lines[terminal_id] = SmartLivingLine(
+                terminal_id,
+                SmartLivingLineSetting(
+                    terminal_id, tuple(round(t * 1000) for t in setting.thresholds), setting.balance, setting.detector),
+                (zone_id, doubles[zone_id]) if zone_id in doubles else (zone_id,),
+                None if ohm is None else round(ohm * 1000),
+            )
+        self._lines = lines
+        return lines
 
     @property
     def thermostats(self) -> dict[int, UnifiedThermostat]:

@@ -75,6 +75,10 @@ class MemoryPanel:
         self.cfg(offset, bytes(alarm) + bytes(size * (events - 1)))
         if t["added_outputs"] is not None:
             self.cfg(t["added_outputs"], b"\xff" * 24)
+        if t["siren_records"] is not None:
+            # the green LED for zone 1 in alarm, off at the memory reset
+            none = b"\xff\x7f"
+            self.cfg(t["siren_records"], (bytes(2) + none * 19) * 10)
         if t["equations"] is not None:
             # NOT [zone 1 in alarm]; the others never programmed
             self.cfg(t["equations"], bytes.fromhex("00400000000c00e000").ljust(48, b"\x00") + b"\xff" * 48 * (t["programs"] - 1))
@@ -89,6 +93,8 @@ class MemoryPanel:
         for i in (3, 4):
             records[i * 12 + 11] = 1
         records[2 * 12 + 11] = 3
+        for i in (0, 1, 2, 10, 11, 5, 6):       # SmartLeague's default thresholds
+            records[12 * i:12 * i + 6] = bytes([16, 56, 91, 125, 180, 4 if i == 2 else 1])
         self.cfg(m["terminal_records"], bytes(records))
         zr = m["zone_record_size"]
         self.cfg(m["zone_records"], b"".join((bytes([1 << (i % 3), 0]) + bytes(zr - 2)) for i in range(zones * double)))
@@ -118,7 +124,7 @@ class MemoryPanel:
         if m["thermostat"]:
             bank, offset = m["thermostat"]
             put(bank, self.base + offset, bytes([1, 0, 100]) + bytes([110] * 192))
-        put(0, m["zone_values"], (4250).to_bytes(2, "little"))
+        put(0, m["zone_values"], b"".join(v.to_bytes(2, "little") for v in (425, 32, 425)) + b"\xff\xff" * 7)
         # live status: areas 1-3 disarmed, zones at rest and enabled
         # (each address is a page of its own there, not a byte)
         nibbles = areas // 2 + 1

@@ -1,5 +1,7 @@
 """SmartLiving timer programs, codes and keys, zone line values (adapter)."""
 import asyncio
+from inim.smartliving import LineSetting
+from types import SimpleNamespace
 
 from inim.smartliving import extras as sl
 
@@ -33,7 +35,15 @@ class FakeClient:
         self.calls.append(("day", timer, weekday, slots))
 
     async def read_zone_values(self):
-        return {3: 42.5}
+        return {3: 4.25, 11: 100.0, 12: 0.5}
+
+    line_settings = {
+        3: LineSetting((1.6, 5.6, 9.1, 12.5, 18.0), 4, 0, ("panel", 0, 3)),
+        11: LineSetting((1.6, 5.6, 9.1, 12.5, 18.0), 1, 0x40, ("expansion", 1, 1)),
+        12: LineSetting((1.6, 5.6, 9.1, 12.5, 18.0), 6, 0, ("keypad", 2, 1)),
+    }
+    configuration = SimpleNamespace(zones={
+        3: SimpleNamespace(zone_id=3, double_of=None), 53: SimpleNamespace(zone_id=53, double_of=3)})
 
 
 def test_timer_program_monday_first_and_exceptions():
@@ -51,7 +61,13 @@ def test_adapter_reads_and_writes():
     assert adapter.codes[1].name == "MARIO" and adapter.keys[1].timer == 3
     asyncio.run(adapter.set_timer_day(1, 6, [("10:00", "11:00")]))    # Sunday
     assert client.calls == [("day", 1, 0, [("10:00", "11:00")])]
-    assert asyncio.run(adapter.update_zone_values()) == {3: 42.5}
+    lines = asyncio.run(adapter.update_lines())
+    assert set(lines) == {2, 10, 512}                 # numbered as the Prime's terminals
+    double = lines[2]
+    assert double.ohm == 4250 and double.zone_ids == (3, 53) and double.setting.thresholds_kohm[0] == 1.6
+    assert [x.value for x in double.states] == ["allarme", "riposo"]
+    assert lines[10].is_open and lines[10].states[0].value == "riposo"     # inertial: pulses, no band
+    assert lines[512].setting.balance_label == "Personalizzato" and lines[512].states[0].value == "sconosciuto"
 
 
 def test_slot_with_only_the_off_time():

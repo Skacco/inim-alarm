@@ -448,18 +448,18 @@ class InimPrimeGateway:
 
     @property
     def supports_line_resistances(self) -> bool:
-        """Native: line resistances; SmartLiving: the line value (%) of each zone."""
-        return self._native is not None or self._smartliving_has("zone_values")
+        """Native and SmartLiving: resistance, balancing and state of each line."""
+        return self._native is not None or self._smartliving_has("lines")
 
     @property
     def line_resistances(self) -> dict:
-        if self._native is None and self._smartliving_has("zone_values"):
-            return self._smartliving.zone_values
+        if self._native is None and self._smartliving_has("lines"):
+            return self._smartliving.lines
         return self._native.lines if self._native is not None else {}
 
     async def update_line_resistances(self) -> dict:
-        if self._native is None and self._smartliving_has("zone_values"):
-            return await self._smartliving.update_zone_values()
+        if self._native is None and self._smartliving_has("lines"):
+            return await self._smartliving.update_lines()
         if self._native is None:
             return {}
         if self._polling_held() and self.line_resistances:

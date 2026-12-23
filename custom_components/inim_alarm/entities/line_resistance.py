@@ -153,30 +153,3 @@ class LineConfigurationSensor(
             "zona_doppia": is_double_zone(line.setting),
             "soglie_kohm": line.setting.thresholds_kohm,
         }
-
-
-class LineValueSensor(
-    CoordinatorEntity[InimPrimeLineResistancesUpdateCoordinator],
-    SensorEntity,
-):
-    """SmartLiving: the line value of a zone in % (SmartLeague's terminal
-    test); same device and unique id scheme as the Prime line resistances."""
-    _attr_native_unit_of_measurement = "%"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_suggested_display_precision = 1
-    _attr_icon = "mdi:sine-wave"
-
-    def __init__(self, coordinator: InimPrimeLineResistancesUpdateCoordinator, zone_id: int, label: str):
-        super().__init__(coordinator)
-        self.zone_id = zone_id
-        self._attr_name = label or f"Zona {zone_id}"
-        self._attr_unique_id = f"{coordinator.serial_number}_line_{zone_id}"
-        self._attr_device_info = create_lines_device_info(coordinator.serial_number)
-
-    @property
-    def native_value(self) -> float | None:
-        return (self.coordinator.data or {}).get(self.zone_id)
-
-    @property
-    def available(self) -> bool:
-        return super().available and self.native_value is not None

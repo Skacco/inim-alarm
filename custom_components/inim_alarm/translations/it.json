@@ -156,7 +156,7 @@
               "panel_log_events": "Ogni quanto Home Assistant scarica i nuovi eventi del registro.",
               "outputs": "Ogni quanto Home Assistant legge lo stato delle uscite.",
               "scenarios": "Ogni quanto Home Assistant legge quale scenario è attivo.",
-              "line_resistances": "Consigliato 30000 ms. 0 = disattivato, minimo 5000 ms. Crea il dispositivo «Terminali» con la resistenza (kΩ) e lo stato di ogni terminale cablato (SmartLiving: il valore della linea in % di ogni zona)."
+              "line_resistances": "Consigliato 30000 ms. 0 = disattivato, minimo 5000 ms. Crea il dispositivo «Terminali» con la resistenza (kΩ) e lo stato di ogni terminale cablato."
             }
           },
           "alarm_panel": {
@@ -454,7 +454,7 @@
           "panel_log_events": "Ogni quanto Home Assistant scarica i nuovi eventi del registro.",
           "outputs": "Ogni quanto Home Assistant legge lo stato delle uscite.",
           "scenarios": "Ogni quanto Home Assistant legge quale scenario è attivo.",
-          "line_resistances": "Consigliato 30000 ms. 0 = disattivato, minimo 5000 ms. Crea il dispositivo «Terminali» con la resistenza (kΩ) e lo stato di ogni terminale cablato (SmartLiving: il valore della linea in % di ogni zona)."
+          "line_resistances": "Consigliato 30000 ms. 0 = disattivato, minimo 5000 ms. Crea il dispositivo «Terminali» con la resistenza (kΩ) e lo stato di ogni terminale cablato."
         }
       },
       "cmd_detail": {

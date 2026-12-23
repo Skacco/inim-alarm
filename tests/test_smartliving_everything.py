@@ -142,6 +142,13 @@ async def test_everything(hass: HomeAssistant, hass_ws_client, caplog, model, fi
         assert programming["phone_events"] == {1: ["Allarme zona: Porta", "Al ripristino - Allarme zona: Porta"]}
         assert [x["formula"] for x in programming.get("prog_events", [])] == (["NOT [Allarme zona (Porta)]"] if family >= "4.0" else [])
         assert [c["name"] for c in programming["codes"]] == ["MARIO", "ANNA"] and "PIN" not in str(programming)
+        assert (programming["zones"][1]["balance"], programming["zones"][1]["thresholds"][4]) == ("Normalmente chiuso", 18.0)
+        if family >= "4.0":
+            assert [(x["name"], x["events"]["LED verde"]) for x in programming["sirens"]] == [("Sir uno", ["Allarme zona (Porta)"])]
+        line = next(s for s in hass.states.async_all() if s.attributes.get("terminale") == "Centrale T01" and "stato" in s.attributes)
+        assert (line.state, line.attributes["stato"], line.attributes["unit_of_measurement"]) == ("4.25", "riposo", "kΩ")
+        double = next(s for s in hass.states.async_all() if s.attributes.get("stato_zona_2"))
+        assert (double.attributes["stato"], double.attributes["stato_zona_2"]) == ("allarme", "riposo")
         text = await build_panel_txt(hass, entry)
         for want in ("30 s", "0410000000", "Allarme zona: Porta", "MARIO", "TASTIERE", "Modello", "eccezione 24/12-06/01"):
             assert want in text, want

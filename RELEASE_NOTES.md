@@ -51,14 +51,14 @@
 - [SMARTLIVING] timer attivabili e disattivabili
 - [SMARTLIVING] orari ed eccezioni dei timer modificabili (azione «set_timer_schedule»)
 - [SMARTLIVING] uscita attivata da ogni scenario (attributo)
-- [SMARTLIVING] valore della linea (%) di ogni zona (opzione «resistenze terminali»)
+- [SMARTLIVING] resistenza (kΩ), stato, bilanciamento e soglie di ogni linea, come sulla Prime (opzione «resistenze terminali»)
 - [SMARTLIVING] SmartLAN/G: nomi e configurazione letti all'indirizzo giusto (1050 firmware 6.x)
 - [SMARTLIVING] 505, 515, 1050 e 10100: supportati i firmware dall'1.0 al 5.1 (non ancora provati, tranne la 1050 5.11)
 - [SMARTLIVING] registro eventi ed esclusione zone anche sui firmware 5.x e precedenti
 - [SMARTLIVING] fix pagina «Periferiche» del pannello
 - [SMARTLIVING] scenari area per area nella pagina «Centrale»
 - [SMARTLIVING] programmazione nel pannello: tempi aree, zone, uscite, tastiere, lettori, rubrica, codici, chiavi, eventi programmabili
-- [SMARTLIVING] eventi che attivano le uscite e che chiamano i numeri
+- [SMARTLIVING] eventi che attivano le uscite, che chiamano i numeri e delle sirene
 - [SMARTLIVING] fotografia TXT completa
 - [SMARTLIVING] zone doppie anche su 505, 515 e 1050
 - [SMARTLIVING] fix nomi degli eventi del registro sui firmware 5.x e precedenti

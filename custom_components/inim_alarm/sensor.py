@@ -7,7 +7,7 @@ from .entities.partition import PartitionStateSensor
 from .entities.zone import ZoneStateSensor
 from .entities.scenario import ActiveScenarioSensor
 from .entities.thermostat import ThermostatTemperatureSensor
-from .entities.line_resistance import LineConfigurationSensor, LineResistanceSensor, LineValueSensor
+from .entities.line_resistance import LineConfigurationSensor, LineResistanceSensor
 from .entities.radio import RadioBatterySensor, RadioFieldSensor
 from .runtime_data import InimPrimeConfigEntry
 from .entities.deferred import add_when_read
@@ -75,12 +75,6 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
         def _line_entities() -> list:
             gateway = lines_coordinator.gateway
             new = []
-            if gateway.native_adapter is None:
-                # SmartLiving: {zone: line value %}
-                for zone_id in gateway.line_resistances:
-                    zone = gateway.get_zone(zone_id)
-                    new.append(LineValueSensor(lines_coordinator, zone_id, zone.label if zone else ""))
-                return new
             for line in gateway.line_resistances.values():
                 labels = [
                     zone.label for zone in (gateway.get_zone(zone_id) for zone_id in line.zone_ids)

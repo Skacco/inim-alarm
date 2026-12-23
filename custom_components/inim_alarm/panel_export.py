@@ -1400,7 +1400,7 @@ def _smartliving(gw):
 
 
 def _smartliving_programming(data: dict) -> dict:
-    result: dict = {k: data[k] for k in ("areas", "zones", "outputs", "readers", "phonebook", "codes", "keys",
+    result: dict = {k: data[k] for k in ("areas", "zones", "outputs", "readers", "sirens", "phonebook", "codes", "keys",
                                          "output_events", "phone_events") if data.get(k)}
     if data.get("scenarios"):
         # scenario ids from 0, as everywhere in the integration
@@ -1475,6 +1475,15 @@ async def _smartliving_txt(entry, gw) -> str:
     section("ZONE", rows, "nessuna zona letta")
 
     rows = []
+    for zid, x in sorted((data.get("zones") or {}).items()):
+        if x.get("thresholds"):
+            label = getattr(zones.get(zid), "label", None) or f"Zona {zid}"
+            rows.append(f"  {zid:>3}  {label:<20.20} {x['balance']:<22.22} {' / '.join(str(v) for v in x['thresholds'])}")
+    if rows:
+        rows.insert(0, "  N.   Nome                 Bilanciamento          Soglie kΩ")
+    section("TERMINALI (bilanciamento e soglie)", rows, "nessun terminale letto")
+
+    rows = []
     for sid, sc in sorted((data.get("scenarios") or {}).items()):
         letters = {1: "T", 2: "P", 3: "I", 4: "D"}
         modes = " ".join(f"{letters.get(int(sc['modes'].get(pid, 0)), '-'):<4}" for pid in sorted(parts))
@@ -1525,6 +1534,12 @@ async def _smartliving_txt(entry, gw) -> str:
         rows.append(f"  {r['index']:>3}  {r['name']:<20.20} Aree: {areas_txt(r['areas'])}")
         rows += [f"        Tasto {led.lower():<7} {text}" for led, text in r["functions"].items() if text != "—"]
     section("LETTORI", rows, "nessun lettore letto")
+
+    rows = []
+    for siren in data.get("sirens") or []:
+        rows.append(f"  {siren['index']:>3}  {siren['name']}")
+        rows += [f"        {title}: {', '.join(evs) or 'nessun evento'}" for title, evs in siren["events"].items()]
+    section("SIRENE", rows, "nessuna sirena letta")
 
     book = {p["index"]: p for p in data.get("phonebook") or [] if p["number"]}
     rows = [f"  {n:>3}  {p['name']:<16.16} {p['number']:<24.24} {p['type']:<16.16} {p['code']}" for n, p in book.items()]

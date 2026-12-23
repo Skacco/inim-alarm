@@ -452,6 +452,15 @@ const EN = {
   "I termostati con la stella compaiono anche nella <b>Dashboard</b>.": "Starred thermostats are also shown on the <b>Dashboard</b>.",
   "Terminali non a riposo": "Terminals not at rest",
   "Terminali sabotati": "Tampered terminals",
+  "Bilanciamento": "Balancing",
+  "Soglie": "Thresholds",
+  "Normalmente aperto": "Normally open",
+  "Normalmente chiuso": "Normally closed",
+  "Bilanciato": "Single balancing",
+  "Doppio bilanciamento": "Double balancing",
+  "Zona doppia": "Double zone",
+  "Zona doppia con EOL": "Double zone with EOL",
+  "Personalizzato": "Custom",
   "Nessun sabotaggio sui terminali": "No tampering on the terminals",
   "terminale con la zona aperta": "terminal with its zone open",
   "terminali con la zona aperta": "terminals with their zone open",
@@ -4077,6 +4086,7 @@ class InimAlarmPanel extends HTMLElement {
             [t("Tempo"), `${x.time} s`],
             [t("Impulsi"), String(x.pulses)],
           ]),
+          ...(x.thresholds ? [[t("Bilanciamento"), t(x.balance)], [t("Soglie"), `${x.thresholds.map((v) => String(v).replace(".", ",")).join(" / ")} kΩ`]] : []),
         ]);
       };
       const rows = list.map((z) => {

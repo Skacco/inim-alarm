@@ -294,6 +294,10 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
     else:
         hidden = []
         zone_ids = sorted(zones)
+        if entry.data.get("smartliving"):      # the lines are numbered as the Prime's
+            for item in lines.values():
+                if pos := terminal_position(item["terminal_id"]):
+                    item["pos"] = [pos.kind, pos.device, pos.terminal, pos.double]
     native_panel = panel.pop("alarm_panel_native", None)
     if "alarm_panel" not in panel and native_panel:
         panel["alarm_panel"] = native_panel
