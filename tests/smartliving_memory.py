@@ -3,6 +3,7 @@ live pages where SmartLeague's maps say, writes kept, commands recorded."""
 from inim.smartliving import extras
 from inim.smartliving.const import COMMANDS, MODELS
 from inim.smartliving.maps import MAPS
+from inim.smartliving.programming_maps import EVENT_TYPES, PROGRAMMING
 from inim.smartliving.protocol import checksum
 
 SERIAL = "1501160820002163"
@@ -27,6 +28,8 @@ class MemoryPanel:
         # names, one table after the other, from 0x8100 up to 5.1 and 0 on 6.x (1050/10100)
         at = 0 if family == "6.0" and m["names_bank"] == 1 else 0x8100
         double = 2 if self.model.double_zones else 1
+        if m["names_bank"] == m["events"][0] >> 16 and at < (m["events"][0] & 0xFFFF) + 9 * m["events"][1] and at + 0x2800 > (m["events"][0] & 0xFFFF):
+            at = 0x2000
         ncodes, nkeys, ntimers = m["codes"][0], m["keys"][0], m["timers"][0]
         tables = [
             (0x4014, ["Casa", "Garage", "Notte"], areas), (0x4016, ["Porta", "Finestra", "Volume", "Sirena", "Luce"], zones * double),
@@ -45,7 +48,37 @@ class MemoryPanel:
             put(m["names_bank"], self.base + at, name(items, count))
             self.names[pointer] = at
             at += 16 * count
-        # terminals: 1-3 zones on the panel, 4-5 outputs, 6 on expansion 1, 7 on keypad 1
+        if (model, family) == ("SmartLiving 10100", "6.0"):
+            put(m["names_bank"], self.base + extras.PROGRAM_NAMES_OFFSET, name(["Allagamento"], 50))
+            put(m["names_bank"], self.base + extras.PHONE_NAMES_OFFSET, name(["Mario casa"], 15))
+        # programming: areas, outputs, keypads, readers, phones, events
+        self.table = t = PROGRAMMING[model, family]
+        offset, size = t["area_records"]
+        self.cfg(offset, (bytes([30, 40, 60, 3, 0, 5, 0x20]) if size == 7 else bytes([30, 40, 3, 0, 5, 0x40 if family == "1.0" else 0x20])) * areas)
+        self.cfg(t["fixed_outputs"], bytes([0x83, 3] * 3))
+        if t["more_output_options"] is not None:
+            self.cfg(t["more_output_options"], bytes(t["terminals"] + 3))
+        keypad = bytes([7, 0, 1, 0, 0]) + b"\xff\xff\xff" * 11 + bytes([1])
+        self.cfg(t["keypad_records"], keypad * t["keypads"])
+        self.cfg(t["reader_records"], (bytes([3, 0]) + bytes([1, 0] * 4)) * t["readers"])
+        offset, size = t["phone_records"]
+        self.cfg(offset, b"0410000000".ljust(20, b"\xff").ljust(size, b"\x00") + (b"\xff" * 20).ljust(size, b"\x00") * (t["phones"] - 1))
+        offset, size = t["event_records"]
+        # zone 1 in alarm: output 4 on, first number called (also at the restore)
+        out = 10 if size >= 19 else 8
+        alarm = bytearray(size)
+        alarm[0:4] = bytes([1, 0, 1, 0]); alarm[out] = 4
+        counts = {"6.0": (431, 501, 916, 1511), "5.1": (424, 494, 904, 1494), "5.0": (361, 431, 841, 1431),
+                  "3.0": (336, 406, 791, 1356)}.get(family, (274, 324, 639, 1084))
+        events = counts[("505", "515", "1050", "10100").index(model.split()[-1])]
+        assert EVENT_TYPES[family][0][0] == "Allarme zona"
+        self.cfg(offset, bytes(alarm) + bytes(size * (events - 1)))
+        if t["added_outputs"] is not None:
+            self.cfg(t["added_outputs"], b"\xff" * 24)
+        if t["equations"] is not None:
+            # NOT [zone 1 in alarm]; the others never programmed
+            self.cfg(t["equations"], bytes.fromhex("00400000000c00e000").ljust(48, b"\x00") + b"\xff" * 48 * (t["programs"] - 1))
+        # terminals: 1-3 zones on the panel (3 double), 4-5 outputs, 6 on expansion 1, 7 on keypad 1
         table = bytearray(b"\xff" * self.model.physical_terminals)
         for i in range(5):
             table[i] = i
@@ -55,6 +88,7 @@ class MemoryPanel:
         records = bytearray(12 * zones * double)
         for i in (3, 4):
             records[i * 12 + 11] = 1
+        records[2 * 12 + 11] = 3
         self.cfg(m["terminal_records"], bytes(records))
         zr = m["zone_record_size"]
         self.cfg(m["zone_records"], b"".join((bytes([1 << (i % 3), 0]) + bytes(zr - 2)) for i in range(zones * double)))

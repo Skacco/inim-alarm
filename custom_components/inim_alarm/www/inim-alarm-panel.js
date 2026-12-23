@@ -6528,10 +6528,17 @@ class InimAlarmPanel extends HTMLElement {
     // phone book (numbers the panel calls / sends SMS to)
     const book = (prog?.phonebook || []).filter((x) => x.number);
     if (book.length) {
+      const sms = book.some((x) => x.sms !== undefined);   // a Prime option
+      // the events that call each number
+      const calls = (x) => {
+        const evs = prog.phone_events?.[x.index];
+        return Array.isArray(evs) && evs.length && typeof evs[0] === "string"
+          ? ` ${this._infoBtn(`phone:${x.index}`, `${x.name} · ${t("Eventi")}`, evs.map((e) => [e, "", "item"]))}` : "";
+      };
       parts.rubrica = `<div class="card"><table class="pbook"><thead><tr><th></th><th>${t("Nome")}</th><th>${t("Numero")}</th>
-        <th>${t("Tipo")}</th><th>${t("Ricevi SMS")}</th></tr></thead><tbody>${book.map((x) => `<tr>
-        <td class="pbn">${x.index}</td><td>${esc(x.name)}</td><td class="pbnum">${esc(x.number)}</td>
-        <td>${esc(t(x.type))}</td><td>${x.sms ? `<ha-icon icon="mdi:check"></ha-icon>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+        <th>${t("Tipo")}</th>${sms ? `<th>${t("Ricevi SMS")}</th>` : ""}</tr></thead><tbody>${book.map((x) => `<tr>
+        <td class="pbn">${x.index}</td><td>${esc(x.name)}${calls(x)}</td><td class="pbnum">${esc(x.number)}</td>
+        <td>${esc(t(x.type))}</td>${sms ? `<td>${x.sms ? `<ha-icon icon="mdi:check"></ha-icon>` : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
     }
     // user codes (no PIN), readers and sirens, as Prime/STUDIO programs them
     const aNames = (ids) => {
@@ -6558,7 +6565,8 @@ class InimAlarmPanel extends HTMLElement {
     const keysP = prog?.keys || [];
     if (keysP.length) {
       parts.chiavi = `<div class="pgrid2">${keysP.map((c) => `<div class="card pgc">
-        <div class="pgt"><ha-icon icon="mdi:key-outline"></ha-icon><span>${esc(c.name)}</span></div>
+        <div class="pgt"><ha-icon icon="mdi:key-outline"></ha-icon><span>${esc(c.name)}</span>
+          ${c.enabled === false ? `<i class="pgoff">${t("disabilitato")}</i>` : ""}</div>
         ${kv("Aree", aNames(c.areas))}${kv("Opzioni", (c.options || []).map((o) => t(o)).join(", "))}
         ${(c.functions || []).length ? `<div class="pgkeys">${c.functions.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
       </div>`).join("")}</div>`;

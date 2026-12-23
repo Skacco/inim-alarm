@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.inim_alarm.adapters.smartliving_adapter import PROGRAMMING_RETRY
 from custom_components.inim_alarm.const import DOMAIN
-from custom_components.inim_alarm.panel_export import read_programming
+from custom_components.inim_alarm.panel_export import build_panel_txt, read_programming
 
 from .smartliving_memory import SERIAL, MemoryPanel
 
@@ -129,6 +129,24 @@ async def test_everything(hass: HomeAssistant, hass_ws_client, caplog, model, fi
             assert answer.get("success"), (kind, answer.get("error"))
         programming = await read_programming(entry)
         assert programming["scenarios"] and all(x["modes"] for x in programming["scenarios"].values())
+        area = programming["areas"][1]
+        assert (area["exit"], area["entry"], area["warning"], area["patrol"], area["autoreset"]) == ("30 s", "40 s", 3, 5, True)
+        assert (area["entry2"] is None) == (family < "3.0")
+        assert set(programming["zones"]) >= {1, 2, 3} and set(programming["outputs"]) >= {4, 5}
+        # terminal 3 is double: its second zone is terminal + the panel's terminals
+        assert 3 + {"505": 10, "515": 20, "1050": 50, "10100": 100}[model.split()[-1]] in programming["zones"]
+        assert programming["keypads"][1] == [1, 2, 3] and programming["keypad_details"][1]["keys"]
+        assert programming["readers"][0]["areas"] == [1, 2]
+        assert [x["number"] for x in programming["phonebook"] if x["number"]] == ["0410000000"]
+        assert programming["output_events"][4] == [{"event": "Allarme zona (Porta)", "when": "attivazione"}]
+        assert programming["phone_events"] == {1: ["Allarme zona: Porta", "Al ripristino - Allarme zona: Porta"]}
+        assert [x["formula"] for x in programming.get("prog_events", [])] == (["NOT [Allarme zona (Porta)]"] if family >= "4.0" else [])
+        assert [c["name"] for c in programming["codes"]] == ["MARIO", "ANNA"] and "PIN" not in str(programming)
+        text = await build_panel_txt(hass, entry)
+        for want in ("30 s", "0410000000", "Allarme zona: Porta", "MARIO", "TASTIERE", "Modello", "eccezione 24/12-06/01"):
+            assert want in text, want
+        assert "123456" not in text and "secret" not in text
+        assert [x for x in panel.unknown if x.startswith("00:ff") or x.startswith("00:01")] in ([], ["00:012000+7"] * panel.unknown.count("00:012000+7"))
         await hass.config_entries.async_unload(entry.entry_id)
 
 

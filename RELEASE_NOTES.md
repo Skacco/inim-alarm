@@ -57,6 +57,11 @@
 - [SMARTLIVING] registro eventi ed esclusione zone anche sui firmware 5.x e precedenti
 - [SMARTLIVING] fix pagina «Periferiche» del pannello
 - [SMARTLIVING] scenari area per area nella pagina «Centrale»
+- [SMARTLIVING] programmazione nel pannello: tempi aree, zone, uscite, tastiere, lettori, rubrica, codici, chiavi, eventi programmabili
+- [SMARTLIVING] eventi che attivano le uscite e che chiamano i numeri
+- [SMARTLIVING] fotografia TXT completa
+- [SMARTLIVING] zone doppie anche su 505, 515 e 1050
+- [SMARTLIVING] fix nomi degli eventi del registro sui firmware 5.x e precedenti
 - [SMARTLIVING] fix codici e chiavi che potevano sparire dopo una lettura fallita
 - [SMARTLIVING] messaggi chiari quando la centrale rifiuta un comando o non risponde
 - [SMARTLIVING] SmartLAN/SI: timer e termostati modificabili

@@ -62,132 +62,14 @@ _ZONE_STATE_TO_UNIFIED: dict[ZoneState, UnifiedZoneState] = {
     ZoneState.TAMPER: UnifiedZoneState.TAMPER,
 }
 
-# Event names as SmartLeague shows them: the low 7 bits of the code are the
-# event type, the top bit is set when the event starts and clear when it is
-# restored ("[Ripristino]"); e.g. 0x8A inserimento, 0x9E scenario
-_EVENT_NAMES: tuple[str, ...] = (
-    'Allarme zona',
-    'Sabotaggio terminale',
-    'Allarme area',
-    'Allarme area inserita in modalità perimetrale',
-    'Sabotaggio area',
-    'Esclusioni zona',
-    'Tempo reale di zona',
-    "Area non pronta all'inserimento",
-    'Richiesta di inserimento area',
-    'Richiesta di inserimento parziale di area',
-    'Inserimento effettivo di area',
-    'Inserimento effettivo parziale di area',
-    'Disinserimento di area',
-    'Reset memorie di area',
-    'Tempo di uscita area',
-    'Tempo di ingresso area',
-    'Tempo di preavviso area',
-    'Richiesta straordinario su area',
-    'Campanello area',
-    'Forzatura inserimento area',
-    'Mancato inserimento area',
-    'Riconoscimento codice utente valido',
-    'Riconoscimento chiave valida',
-    'Riconoscimento codice su tastiera',
-    'Riconoscimento chiave su lettore',
-    'Riconoscimento codice su area',
-    'Riconoscimento chiave su area',
-    'Telefonata fallita',
-    'Timer',
-    'Termostato su tastiera',
-    'Applicazione scenario',
-    'Evento programmabile',
-    'Tasto di emergenza',
-    'Panico',
-    'Eventi Periodici',
-    'Sabotaggio centrale da antiapertura',
-    'Sabotaggio centrale da antistrappo',
-    'Guasto fusibile zone',
-    'Guasto fusibile ibus',
-    'Batteria inefficiente',
-    'Mancanza rete a.c.',
-    'Sabotaggio espansione',
-    'Sabotaggio tastiera',
-    'Sabotaggio lettore',
-    'Sabotaggio sirena',
-    'Sabotaggio Nexus',
-    'Sabotaggio LIVPWR100',
-    'Sabotaggio sensore video',
-    'Scomparsa espansione I/O',
-    'Scomparsa tastiera',
-    'Scomparsa lettore',
-    'Scomparsa sirena',
-    'Scomparsa Nexus',
-    'Scomparsa LIVPWR100',
-    'Scomparsa sensore video',
-    'Oscuramento Radio',
-    'Batteria bassa zona wireless',
-    'Scomparsa zona wireless',
-    'Riconoscimento codice installatore',
-    'Codice falso',
-    'Chiave falsa',
-    'Guasto GSM',
-    'Guasto linea telefonica',
-    'Perdita datario',
-    'Coda telefonica piena',
-    'Telefonata OK',
-    'Ingresso in programmazione',
-    'Telefonata in corso',
-    'Fallito invio del messaggio sms',
-    'Malfunzionamento uscita',
-    'Credito scarso',
-    "Cambiamento della data e dell'ora",
-    'Resistenza interna batteria',
-    'Corto circuito batteria',
-    'Disconnessione batteria',
-    'Sovraccarico alimentatore',
-    'Sovratemperatura alimentatore',
-    'Difetto di terra',
-    'Sovratensione uscita 1',
-    'Sovratensione uscita 2',
-    'Sovratensione uscita 3',
-    'Sovratensione BUS',
-    'Tensione bassa uscita 1',
-    'Tensione bassa uscita 2',
-    'Tensione bassa uscita 3',
-    'Tensione bassa uscita BUS',
-    'Corto circuito uscita 1',
-    'Corto circuito uscita 2',
-    'Corto circuito uscita 3',
-    'Corto circuito uscita BUS',
-    'Sovraccarico uscita 1',
-    'Sovraccarico uscita 2',
-    'Sovraccarico uscita 3',
-    'Sovraccarico uscita BUS',
-    'Mancata comunicazione alimentatore',
-    'Telefonata su Numero 1 in corso',
-    'Telefonata su Numero 15 in corso',
-    'Sincronismo dati tra centrale e IP2RX',
-    'Connessione IP persa',
-    'Connessione GPRS persa',
-    'Allarme telecamera Onvif 1',
-    'Allarme telecamera Onvif 2',
-    'Allarme telecamera Onvif 3',
-    'Allarme telecamera Onvif 4',
-    'Allarme telecamera Onvif 5',
-    'Evento libero 1',
-    'Evento libero 2',
-    'Evento libero 3',
-    'Evento libero 4',
-    'Evento libero 5',
-    'Evento libero 6',
-    'Evento libero 7',
-    'Evento libero 8',
-    'Evento libero 9',
-)
-
-
-def _event_type(code: int) -> str:
-    index = code & 0x7F
-    if index >= len(_EVENT_NAMES):
-        return f"Evento {code:#04x}"
-    return _EVENT_NAMES[index] + ("" if code & 0x80 else " [Ripristino]")
+def _event_type(event) -> str:
+    """Event name from the library, which knows the numbering of the panel's
+    firmware; the top bit of the code is set when the event starts and clear
+    when it is restored."""
+    name = getattr(event, "name", None)
+    if name is None:
+        return f"Evento {event.code:#04x}"
+    return name + ("" if event.code & 0x80 else " [Ripristino]")
 
 
 PROGRAMMING_REFRESH = 1800
@@ -400,6 +282,18 @@ class SmartLivingAdapter:
             self._programming_at = now
         except SmartLivingError as err:
             _LOGGER.warning("SmartLiving: timer programs, codes or keys not readable: %s", err)
+
+    @property
+    def supports_programming(self) -> bool:
+        return bool(getattr(self._client, "supports_programming", False))
+
+    async def read_programming(self) -> dict:
+        """The panel's programming, read only and without PINs (see
+        inim.smartliving's read_programming)."""
+        try:
+            return await self._client.read_programming()
+        except SmartLivingConnectionError as err:
+            raise SmartLivingLinkDown(str(err)) from err
 
     async def set_timer_enabled(self, timer_id: int, enabled: bool) -> None:
         await self._command(self._client.set_timer_enabled(timer_id, enabled))
@@ -733,7 +627,7 @@ class SmartLivingAdapter:
                 id = event.index,
                 # panel local time
                 timestamp = event.timestamp.replace(tzinfo = dt_util.get_default_time_zone()),
-                type = _event_type(event.code),
+                type = _event_type(event),
                 agent = f"Utente {event.user}" if event.user is not None else None,
                 location = location,
                 value = None,

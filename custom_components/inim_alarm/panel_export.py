@@ -874,6 +874,8 @@ def _partition_labels(entry) -> dict[int, str]:
 
 async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     gw = _gw(entry)
+    if _smartliving(gw) is not None:
+        return await _smartliving_txt(entry, gw)
     data = entry.data or {}
     serial = data.get("serial_number", "?")
     host = data.get("host", "?")
@@ -1384,6 +1386,201 @@ async def build_panel_txt(hass: HomeAssistant, entry) -> str:
     return "\n".join(out) + "\n"
 
 
+# ---------------------------------------------------------------------------
+# SmartLiving: the library reads and decodes everything (numbers from 1, as on
+# the keypad); here only the panel's shape and the TXT.
+
+_SMARTLIVING_MODES = {1: "total", 2: "partial", 3: "instant", 4: "disarmed"}
+
+
+def _smartliving(gw):
+    """The SmartLiving adapter when its programming can be read, else None."""
+    adapter = getattr(gw, "smartliving_adapter", None) if gw else None
+    return adapter if adapter is not None and getattr(adapter, "supports_programming", False) is True else None
+
+
+def _smartliving_programming(data: dict) -> dict:
+    result: dict = {k: data[k] for k in ("areas", "zones", "outputs", "readers", "phonebook", "codes", "keys",
+                                         "output_events", "phone_events") if data.get(k)}
+    if data.get("scenarios"):
+        # scenario ids from 0, as everywhere in the integration
+        result["scenarios"] = {
+            sid - 1: {
+                "name": sc["name"] or str(sid),
+                "modes": {area: _SMARTLIVING_MODES.get(int(m), "?") for area, m in sc["modes"].items()},
+                **{k: sc[k] for k in ("on", "off") if sc.get(k)},
+            } for sid, sc in data["scenarios"].items()
+        }
+    if data.get("keypads"):
+        result["keypads"] = {n: k["areas"] for n, k in data["keypads"].items()}
+        result["keypad_details"] = {n: {"keys": k["keys"], "options": k["options"]} for n, k in data["keypads"].items()}
+    if data.get("programs"):
+        result["prog_events"] = data["programs"]
+    return result
+
+
+async def _smartliving_txt(entry, gw) -> str:
+    adapter = _smartliving(gw)
+    data = await adapter.read_programming()
+    parts = _partition_labels(entry)
+    firmware, model = adapter.panel_firmware_and_model
+    cfg = entry.data or {}
+    out = ["=" * 66, " INIM — Export configurazione (fotografia)", "=" * 66,
+           f"Generato il: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}", ""]
+
+    def section(title: str, rows: list[str], empty: str) -> None:
+        out.extend([_line(title), *(rows or [f"  ({empty})"]), ""])
+
+    def yes(value) -> str:
+        return "sì" if value else "no"
+
+    def areas_txt(ids) -> str:
+        if ids and all(pid in ids for pid in parts):
+            return "tutte"
+        return ", ".join(parts.get(i, f"Area {i}") for i in ids) or "nessuna"
+
+    section("CENTRALE", [
+        f"  Modello        : {model or 'Inim SmartLiving'}", f"  Firmware       : {firmware or '—'}",
+        f"  Numero di serie: {cfg.get('serial_number', '?')}", f"  Indirizzo IP   : {cfg.get('host', '?')}",
+        f"  Porta SmartLAN : {(cfg.get('smartliving') or {}).get('port', '?')}",
+    ], "")
+
+    rows = []
+    for pid in sorted(parts):
+        x = (data.get("areas") or {}).get(pid)
+        if not rows and x:
+            rows.append("  N.   Nome                 Uscita   Ingresso  Ingr.2   Preavviso  Ronda   Autoreset  Canc.coda  Autoins.parz.")
+        rows.append(f"  {pid:>3}  {parts[pid]:<20.20}" + (
+            f" {x['exit']:<8} {x['entry']:<9} {x['entry2'] or '—':<8} {str(x['warning']) + ' min':<10} "
+            f"{str(x['patrol']) + ' min':<7} {yes(x['autoreset']):<10} {yes(x['cancel_queue']):<10} {yes(x['partial_autoarm'])}"
+            if x else ""))
+    section("AREE", rows, "nessuna area letta")
+
+    rows = []
+    zones = getattr(gw, "zones", None) or {}
+    for zid in sorted(zones):
+        z, x = zones[zid], (data.get("zones") or {}).get(zid)
+        label = getattr(z, "label", None) or f"Zona {zid}"
+        if x is None:
+            rows.append(f"  {zid:>3}  {label}")
+            continue
+        extra = "".join(f"  [{o.lower()}]" for o in x["options"])
+        if x["detector"] != "Generica":
+            extra += f"  [{x['detector'].lower()}]"
+        rows.append(
+            f"  {zid:>3}  {label:<20.20} {x['type']:<24.24} {x['cycles']:>5} {str(x['sensitivity_ms']) + ' ms':>9} "
+            f"{str(x['time']) + ' s':>6} {x['pulses']:>4}  {areas_txt(sorted(getattr(z, 'partitions', None) or ()))}{extra}")
+    if rows:
+        rows.insert(0, "  N.   Nome                 Tipo                     Cicli     Sens.  Tempo Imp.  Aree e opzioni")
+    section("ZONE", rows, "nessuna zona letta")
+
+    rows = []
+    for sid, sc in sorted((data.get("scenarios") or {}).items()):
+        letters = {1: "T", 2: "P", 3: "I", 4: "D"}
+        modes = " ".join(f"{letters.get(int(sc['modes'].get(pid, 0)), '-'):<4}" for pid in sorted(parts))
+        rows.append(f"  {sid:>3}  {sc['name'] or f'Scenario {sid}':<20.20} {modes}"
+                    + (f"  -> {', '.join(sc['on'])}" if sc.get("on") else "")
+                    + (f"  (al ripristino: {', '.join(sc['off'])})" if sc.get("off") else ""))
+    if rows:
+        rows[:0] = ["  Modo per area: T totale, P parziale, I istantaneo, D disinserito, - invariata",
+                    *(f"       A{pid:<3} {parts[pid]}" for pid in sorted(parts)),
+                    "  N.   Nome                 " + " ".join(f"A{pid:<3}" for pid in sorted(parts))]
+    section("SCENARI", [r.rstrip() for r in rows], "nessuno scenario letto")
+
+    rows = []
+    outputs = getattr(gw, "outputs", None) or {}
+
+    def output_name(oid) -> str:
+        return getattr(outputs.get(oid), "label", None) or f"Uscita {oid}"
+
+    for oid, x in sorted((data.get("outputs") or {}).items()):
+        rows.append(f"  {output_name(oid):<20.20} {str(x['time']) + ' s':<8} {yes(x['monostable']):<12} "
+                    f"{yes(x['normally_closed']):<12} {yes(x['flashing']):<13} {', '.join(x['options'])}".rstrip())
+    if rows:
+        rows.insert(0, "  Nome                 Tempo    Monostabile  Norm.chiusa  Lampeggiante  Altre opzioni")
+    section("USCITE", rows, "nessuna uscita letta")
+
+    rows = []
+    days = ("lun", "mar", "mer", "gio", "ven", "sab", "dom")
+    for tid, timer in sorted((getattr(gw, "timers", None) or {}).items()):
+        rows.append(f"  {tid:>3}  {getattr(timer, 'label', None) or f'Timer {tid}'}{'' if timer.enabled else '  [disabilitato]'}")
+        for day, slots in zip(days, timer.days or ()):
+            text = ", ".join(f"{on or '—'}-{off or '—'}" for on, off in slots)
+            if text:
+                rows.append(f"        {day}: {text}")
+        for start, end, on, off in timer.exceptions or ():
+            rows.append(f"        eccezione {start}-{end}: {f'{on or chr(8212)}-{off or chr(8212)}' if on or off else 'spento'}")
+    section("TIMER", rows, "nessun timer letto")
+
+    rows = []
+    for n, k in sorted((data.get("keypads") or {}).items()):
+        rows.append(f"  {n:>3}  {k['name']:<20.20} Aree: {areas_txt(k['areas'])}")
+        if k["options"]:
+            rows.append(f"        Opzioni: {', '.join(k['options'])}")
+        rows += [f"        {key}" for key in k["keys"]]
+    section("TASTIERE", rows, "nessuna tastiera letta")
+
+    rows = []
+    for r in data.get("readers") or []:
+        rows.append(f"  {r['index']:>3}  {r['name']:<20.20} Aree: {areas_txt(r['areas'])}")
+        rows += [f"        Tasto {led.lower():<7} {text}" for led, text in r["functions"].items() if text != "—"]
+    section("LETTORI", rows, "nessun lettore letto")
+
+    book = {p["index"]: p for p in data.get("phonebook") or [] if p["number"]}
+    rows = [f"  {n:>3}  {p['name']:<16.16} {p['number']:<24.24} {p['type']:<16.16} {p['code']}" for n, p in book.items()]
+    if rows:
+        rows.insert(0, "  N.   Nome             Numero                   Tipo             Cod.cliente")
+    section("RUBRICA TELEFONICA", rows, "nessun numero")
+
+    rows = []
+    for c in data.get("codes") or []:
+        rows.append(f"  {c['index']:>3}  {c['name']:<20.20} Aree: {areas_txt(c['areas'])}{'' if c['enabled'] else '  [disabilitato]'}")
+        for title, key in (("Opzioni", "options"), ("Menu", "menus"), ("Uscite", "outputs")):
+            if c[key]:
+                rows.append(f"        {title}: {', '.join(c[key])}")
+        if c["keys"]:
+            rows += ["        Tasti F dopo il PIN:", *(f"          {k}" for k in c["keys"])]
+    section("CODICI UTENTE (senza PIN)", rows, "nessun codice con nome")
+
+    rows = []
+    for k in data.get("keys") or []:
+        rows.append(f"  {k['index']:>3}  {k['name']:<20.20} Aree: {areas_txt(k['areas'])}{'' if k['enabled'] else '  [disabilitata]'}")
+        if k["options"]:
+            rows.append(f"        Opzioni: {', '.join(k['options'])}")
+        rows += [f"        {f}" for f in k["functions"]]
+    section("CHIAVI", rows, "nessuna chiave con nome")
+
+    rows = []
+    for e in data.get("programs") or []:
+        rows.append(f"  {e['index']:>3}  {e['name'] + ': ' if e.get('name') else ''}{e['formula']}")
+        for key, title in (("on", "Attiva"), ("off", "Al ripristino attiva"), ("calls", "Chiama")):
+            if e.get(key):
+                rows.append(f"        {title}: {', '.join(e[key])}")
+    section("EVENTI PROGRAMMABILI", rows, "nessun evento programmabile")
+
+    rows = []
+    for oid, events in (data.get("output_events") or {}).items():
+        rows.append(f"  {output_name(oid)}")
+        rows += [f"        {e['event']}{'' if e['when'] == 'attivazione' else '  (al ripristino)'}" for e in events]
+    section("EVENTI CHE ATTIVANO LE USCITE", rows, "nessun evento attiva un'uscita")
+
+    rows = []
+    for n, lines in (data.get("phone_events") or {}).items():
+        rows.append(f"  {n:>2}  {book[n]['name'] if n in book else f'Numero {n}'}")
+        rows += [f"        {text}" for text in lines]
+    section("EVENTI CHE CHIAMANO I NUMERI DELLA RUBRICA", rows, "nessun evento chiama un numero")
+
+    coordinator = _coord(entry, "peripherals")
+    rows = [
+        f"  {p.kind:<12.12} {p.index:<6} {p.name or '':<20.20} {p.firmware or '—'}"
+        for p in sorted(((coordinator.data or {}) if coordinator else {}).values(), key = lambda p: (p.kind, p.index))
+    ]
+    if rows:
+        rows.insert(0, "  Tipo         Indir.  Nome                 Firmware")
+    section("PERIFERICHE", rows, "nessuna periferica letta")
+    return "\n".join(out) + "\n"
+
+
 def _terminal_label(lines: dict, terminal_id: Any) -> str:
     if terminal_id is None:
         return "—"
@@ -1402,6 +1599,9 @@ async def read_programming(entry) -> dict:
     {keypad: [areas]}, "phonebook" [entries]. Read live, best effort.
     """
     gw = _gw(entry)
+    adapter = _smartliving(gw)
+    if adapter is not None:
+        return _smartliving_programming(await adapter.read_programming())
     result: dict = {}
     parts = _partition_labels(entry)
     if parts:
@@ -1416,13 +1616,6 @@ async def read_programming(entry) -> dict:
                 }
                 for pid, rec in times.items() if pid in parts
             }
-    scenario_modes = getattr(gw, "scenario_modes", None)
-    if isinstance(scenario_modes, dict) and scenario_modes:   # SmartLiving
-        names = getattr(gw, "scenarios", None) or {}
-        result["scenarios"] = {
-            sid: {"name": getattr(names.get(sid), "label", None) or str(sid + 1), "modes": modes}
-            for sid, modes in scenario_modes.items()
-        }
     settings = await _zone_settings(entry)
     if settings:
         detectors = await _zone_detectors(entry, getattr(gw, "zones", None) or {})
