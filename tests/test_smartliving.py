@@ -290,3 +290,38 @@ async def test_options_offer_the_smartlan_port_check(hass: HomeAssistant):
         result = await hass.config_entries.options.async_configure(result["flow_id"], {"port_check_server": "https://ifconfig.co"})
     assert "SmartLAN" in result["description_placeholders"]["result"]
     assert "5004" in result["description_placeholders"]["result"]
+
+
+async def test_every_panel_page_answers_on_a_smartliving(hass: HomeAssistant, hass_ws_client):
+    """The sidebar panel's requests on a SmartLiving (issue #7: Periferiche
+    failed, its peripherals had no "fault")."""
+    from homeassistant.setup import async_setup_component
+    from inim.smartliving.maps import MAPS
+
+    layout = MAPS["SmartLiving 1050", "6.0"]
+    panel = FakeSmartLiving()
+    panel.memory[(0, 0x010000 + layout["present"]["keypad"][0])] = b"\x03\x00"
+    panel.memory[(0, 0x010000 + layout["present"]["reader"][0])] = b"\x01\x00\x00\x00"
+    panel.memory[(0, layout["missing"]["keypad"][0])] = b"\x02\x00"       # keypad 2 missing
+    assert await async_setup_component(hass, "websocket_api", {})
+    entry = await _setup(hass, panel)
+    client = await hass_ws_client(hass)
+    with _patched(panel):
+        for n, (kind, extra) in enumerate((
+            ("dashboard_entities", {}), ("peripherals", {}), ("peripherals", {"refresh": True}),
+            ("programming", {}), ("refresh_status", {}), ("icons", {}), ("last_user", {}),
+        ), 1):
+            msg = {"id": n, "type": f"{DOMAIN}/{kind}", **extra}
+            if kind != "dashboard_entities":
+                msg["entry_id"] = entry.entry_id
+            await client.send_json(msg)
+            answer = await client.receive_json()
+            print(kind, str(answer)[:300])
+            assert answer.get("success"), (kind, answer.get("error"))
+            if kind == "peripherals":
+                found = {(p["kind"], p["index"]): p for p in answer["result"]["peripherals"]}
+                assert set(found) == {("keypad", 1), ("keypad", 2), ("reader", 1)}
+                assert found["keypad", 2]["fault"] and not found["keypad", 1]["fault"]
+                assert found["keypad", 2]["status"] == [True, False]
+        await hass.async_block_till_done()
+    await hass.config_entries.async_unload(entry.entry_id)

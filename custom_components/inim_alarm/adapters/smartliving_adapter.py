@@ -18,6 +18,7 @@ from ..models.system_faults import UnifiedSystemFault, UnifiedSystemFaults
 from ..models.log_events import UnifiedLogEvent
 from ..models.thermostats import UnifiedThermostat
 from inim.prime.native.climate import ThermostatProgram
+from inim.prime.native.peripherals import Peripheral
 from inim.smartliving import extras as sl_extras
 from ..models.timers import UnifiedTimer
 from ..models.outputs import UnifiedOutput
@@ -570,8 +571,9 @@ class SmartLivingAdapter:
                 for p in found
             ]
         self._peripherals = [
-            SimpleNamespace(
+            Peripheral(
                 kind = p.kind, index = p.index, name = p.name, voltage = p.voltage, firmware = p.firmware,
+                fault = p.missing or p.tampered,
                 extra = {"status": [p.missing, p.tampered], "model": p.model},
             )
             for p in found

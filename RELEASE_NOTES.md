@@ -55,6 +55,7 @@
 - [SMARTLIVING] SmartLAN/G: nomi e configurazione letti all'indirizzo giusto (1050 firmware 6.x)
 - [SMARTLIVING] 505, 515, 1050 e 10100: supportati i firmware dall'1.0 al 5.1 (non ancora provati, tranne la 1050 5.11)
 - [SMARTLIVING] registro eventi ed esclusione zone anche sui firmware 5.x e precedenti
+- [SMARTLIVING] fix pagina «Periferiche» del pannello
 - [SMARTLIVING] scritture dei timer non ancora provate su una centrale vera
 
 ### Cosa fare per aggiornare
