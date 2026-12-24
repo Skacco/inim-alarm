@@ -1025,6 +1025,9 @@ function morphAttrs(o, n) {
 }
 function morphNode(o, n) {
   if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { o.replaceWith(n); return; }
+  // another tab, or a slot for another card: nothing of the old one stays (a
+  // camera tile turned into a radio slot kept its picture)
+  if (o.nodeType === 1 && ["data-page", "data-card"].some((a) => o.getAttribute(a) !== n.getAttribute(a))) { o.replaceWith(n); return; }
   if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
   if (o.nodeName === "STYLE") { if (o.textContent !== n.textContent) o.textContent = n.textContent; return; }
   morphAttrs(o, n);
@@ -3473,7 +3476,7 @@ class InimAlarmPanel extends HTMLElement {
     if (this._tab !== "allarme") {
       const body = { zone: () => this._zonesTab(p), uscite: () => this._outputsTab(p, true), clima: () => this._climateTab(p), timer: () => this._timersTab(p), camere: () => this._camerasTab(p), piantina: () => this._planTab(p), notifiche: () => this._notifyTab(p),
         radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p) }[this._tab]();
-      const html = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}">${this._suspendBanner(p)}${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
+      const html = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}" data-page="${this._tab}">${this._suspendBanner(p)}${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
       if (this._tab === "piantina" || this._morphOff) {   // the house draws itself: rebuilt as before
         root.innerHTML = html;
         this._fitLog(); this._placeCards(); this._wire();
@@ -3785,7 +3788,7 @@ class InimAlarmPanel extends HTMLElement {
     // wide screen: the last 7 days under the log, on the right (where there is room); else in the main column
     const weekSide = allEvents.length > 0 && window.innerWidth >= 1100;
     const page = `${css}${head}
-      <div class="content ${this._narrow ? "narrow" : ""}">
+      <div class="content ${this._narrow ? "narrow" : ""}" data-page="allarme">
        ${this._suspendBanner(p)}${this._pageTitle(p)}
        <div class="layout">
         <div class="main">
