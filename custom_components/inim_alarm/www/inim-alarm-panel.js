@@ -7548,9 +7548,14 @@ const STYLE = `
     color: var(--primary-text-color);
     font-family: var(--paper-font-body1_-_font-family, inherit);
   }
-  .toolbar { display: flex; align-items: center; height: var(--header-height, 56px);
-    padding: 0 12px; gap: 8px; background: var(--app-header-background-color, var(--primary-color));
+  /* the phone app draws the page under its status and navigation bars: the panel keeps clear of them */
+  .toolbar { display: flex; align-items: center; box-sizing: border-box;
+    height: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px));
+    border: 0 solid transparent; border-width: 0 var(--safe-area-inset-right, 0px) 0 var(--safe-area-inset-left, 0px);
+    padding: var(--safe-area-inset-top, 0px) 12px 0; gap: 8px; background: var(--app-header-background-color, var(--primary-color));
     color: var(--app-header-text-color, #fff); position: sticky; top: 0; z-index: 5; }   /* above the stars and buttons of the cards (2–3) */
+  .toolbar ~ .content { border: 0 solid transparent;
+    border-width: 0 var(--safe-area-inset-right, 0px) var(--safe-area-inset-bottom, 0px) var(--safe-area-inset-left, 0px); }
   .title { font-size: 20px; flex: 1; }
   select.entry { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 8px; padding: 4px 8px; }
   .content { max-width: none; margin: 0; padding: 16px 24px; display: flex; flex-direction: column; gap: 16px; }
@@ -8179,7 +8184,8 @@ const STYLE = `
   .badge.walk { background: var(--primary-color); }
   .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
     background: radial-gradient(circle at center, color-mix(in srgb, var(--inim-alarm) 55%, #000) 0%, color-mix(in srgb, var(--inim-alarm) 25%, #000) 70%);
-    color: #fff; text-align: center; padding: 24px; animation: ovflash 1.4s ease-in-out infinite; }
+    color: #fff; text-align: center; animation: ovflash 1.4s ease-in-out infinite; }
+  .overlay { padding: calc(24px + var(--safe-area-inset-top, 0px)) 24px calc(24px + var(--safe-area-inset-bottom, 0px)); }
   @keyframes ovflash { 50% { filter: brightness(1.25); } }
   .ov-ring { width: 140px; height: 140px; border-radius: 50%; display: grid; place-items: center; border: 4px solid #fff;
     animation: pulse 1s infinite; }
@@ -8202,7 +8208,7 @@ const STYLE = `
   .tab.sel { opacity: 1; font-weight: 500; }
   .tab.sel::after { background: var(--app-header-text-color, #fff); }
   @media (max-width: 700px) {
-    .toolbar { padding: 0 4px; gap: 0; }
+    .toolbar { padding: var(--safe-area-inset-top, 0px) 4px 0; gap: 0; }
     .tab { padding: 0 13px; }
     .tab span { display: none; }
     .tab ha-icon { --mdc-icon-size: 24px; }
