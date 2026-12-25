@@ -264,6 +264,9 @@ async def _send(hass: HomeAssistant, entry_id: str, event: str, title: str, mess
         targets = [t for t, events in _phones(conf).items() if events and (force or event in events)]
     if test:
         title = f"🧪 PROVA · {title}"
+    # when it happened: the phone may get it late
+    at = dt_util.now().strftime("%H:%M")
+    message = f"{at} · {message}" if message else at
     if not targets:
         return 0
     data: dict = {"url": _PANEL_PATH, "clickAction": _PANEL_PATH, "tag": f"inim_{event}", "group": "inim_alarm"}
@@ -280,7 +283,7 @@ async def _send(hass: HomeAssistant, entry_id: str, event: str, title: str, mess
         if not hass.services.has_service("notify", service):
             continue
         try:
-            await hass.services.async_call("notify", service, {"title": title, "message": message or title, "data": data}, blocking=True)
+            await hass.services.async_call("notify", service, {"title": title, "message": message, "data": data}, blocking=True)
             sent += 1
         except Exception as err:  # noqa: BLE001 - one phone failing must not stop the others
             _LOGGER.warning("Notifica a %s non inviata: %s", service, err)
