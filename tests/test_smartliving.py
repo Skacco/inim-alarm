@@ -62,9 +62,10 @@ class FakeSmartLiving:
         return bytes(length)
 
     async def exchange(self, protocol, request: bytes, answer_length: int) -> bytes:
-        assert request[0] in (0x00, 0x01)
+        assert request[0] in (0x00, 0x01, 0x10)   # 0x10: a device on the bus
         assert checksum(request[:7]) == request[7]
         address = int.from_bytes(request[2:5], "big")
+        assert request[0] == 0x10 or address >> 16 < 2 or protocol.smartlan_g
         if request[0] == 0x01:
             payload = request[8:]
             assert COMMANDS[address] == request[6] == len(payload)

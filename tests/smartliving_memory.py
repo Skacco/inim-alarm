@@ -145,6 +145,12 @@ class MemoryPanel:
     async def exchange(self, protocol, request: bytes, answer_length: int) -> bytes:
         assert checksum(request[:7]) == request[7]
         bank, address = request[1], int.from_bytes(request[2:5], "big")
+        # devices on the bus: SmartLAN/SI, operation 0x10 and type - 1
+        if request[0] == 0x10:
+            assert self.base == 0x010000
+            address += 0x010000
+        elif request[0] == 0x00 and self.base == 0x010000:
+            assert address >> 16 < 2, f"plain read of a device through a SmartLAN/SI: {address:#x}"
         if request[0] == 0x11:   # SmartLAN/SI: type 0xFC, the thermostats
             assert self.base == 0x010000 and address >> 16 == 0xFC
             address = 0x010000 + (address & 0xFFFF)
