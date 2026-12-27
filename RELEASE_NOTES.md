@@ -1,3 +1,12 @@
+## Novità 2.0.1
+
+- orario nelle notifiche di allarme
+- fix pannello sotto la barra di stato del telefono
+- fix timer inesistenti su Prime 60 e 120
+- supporto Prime con firmware 1.x, 2.x e 3.x: periferiche, temperature e timer (sola lettura, da verificare)
+- fix Nexus, tastiere e periferiche su SmartLiving con SmartLAN/SI
+- fix falso guasto Internet su SmartLiving
+
 ## Novità 2.0.0
 
 **L'integrazione ora si chiama Inim Alarm.** Il repository è diventato `Skacco/inim-alarm` (il vecchio indirizzo funziona ancora) e il dominio è `inim_alarm`, prima `inim_prime`. Il nome nuovo vale per tutte le centrali, Prime e SmartLiving.
