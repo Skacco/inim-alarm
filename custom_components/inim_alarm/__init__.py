@@ -74,6 +74,7 @@ from .entry_data import (
 from .gateway import InimPrimeGateway
 from .cover import discover_shutters
 from .models.line_resistances import LINE_RESISTANCES_SCAN_INTERVAL_MIN
+from .models.system_faults import UNIFIED_EXPOSED_SYSTEM_FAULTS
 from .runtime_data import (
     InimPrimeConfigEntry,
     InimPrimeCoordinators,
@@ -600,7 +601,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InimPrimeConfigEntry) ->
     _remove_stale_output_entities(hass, entry, inim_gateway)
     _remove_hidden_partition_entities(hass, entry, inim_gateway)
     _remove_hidden_zone_entities(hass, entry, inim_gateway)
-    _remove_renamed_state_entities(hass, entry)
+    _remove_renamed_state_entities(hass, entry, inim_gateway)
     _remove_old_connectivity_entities(hass, entry)
     _remove_stale_number_entities(hass, entry)
     _remove_old_grouped_devices(hass, entry)
@@ -854,7 +855,7 @@ def _remove_old_connectivity_entities(hass: HomeAssistant, entry: InimPrimeConfi
             entity_registry.async_remove(entity.entity_id)
 
 
-def _remove_renamed_state_entities(hass: HomeAssistant, entry: InimPrimeConfigEntry) -> None:
+def _remove_renamed_state_entities(hass: HomeAssistant, entry: InimPrimeConfigEntry, gateway = None) -> None:
     """Remove the old zone/partition State sensors and zone Bypass switch after
     their unique_id was renamed (_state -> _stato, _bypass -> _esclusione).
 
@@ -866,9 +867,16 @@ def _remove_renamed_state_entities(hass: HomeAssistant, entry: InimPrimeConfigEn
     zone_prefix = f"{serial_number}_zone_"
     partition_prefix = f"{serial_number}_partition_"
     entity_registry = er.async_get(hass)
+    # faults this panel does not report (SmartLiving: internet, in 2.0.0)
+    known = getattr(gateway, "system_faults_known", None)
+    unknown = {
+        f"{serial_number}_panel_system_fault_{f.name.lower()}" for f in UNIFIED_EXPOSED_SYSTEM_FAULTS if f not in known
+    } if known is not None else set()
     for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
         uid = entity.unique_id
-        if uid.startswith(zone_prefix) and (uid.endswith("_state") or uid.endswith("_bypass")):
+        if uid in unknown:
+            entity_registry.async_remove(entity.entity_id)
+        elif uid.startswith(zone_prefix) and (uid.endswith("_state") or uid.endswith("_bypass")):
             entity_registry.async_remove(entity.entity_id)
         elif uid.startswith(partition_prefix) and uid.endswith("_state"):
             entity_registry.async_remove(entity.entity_id)

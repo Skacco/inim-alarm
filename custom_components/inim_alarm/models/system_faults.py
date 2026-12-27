@@ -45,8 +45,9 @@ SMARTLIVING_SYSTEM_FAULTS: FrozenSet[UnifiedSystemFault] = frozenset({
     UnifiedSystemFault.RADIO_JAMMING,
     UnifiedSystemFault.LOW_BATTERY_WIRELESS,
     UnifiedSystemFault.WIRELESS_DEVICE_DISAPPEARANCE,
+    # no INTERNET_FAULT: "internet connection active" is a state of the panel, off
+    # on panels with no fault at all
     UnifiedSystemFault.POWER_SUPPLY_FAULT,
-    UnifiedSystemFault.INTERNET_FAULT,
 })
 SMARTLIVING_PANEL_FLAGS: tuple[str, ...] = (
     "panel_dislodged", "panel_open", "tamper_readers", "tamper_keypads",

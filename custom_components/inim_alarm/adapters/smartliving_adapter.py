@@ -456,8 +456,6 @@ class SmartLivingAdapter:
             (UnifiedSystemFault.LOW_BATTERY_WIRELESS, f["wireless_battery"]),
             (UnifiedSystemFault.WIRELESS_DEVICE_DISAPPEARANCE, f["wireless_missing"]),
             (UnifiedSystemFault.POWER_SUPPLY_FAULT, f["zone_fuse"] or f["ibus_fuse"]),
-            # internet: a fault when access is enabled but the panel is not connected
-            (UnifiedSystemFault.INTERNET_FAULT, f["internet_access"] and not f["internet"]),
         ) if on}
         self._system_faults = UnifiedSystemFaults(
             supply_voltage = None,
