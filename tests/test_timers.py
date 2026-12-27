@@ -53,6 +53,21 @@ async def test_timers_read_and_filtered(monkeypatch):
     assert reads.count(na.TIMERS_ACTIVE_ADDRESS) == 2
 
 
+async def test_prime060_has_20_timers(monkeypatch):
+    """Issue #8: the names after the 20th are erased memory, not timers."""
+    monkeypatch.setattr(na, "_sleep", _no_sleep)
+    client, _ = _fake_client()
+    good = client._protocol.read_memory
+    labels = b"".join(_label(f"TIMER      {i:03d}") for i in range(1, 21)) + b"\xff" * (20 * 16)
+
+    async def read_memory(address, length):
+        return labels if address == na.TIMER_LABELS_ADDRESS else await good(address, length)
+
+    client._protocol.read_memory = read_memory
+    gateway = InimPrimeGateway(native = na.NativeAdapter(client))
+    assert not await gateway.update_timers()
+
+
 async def test_timer_labels_reread_until_stable(monkeypatch):
     monkeypatch.setattr(na, "_sleep", _no_sleep)
     client, reads = _fake_client()

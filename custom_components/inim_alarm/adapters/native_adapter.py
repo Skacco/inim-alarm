@@ -1884,7 +1884,8 @@ class NativeAdapter:
                 )
                 labels = {
                     i: raw[i * TIMER_LABEL_SIZE:(i + 1) * TIMER_LABEL_SIZE]
-                    .decode("latin-1").replace("\x00", "").strip()
+                    # Prime060/120 have 20 timers: the other names are erased memory (0xFF)
+                    .replace(b"\xff", b"").decode("latin-1").replace("\x00", "").strip()
                     for i in range(TIMERS_COUNT)
                 }
                 # The timer-label address differs by firmware/model. If we read
