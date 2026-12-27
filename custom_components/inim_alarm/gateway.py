@@ -205,8 +205,10 @@ class InimPrimeGateway:
 
     @property
     def supports_timer_control(self) -> bool:
-        """Enable/disable and times: Prime (native) and SmartLiving."""
-        return self._native is not None or self._smartliving_timers
+        """Enable/disable and times: Prime (native, firmware 4 and later) and SmartLiving."""
+        if self._native is not None:
+            return self._native.timers_writable
+        return self._smartliving_timers
 
     @property
     def _smartliving_extras(self) -> bool:

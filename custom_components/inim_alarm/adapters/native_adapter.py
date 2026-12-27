@@ -66,8 +66,9 @@ from inim.prime.native import climate, extras
 from inim.prime.native import peripherals as per
 from inim.prime.native.timers import (  # noqa: F401 - re-exported for the tests
     TIMER_ASTRO_ADDRESS, TIMER_ASTRO_UNSET, TIMER_EXCEPTIONS, TIMER_EXCEPTIONS_OFFSET, TIMER_LABEL_SIZE,
-    TIMER_LABELS_ADDRESS, TIMER_PROGRAM_ADDRESS, TIMER_PROGRAM_SIZE, TIMERS_ACTIVE_ADDRESS, TIMERS_COUNT,
-    TIMERS_ENABLED_ADDRESS, TIMERS_ENABLED_ADDRESS_BY_MAJOR, TIMERS_MASK_SIZE,
+    TIMER_LABELS_ADDRESS, TIMER_PROGRAM_ADDRESS, TIMER_PROGRAM_READ_ADDRESS, TIMER_PROGRAM_SIZE, TIMERS_ACTIVE_ADDRESS, TIMERS_COUNT,
+    TIMERS_ACTIVE_ADDRESS_BY_MAJOR, TIMERS_ENABLED_ADDRESS, TIMERS_ENABLED_ADDRESS_BY_MAJOR, TIMERS_MASK_SIZE,
+    TIMERS_READ_ONLY_MAJORS,
     build_exceptions as _build_exceptions, day_offset as _day_offset, parse_ddmm as _parse_ddmm,
     parse_exceptions as _parse_exceptions, parse_hhmm as _parse_hhmm, parse_timer_program as _parse_timer_program,
 )
@@ -937,19 +938,26 @@ class NativeAdapter:
     # ------------------------------------------------------------------
     # Thermostats (temperature sensors)
     # ------------------------------------------------------------------
+    @property
+    def _firmware_major(self) -> str:
+        info = getattr(self._client, "panel_info", None)
+        return (info[1] or "").strip().split(".", 1)[0] if info else ""
+
     async def update_thermostats(self) -> dict:
         async def _do() -> dict:
+            major = self._firmware_major or "4"
             if self._thermostat_names is None:
                 async with self._client._lock:
-                    self._thermostat_names = await get_thermostat_labels(self._client._protocol)
+                    self._thermostat_names = await get_thermostat_labels(self._client._protocol, major)
             keypad, sensor = self._thermostat_names
             async with self._client._lock:
-                temperatures = await get_thermostat_temperatures(self._client._protocol)
+                temperatures = await get_thermostat_temperatures(self._client._protocol, major)
             self._thermostats = {
                 index: UnifiedThermostat(index, thermostat_name(index, keypad, sensor), temperature)
                 for index, temperature in temperatures.items()
             }
-            await self._refresh_programs()
+            if major not in ("1", "2", "3"):   # older firmware: temperatures only
+                await self._refresh_programs()
             return self._thermostats
         # with the connection to itself and outside a pause, like every other
         # request, but without the reconnection logic (it never had it)
@@ -1172,13 +1180,16 @@ class NativeAdapter:
             found: list = []
             await self._label("keypad", 0)  # loads the label pointers
             pointers = self._label_pointers or {}
-            if "domotic" not in pointers:
+            if "domotic" in layout and "domotic" not in pointers:
                 raw = await self._read_memory(per.DOMOTIC_LABEL_POINTER, 4)
                 pointers["domotic"] = int.from_bytes(raw, "little")
             if "probe" not in pointers and pointers.get("keypad"):
                 pointers["probe"] = pointers["keypad"] + per.PROBE_LABEL_OFFSET
-            for kind, (bus_type, size, labels, has_info) in per.PERIPHERAL_KINDS.items():
+            for kind, (bus_type, _, labels, has_info) in per.PERIPHERAL_KINDS.items():
+                if kind not in layout:   # firmware 1.x and 2.x: no home automation modules nor probes
+                    continue
                 mask_at, status_at = layout[kind]
+                size = per.mask_size(major, kind)
                 present = per.mask_indexes(await self._read_memory(mask_at, size))
                 if not present:
                     continue
@@ -1198,7 +1209,7 @@ class NativeAdapter:
                                 extra = per.parse_nexus(raw)
                         except Exception as err:  # noqa: BLE001 - one device
                             _LOGGER.debug("Peripheral %s %d not read: %r", kind, index, err)
-                        if kind == "nexus":
+                        if kind == "nexus" and major not in ("1", "2"):
                             commands = await self._sms_commands(index)
                             if commands:
                                 extra = {**(extra or {}), "sms_commands": commands}
@@ -1373,6 +1384,11 @@ class NativeAdapter:
                 name: int.from_bytes(raw[offset:offset + 4], "little")
                 for name, offset in NATIVE_LABEL_POINTERS.items()
             }
+            if self._firmware_major in ("1", "2"):
+                self._label_pointers = {
+                    name: extras.label_address(name, pointer, self._firmware_major)
+                    for name, pointer in self._label_pointers.items()
+                }
         address = self._label_pointers.get(kind)
         if not address:
             return None
@@ -1459,14 +1475,17 @@ class NativeAdapter:
         self._timer_program_at = now
         firmware, _ = self.panel_firmware_and_model
         major = (firmware or "").strip().split(".", 1)[0]
-        program_address = TIMER_PROGRAM_ADDRESS.get(major)
+        program_address = TIMER_PROGRAM_READ_ADDRESS.get(major)
         astro_address = TIMER_ASTRO_ADDRESS.get(major)
-        if program_address is None or astro_address is None:
+        if program_address is None:
             self._timer_program = {}
             return
         try:
             raw = await self._read_memory(program_address, TIMERS_COUNT * TIMER_PROGRAM_SIZE)
-            astro_raw = await self._read_memory(astro_address, TIMERS_COUNT * 8)
+            astro_raw = (
+                await self._read_memory(astro_address, TIMERS_COUNT * 8) if astro_address is not None
+                else TIMER_ASTRO_UNSET[0].to_bytes(4, "little") * 2 * TIMERS_COUNT
+            )
         except Exception:  # noqa: BLE001 - optional detail
             _LOGGER.debug("Timer programming not readable", exc_info=True)
             return
@@ -1738,7 +1757,7 @@ class NativeAdapter:
 
         async def _do() -> None:
             base = self._timers_enabled_address()
-            if base is None:
+            if base is None or not self.timers_writable:
                 raise ValueError("Timer enable not supported on this firmware")
             address = base + timer_id // 8
             current = (await self._read_memory(address, 1))[0]
@@ -1832,6 +1851,10 @@ class NativeAdapter:
             self._timer_program_at = None
         await self._call_command(_do, ("timer_exceptions", timer_id, data))
 
+    @property
+    def timers_writable(self) -> bool:
+        return self._firmware_major not in TIMERS_READ_ONLY_MAJORS
+
     def _timers_enabled_address(self) -> int | None:
         firmware, _ = self.panel_firmware_and_model
         return TIMERS_ENABLED_ADDRESS_BY_MAJOR.get((firmware or "").strip().split(".", 1)[0])
@@ -1848,6 +1871,8 @@ class NativeAdapter:
                 return address
         except Exception:  # noqa: BLE001 - fall back to the known address
             pass
+        if self._firmware_major in ("1", "2"):
+            return extras.LABEL_ADDRESSES_2["timer"]
         return TIMER_LABELS_ADDRESS
 
     async def _siren_realtime(self, index: int) -> dict:
@@ -1901,7 +1926,8 @@ class NativeAdapter:
                     self._timers = {}
                     return self.timers
                 self._timer_labels = labels
-            active = await self._read_memory(TIMERS_ACTIVE_ADDRESS, TIMERS_MASK_SIZE)
+            active = await self._read_memory(
+                TIMERS_ACTIVE_ADDRESS_BY_MAJOR.get(self._firmware_major, TIMERS_ACTIVE_ADDRESS), TIMERS_MASK_SIZE)
             enabled_at = self._timers_enabled_address()
             enabled = (
                 await self._read_memory(enabled_at, TIMERS_MASK_SIZE)

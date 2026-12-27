@@ -405,7 +405,7 @@ I timer della centrale, nel suo ordine, con il badge **Attivo** e l'interruttore
 <img width="300" alt="Scheda Timer" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-timer.png" />
 
 ### Periferiche
-Solo Prime Native, firmware 4 e 5. Le periferiche del bus come nella pagina Periferiche di Prime/STUDIO: **tastiere**, **espansioni**, **lettori**, **moduli domotici**, **sonde di temperatura**, **sirene** (stati di allarme, guasto, IN e LED, verde quando il LED è acceso), **isolatori** (stato, tensione e corrente) e **Nexus** (segnale, credito, rete). Per ognuna firmware e tensione; in rosso quelle con un problema. Si leggono aprendo la scheda e poi ogni minuto (*Aggiorna* per rileggerle subito); con la ⭐ una periferica compare anche nella Dashboard.
+Solo Prime Native (firmware 4 e 5; dall'1 al 3 in sola lettura e non ancora provato su una centrale). Le periferiche del bus come nella pagina Periferiche di Prime/STUDIO: **tastiere**, **espansioni**, **lettori**, **moduli domotici**, **sonde di temperatura**, **sirene** (stati di allarme, guasto, IN e LED, verde quando il LED è acceso), **isolatori** (stato, tensione e corrente) e **Nexus** (segnale, credito, rete). Per ognuna firmware e tensione; in rosso quelle con un problema. Si leggono aprendo la scheda e poi ogni minuto (*Aggiorna* per rileggerle subito); con la ⭐ una periferica compare anche nella Dashboard.
 
 ### Termostati, Radio, Terminali
 **Termostati** con il grafico delle ultime 24 ore, **Radio** (segnale e batteria), **Terminali** (resistenze con le fasce di Prime/STUDIO e l'elenco dei terminali non a riposo).
