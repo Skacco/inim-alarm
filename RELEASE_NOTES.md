@@ -60,9 +60,9 @@ Riguarda solo chi ha già l'integrazione installata sotto il vecchio dominio `in
 
 1. Nel terminale (app Terminal & SSH) installa la 2.0 accanto alla vecchia:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.1/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
-2. Riavvia Home Assistant.
+2. In `Impostazioni` → `Dispositivi e servizi` apri la vecchia integrazione, menu ⋮ della centrale → **Disattiva** (non eliminarla), poi riavvia Home Assistant. Se resta attiva, al passo 3 esce «Invalid handler specified».
 3. `Aggiungi integrazione`, cerca `Inim Alarm` e scegli **Sposta le centrali dalla versione precedente**. Vengono spostati configurazione, opzioni, dispositivi, entità, piantine, Casa 3D, preferiti, colori e la plancia della barra laterale.
 4. Ora la vecchia non ha più centrali: nel Marketplace **Disinstalla** (cancella `custom_components/inim_prime`), poi **Installa** la 2.0 e riavvia.
 

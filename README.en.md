@@ -94,11 +94,11 @@ Keeps options, floor plans, favourites and entities (same entity_ids: history, d
 
 1. From the **terminal** (Terminal & SSH app) install 2.0 next to the old one:
    ```
-   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.0/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
+   wget -O /tmp/inim_alarm.zip https://github.com/Skacco/inim-alarm/releases/download/2.0.1/inim_alarm.zip && mkdir -p /config/custom_components/inim_alarm && unzip -o /tmp/inim_alarm.zip -d /config/custom_components/inim_alarm
    ```
-2. Restart Home Assistant.
+2. In `Settings` → `Devices & services` open the old integration, menu ⋮ of the panel → **Disable** (do not delete it), then restart Home Assistant. If it stays enabled, step 3 fails with «Invalid handler specified».
 3. `Add integration`, search for `Inim Alarm` and choose **Move the panels from the previous version**. Configuration, options, devices, entities, floor plans, favourites and the sidebar dashboard are moved.
-4. The old integration now has no panels. In the Marketplace open **Inim Alarm**, menu ⋮ → **Uninstall** (deletes the `custom_components/inim_prime` folder), then **Install** 2.0.0 and restart: from now on updates come from the Marketplace.
+4. The old integration now has no panels. In the Marketplace open **Inim Alarm**, menu ⋮ → **Uninstall** (deletes the `custom_components/inim_prime` folder), then **Install** 2.0 and restart: from now on updates come from the Marketplace.
 
 To change by hand:
 - automations and scripts calling the `inim_prime.*` services: they become `inim_alarm.*`;
