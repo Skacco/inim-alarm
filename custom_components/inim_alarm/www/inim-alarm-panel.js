@@ -467,6 +467,8 @@ const EN = {
   "Tutti i terminali a riposo": "All terminals at rest",
   "Card non disponibile": "Card not available",
   "Ultimi eventi": "Latest events",
+  "Vedi tutti": "See all", "Lettura del registro…": "Reading the log…", "Altri eventi…": "More events…", "Fine del registro": "End of the log",
+  "Cerca più indietro": "Search further back", "Registro non letto": "Log not read", "Oggi": "Today", "Ieri": "Yesterday",
   "Tutti": "All",
   "Allarmi": "Alarms",
   "Inserimenti": "Arming", "Timer": "Timers", "Scenari": "Scenarios", "Esclusioni": "Bypasses",
@@ -3475,7 +3477,7 @@ class InimAlarmPanel extends HTMLElement {
     else if (!this._tabs(p).some((t) => t.id === this._tab)) this._tab = this._tabs(p)[0]?.id || "allarme";
     if (this._tab !== "allarme") {
       const body = { zone: () => this._zonesTab(p), uscite: () => this._outputsTab(p, true), clima: () => this._climateTab(p), timer: () => this._timersTab(p), camere: () => this._camerasTab(p), piantina: () => this._planTab(p), notifiche: () => this._notifyTab(p),
-        radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p) }[this._tab]();
+        radio: () => this._cardsTab(p, "radio"), terminali: () => this._cardsTab(p, "terminali"), centrale: () => this._systemTab(p), periferiche: () => this._periphTab(p), icone: () => this._iconsTab(p), registro: () => this._logTab(p) }[this._tab]();
       const html = `${css}${head}<div class="content ${this._narrow ? "narrow" : ""}" data-page="${this._tab}">${this._suspendBanner(p)}${this._pageTitle(p)}${body}</div>${this._overlay(p)}${this._saver(p)}`;
       if (this._tab === "piantina" || this._morphOff) {   // the house draws itself: rebuilt as before
         root.innerHTML = html;
@@ -3625,6 +3627,7 @@ class InimAlarmPanel extends HTMLElement {
     const allEvents = this._s(p.panel.log_events)?.attributes.events || [];
     const evRe = EVENT_FILTERS.find(([k]) => k === this._evFilter)?.[2];
     const events = allEvents.filter((e) => !evRe || evRe.test(e.type || "")).slice(0, this._narrow ? 8 : 60);
+    const hasLog = !this._card && this._tabs(p).some((x) => x.id === "registro");
     const volt = parseFloat(this._s(p.panel.supply_voltage)?.state);
     const scen = this._s(p.panel.active_scenario)?.state;
     const okv = (id) => { const v = this._s(id)?.state; return v && v !== "unavailable" && v !== "unknown" ? v : null; };
@@ -3812,7 +3815,7 @@ class InimAlarmPanel extends HTMLElement {
 
         ${allEvents.length ? `
           <div class="sidecol dash">${okline ? `<div class="okside">${okline}</div>` : ""}<div class="sidebox ${this._eventsHidden ? "short" : ""}"><div class="card side">
-            <h3><ha-icon icon="mdi:format-list-bulleted"></ha-icon><span data-more="${esc(p.panel.log_events)}">${t("Ultimi eventi")}</span>
+            <h3><ha-icon icon="mdi:format-list-bulleted"></ha-icon><span ${hasLog ? "data-logall" : `data-more="${esc(p.panel.log_events)}"`}>${t("Ultimi eventi")}</span>
               <span class="evfold" style="margin-left:auto" data-fold="events" title="${t(this._eventsHidden ? "Mostra" : "Nascondi")}"><ha-icon icon="${this._eventsHidden ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon></span></h3>
             ${this._eventsHidden ? "" : `<div class="evf">${EVENT_FILTERS.map(([k, label]) =>
               `<button class="evbtn ${this._evFilter === k ? "sel" : ""}" data-evf="${k}">${t(label)}</button>`).join("")}</div>`}
@@ -3824,7 +3827,7 @@ class InimAlarmPanel extends HTMLElement {
                 <span class="w">${esc(e.type)}</span>
                 <span class="l">${esc([e.location, e.agent].filter(Boolean).join(" · "))}</span></div>`;
             }).join("") || `<div class="muted">${t("Nessun evento di questo tipo nel registro")}</div>`}
-            </div>`}
+            </div>${hasLog ? `<button class="small" data-logall><ha-icon icon="mdi:format-list-bulleted"></ha-icon>${t("Vedi tutti")}</button>` : ""}`}
           </div></div>${weekSide ? `<div class="wkside">${this._weekView(p, panelId, true)}</div>` : ""}</div>` : ""}
        </div>
       </div>${this._overlay(p)}${this._saver(p)}`;
@@ -4009,6 +4012,8 @@ class InimAlarmPanel extends HTMLElement {
     if ((p.outputs || []).length || (p.shutters || []).length) tabs.push({ id: "uscite", label: "Uscite", icon: "mdi:toggle-switch-outline" });
     if ((p.thermostats || []).length) tabs.push({ id: "clima", label: "Termostati", icon: "mdi:thermometer" });
     if ((p.timers || []).length) tabs.push({ id: "timer", label: "Timer", icon: "mdi:timer-outline" });
+    // the panel's whole event log, read page by page while scrolling
+    if (p.panel?.log_events && this._s(p.panel.log_events)) tabs.push({ id: "registro", label: "Registro eventi", icon: "mdi:format-list-bulleted" });
     if (this._allCameras().length) tabs.push({ id: "camere", label: "Telecamere", icon: "mdi:cctv" });
     if ((p.radio || []).length) tabs.push({ id: "radio", label: "Radio", icon: "mdi:access-point", badge: radioBadge, badgeCls: "orange" });
     // the panel itself (native): tampers, jumper, programming, faults, battery, power supply
@@ -4030,6 +4035,8 @@ class InimAlarmPanel extends HTMLElement {
     if (all) return tabs;
     // the tabs an admin hid for this user (the settings stay; admins keep the Dashboard)
     const hidden = new Set((p.hidden_tabs || {})[this._hass.user?.id] || []);
+    // who doesn't have the Dashboard, where the last events are, doesn't get the whole log either
+    if (hidden.has("allarme") && !this._hass.user?.is_admin) hidden.add("registro");
     return tabs.filter((tab) => !hidden.has(tab.id) || tab.id === "notifiche"
       || (tab.id === "allarme" && this._hass.user?.is_admin));
   }
@@ -6727,6 +6734,87 @@ class InimAlarmPanel extends HTMLElement {
       <div class="igrid">${tiles}</div><div style="margin-top:10px">${refresh}</div>`;
   }
 
+  // the next page of the log (older events), or with `top` the newest ones again
+  _loadLog(p, top = false) {
+    const cur = this._log?.entry === p.entry_id ? this._log : null;
+    if (cur?.loading || (cur && !top && cur.next === null)) return;
+    const first = !cur?.items;
+    const log = this._log = cur || { entry: p.entry_id, next: 0 };
+    log.loading = true; log.error = null;
+    const seen = this._s(p.panel.log_events)?.attributes.events?.[0]?.timestamp;
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/log", entry_id: p.entry_id, offset: top && !first ? 0 : log.next })
+      .then((res) => {
+        // an event logged meanwhile moves the pages by one: what is already here is left out
+        const key = (e) => `${e.id}|${e.timestamp}|${e.type}`;
+        const known = new Set((log.items || []).map(key));
+        const fresh = (res.events || []).filter((e) => !known.has(key(e)));
+        log.items = top && !first ? [...fresh, ...log.items] : [...(log.items || []), ...fresh];
+        if (first || top) log.seen = seen;
+        if (first || !top) { log.next = res.next; log.pages = (log.pages || 0) + 1; }
+      })
+      .catch((err) => {
+        log.error = err?.message || String(err); log.errorAt = Date.now();
+        this._retryRead("log", () => this._tab === "registro" && this._log === log && this._loadLog(this._p || p, top));
+      })
+      .finally(() => { log.loading = false; this._sig = ""; this._maybeRender(); });
+  }
+
+  _openLog() {
+    this._log = null;   // from the newest event
+    this._tab = "registro";
+    this._sig = ""; this._maybeRender();
+    const sc = this._scroller(); if (sc) sc.scrollTop = 0;
+  }
+
+  _logTab(p) {
+    if (this._log?.entry !== p.entry_id) { this._log = null; this._loadLog(p); }
+    const log = this._log;
+    if (log.error && !log.loading && Date.now() - log.errorAt > 6000) this._loadLog(p);   // the page was hidden meanwhile
+    const newest = this._s(p.panel.log_events)?.attributes.events?.[0]?.timestamp;
+    if (log.items && !log.loading && !log.error && newest && newest !== log.seen) this._loadLog(p, true);
+    const filters = `<div class="evf">${EVENT_FILTERS.map(([k, label]) =>
+      `<button class="evbtn ${this._evFilter === k ? "sel" : ""}" data-evf="${k}">${t(label)}</button>`).join("")}</div>`;
+    if (!log.items) {
+      return log.error ? this._readError("Registro non letto", log.error, "") : `<div class="card muted">${t("Lettura del registro…")}</div>`;
+    }
+    const evRe = EVENT_FILTERS.find(([k]) => k === this._evFilter)?.[2];
+    const shown = log.items.filter((e) => !evRe || evRe.test(e.type || ""));
+    const dayOf = (d) => d.toLocaleDateString(LOCALE(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const today = new Date(), yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+    const names = { [dayOf(today)]: `${t("Oggi")} · `, [dayOf(yesterday)]: `${t("Ieri")} · ` };
+    let day = "";
+    const rows = shown.map((e) => {
+      const d = new Date(e.timestamp), k = eventKind(e.type), dd = isNaN(d) ? "" : dayOf(d);
+      const head = dd && dd !== day ? `<div class="evday">${names[dd] || ""}${esc(dd)}</div>` : "";
+      day = dd || day;
+      return `${head}<div class="ev ${k.important ? "imp" : ""}" style="--k:${k.color}"><ha-icon icon="${k.icon}"></ha-icon>
+        <span class="t">${isNaN(d) ? "" : esc(d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span>
+        <span class="w">${esc(e.type)}</span>
+        <span class="l">${esc([e.location, e.agent].filter(Boolean).join(" · "))}</span></div>`;
+    }).join("");
+    // a filter with few matches must not read the whole log by itself: after
+    // some pages without anything new to show it waits for a tap
+    const mark = `${this._evFilter}|${shown.length}`;
+    if (log.mark !== mark) { log.mark = mark; log.markPage = log.pages; }
+    const wait = evRe && log.pages - log.markPage >= 5;
+    const foot = log.next === null ? `<div class="evend muted">${t(shown.length ? "Fine del registro" : "Nessun evento di questo tipo nel registro")}</div>`
+      : log.error ? this._readError("Registro non letto", log.error, "")
+      : wait && !log.loading ? `<div class="evend"><button class="small" data-logmore><ha-icon icon="mdi:history"></ha-icon>${t("Cerca più indietro")}</button></div>`
+      : `<div class="evend muted" data-logend><span class="spin"></span>${t("Altri eventi…")}</div>`;
+    return `<div class="card evlog">${filters}<div class="events">${rows}</div>${foot}</div>`;
+  }
+
+  // the end of the list in sight: read the next page
+  _watchLogEnd() {
+    this._logObs?.disconnect(); this._logObs = null;
+    const end = this._tab === "registro" && this.shadowRoot.querySelector("[data-logend]");
+    if (!end || this._log?.loading) return;
+    this._logObs = new IntersectionObserver((seen) => {
+      if (seen.some((x) => x.isIntersecting) && this._p && this._tab === "registro") this._loadLog(this._p);
+    });
+    this._logObs.observe(end);
+  }
+
   _periphTab(p) {
     this._loadPeripherals(p);
     const per = this._per || {};
@@ -7015,6 +7103,14 @@ class InimAlarmPanel extends HTMLElement {
       try { localStorage.setItem("inim-term-closed", JSON.stringify(next)); } catch (e) { /* only for this view */ }
       this._sig = ""; this._maybeRender();
     }));
+    root.querySelectorAll("[data-logall]").forEach((el) => el.addEventListener("click", () => this._openLog()));
+    root.querySelector("[data-logmore]")?.addEventListener("click", () => {
+      if (!this._log || !this._p) return;
+      this._log.markPage = this._log.pages;
+      this._loadLog(this._p);
+      this._sig = ""; this._maybeRender();
+    });
+    this._watchLogEnd();
     root.querySelector("[data-perrefresh]")?.addEventListener("click", (e) => {
       e.stopPropagation();
       if (this._p) this._loadPeripherals(this._p, true);
@@ -7184,6 +7280,7 @@ class InimAlarmPanel extends HTMLElement {
         this._tabsScroll = Math.max(0, Math.min(x, bar.scrollWidth - bar.clientWidth));
       }
       this._tab = el.dataset.tab;
+      if (this._tab === "registro") this._log = null;   // from the newest event
       if (this._tab === "centrale") this._refreshStatus();
       // the settings are not a place to come back to
       if (this._tab !== "notifiche") try { localStorage.setItem("inim-panel-last-tab", this._tab); } catch (e) { /* no storage */ }
@@ -8177,7 +8274,11 @@ const STYLE = `
   .evbtn { padding: 3px 10px; border-radius: 12px; border: 1px solid var(--divider-color); background: transparent;
     color: var(--secondary-text-color); font-size: 12px; font-weight: 400; }
   .evbtn.sel { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
-  h3 span[data-more] { cursor: pointer; }
+  h3 span[data-more], h3 span[data-logall] { cursor: pointer; }
+  .evlog .evf { margin-bottom: 4px; }
+  .evday { padding: 14px 4px 6px; font-size: 13px; font-weight: 600; color: var(--secondary-text-color); }
+  .evday::first-letter { text-transform: uppercase; }
+  .evend { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px 4px 6px; }
   .badge { margin-left: 2px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; font-size: 11px;
     display: inline-grid; place-items: center; background: var(--inim-alarm); color: #fff; font-weight: 600; }
   .badge.orange { background: var(--inim-partial); }

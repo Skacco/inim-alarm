@@ -226,7 +226,7 @@ async def test_scenarios_and_alarm_in_progress(hass: HomeAssistant):
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_outputs_and_event_log(hass: HomeAssistant):
+async def test_outputs_and_event_log(hass: HomeAssistant, hass_ws_client):
     panel = FakeSmartLiving()
     entry = await _setup(hass, panel)
     gateway = entry.runtime_data.gateway
@@ -240,10 +240,21 @@ async def test_outputs_and_event_log(hass: HomeAssistant):
         await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
         await hass.async_block_till_done()
         events = await gateway.get_log_events(10)
+        page = await gateway.get_log_page(0, 1)
+        older = await gateway.get_log_page(1, 10)
+        client = await hass_ws_client(hass)
+        await client.send_json({"id": 1, "type": "inim_alarm/log", "entry_id": entry.entry_id, "count": 1})
+        answer = (await client.receive_json())["result"]
+        await client.send_json({"id": 2, "type": "inim_alarm/log", "entry_id": "nope"})
+        assert not (await client.receive_json())["success"]
     assert (0x002007, bytes.fromhex("010203040506") + bytes([9, 1])) in panel.commands
-    assert [e.type for e in events] == ["Allarme zona", "Inserimento effettivo di area"]
-    assert events[0].location == "Zona prova 08"
-    assert events[1].location == "Casa" and events[1].agent == "Utente 5"
+    assert [e["type"] for e in answer["events"]] == ["Allarme zona"] and answer["next"] == 1
+    # oldest first, like the Prime's; the pages go back in time
+    assert [e.type for e in events] == ["Inserimento effettivo di area", "Allarme zona"]
+    assert events[1].location == "Zona prova 08"
+    assert events[0].location == "Casa" and events[0].agent == "Utente 5"
+    assert page.events == events[1:] and page.next_offset == 1
+    assert older.events == events[:1] and older.next_offset is None
     await hass.config_entries.async_unload(entry.entry_id)
 
 

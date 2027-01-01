@@ -21,7 +21,7 @@ from .models.timers import UnifiedTimer
 from .adapters.primelan_adapter import PrimelanAdapter
 
 from .models.gsm import UnifiedGSM
-from .models.log_events import UnifiedLogEvent
+from .models.log_events import LogPage, UnifiedLogEvent
 from .models.outputs import UnifiedOutput
 from .models.scenarios import UnifiedScenario
 from .models.partitions import UnifiedPartition, UnifiedArmingStatus
@@ -856,6 +856,14 @@ class InimPrimeGateway:
             raise InimPrimeFeatureNotSupportedError("Log events require Native or PrimeLAN")
         await self._wait_polling_released()
         return await self._primelan.get_log_events(limit)
+
+    async def get_log_page(self, offset: int, count: int) -> LogPage:
+        """`count` events older than the `offset` newest ones, newest first."""
+        source = self._smartliving or self._native or self._primelan
+        if source is None or not self.supports_log_events:
+            raise InimPrimeFeatureNotSupportedError("This panel has no event log")
+        await self._wait_polling_released()
+        return await source.get_log_page(offset, count)
 
     # ------------------------------------------------------------------
     # Commands

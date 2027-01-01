@@ -51,6 +51,7 @@ from ..models.gsm import (
     UnifiedGSM,
 )
 from ..models.log_events import (
+    LogPage,
     UnifiedLogEvent,
 )
 from ..models.outputs import (
@@ -789,6 +790,14 @@ class PrimelanAdapter:
     # PrimeLAN-exclusive features
     # ------------------------------------------------------------------
 
+
+    async def get_log_page(self, offset: int, count: int) -> LogPage:
+        # get_log_elements only takes how many of the newest (4000 at most)
+        limit = min(offset + count, 4000)
+        events = await self.get_log_events(limit) if offset < limit else []
+        page = events[:max(0, len(events) - offset)][-count:] if events else []
+        end = len(events) < limit or limit >= 4000
+        return LogPage(page[::-1], None if end else offset + count)
 
     async def get_log_events(self, limit: int) -> list[UnifiedLogEvent]:
         events = await self._client.get_log_events(limit = limit)

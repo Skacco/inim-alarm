@@ -61,7 +61,7 @@ from inim.prime.native.operations.thermostats.get_thermostats import (
 )
 from ..models.scenarios import UnifiedScenario
 from ..models.system_faults import UnifiedSystemFaults
-from ..models.log_events import UnifiedLogEvent
+from ..models.log_events import LogPage, UnifiedLogEvent
 from inim.prime.native import climate, extras
 from inim.prime.native import peripherals as per
 from inim.prime.native.timers import (  # noqa: F401 - re-exported for the tests
@@ -1625,19 +1625,28 @@ class NativeAdapter:
 
     async def get_log_events(self, limit: int) -> list[UnifiedLogEvent]:
         """The newest `limit` events, oldest first, worded like PrimeLAN's."""
+        return (await self._read_log(limit, 0))[0]
+
+    async def get_log_page(self, offset: int, count: int) -> LogPage:
+        events, end = await self._read_log(count, offset)
+        return LogPage(events[::-1], None if end else offset + count)
+
+    async def _read_log(self, limit: int, skip: int) -> tuple[list[UnifiedLogEvent], bool]:
+        """Events (oldest first), and whether the log has nothing before them."""
         from ..const import (
             NATIVE_EVENT_OBJECT_KINDS, NATIVE_LOG_INFO_LENGTH, NATIVE_LOG_INFO_OPERATION,
             NATIVE_NO_USER_LABEL, NATIVE_REMOTE_LABEL,
         )
 
-        async def _do() -> list[UnifiedLogEvent]:
+        async def _do() -> tuple[list[UnifiedLogEvent], bool]:
             types = await self._load_event_types()
             info = extras.parse_log_info(await self._command(
                 extras.command_payload(NATIVE_LOG_INFO_OPERATION), NATIVE_LOG_INFO_LENGTH,
             ))
             if not info.capacity or not info.record_size:
-                return []
-            indexes = extras.record_indexes(info, limit)
+                return [], True
+            indexes = extras.record_indexes(info, limit, skip)
+            end = skip + limit >= info.capacity
             raws: dict[int, bytes] = {}
             for first, count in extras.contiguous_runs(indexes):
                 block = await self._read_memory(
@@ -1648,7 +1657,8 @@ class NativeAdapter:
             events: list[UnifiedLogEvent] = []
             for index in indexes:
                 record = extras.parse_record(index, raws.get(index, b""))
-                if record is None:
+                if record is None:   # never written: the log is not full yet
+                    end = True
                     continue
                 found = extras.find_event_type(types, record.code)
                 if found is None:
@@ -1688,7 +1698,7 @@ class NativeAdapter:
                     location = location,
                     value = None,
                 ))
-            return events
+            return events, end
         return await self._call_with_reconnect(_do, kind = "log_events")
 
     @property

@@ -20,7 +20,7 @@ from ..models.line_resistances import (
     EXPANSION_TERMINALS, KEYPAD_FIRST_TERMINAL, KEYPAD_TERMINALS, PANEL_TERMINALS,
     LineSetting, TerminalLine,
 )
-from ..models.log_events import UnifiedLogEvent
+from ..models.log_events import LogPage, UnifiedLogEvent
 from ..models.thermostats import UnifiedThermostat
 from inim.prime.native.climate import ThermostatProgram
 from inim.prime.native.peripherals import Peripheral
@@ -619,8 +619,19 @@ class SmartLivingAdapter:
         return True
 
     async def get_log_events(self, limit: int) -> list[UnifiedLogEvent]:
+        """The newest `limit` events, oldest first like the Prime's."""
+        return (await self._read_log(limit, 0))[::-1]
+
+    async def get_log_page(self, offset: int, count: int) -> LogPage:
+        # one request per event: shorter pages than the Prime's
+        count = min(count, 25)
+        events = await self._read_log(count, offset)
+        return LogPage(events, offset + count if len(events) == count else None)
+
+    async def _read_log(self, limit: int, skip: int) -> list[UnifiedLogEvent]:
+        """Newest first."""
         try:
-            events = await self._client.read_events(limit)
+            events = await self._client.read_events(limit, skip)
         except SmartLivingConnectionError as err:
             raise SmartLivingLinkDown(str(err)) from err
         config = self._client.configuration

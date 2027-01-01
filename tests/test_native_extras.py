@@ -117,6 +117,33 @@ async def test_log_events_read_like_primelan():
     assert events[-1].id == NEXT_INDEX - 1
 
 
+async def test_log_pages_go_back_in_time():
+    client, _ = _fake_client()
+    gateway = InimPrimeGateway(native = na.NativeAdapter(client))
+    newest = (await gateway.get_log_events(6))[::-1]
+
+    first = await gateway.get_log_page(0, 4)
+    second = await gateway.get_log_page(first.next_offset, 2)
+    beyond = await gateway.get_log_page(100_000, 50)
+
+    assert first.events == newest[:4] and first.next_offset == 4
+    assert second.events == newest[4:] and second.next_offset == 6
+    assert beyond.events == [] and beyond.next_offset is None
+
+
+async def test_log_pages_from_primelan():
+    from custom_components.inim_alarm.adapters.primelan_adapter import PrimelanAdapter
+    log = [SimpleNamespace(id = i, timestamp = i, type = str(i), agent = None, location = None, value = None) for i in range(7)]
+
+    async def get_log_events(limit):
+        return log[-limit:]
+    adapter = PrimelanAdapter.__new__(PrimelanAdapter)
+    adapter._client = SimpleNamespace(get_log_events = get_log_events)
+    pages = [await adapter.get_log_page(offset, 3) for offset in (0, 3, 6)]
+    assert [[e.id for e in page.events] for page in pages] == [[6, 5, 4], [3, 2, 1], [0]]
+    assert [page.next_offset for page in pages] == [3, 6, None]
+
+
 def test_quick_arming_at_a_keypad_has_no_user():
     from types import SimpleNamespace as NS
     types = extras.parse_event_types(d.EVENT_TYPES, d.EVENT_TEXTS)

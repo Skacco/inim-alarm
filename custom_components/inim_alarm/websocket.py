@@ -87,6 +87,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_floorplans_set)
     websocket_api.async_register_command(hass, ws_peripherals)
     websocket_api.async_register_command(hass, ws_programming)
+    websocket_api.async_register_command(hass, ws_log)
     websocket_api.async_register_command(hass, ws_refresh_status)
     websocket_api.async_register_command(hass, ws_icons)
     websocket_api.async_register_command(hass, ws_set_icon)
@@ -490,6 +491,35 @@ async def ws_programming(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return
     connection.send_result(msg["id"], data)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/log",
+    vol.Required("entry_id"): str,
+    vol.Optional("offset", default = 0): vol.All(int, vol.Range(min = 0, max = 100000)),
+    vol.Optional("count", default = 50): vol.All(int, vol.Range(min = 1, max = 100)),
+})
+@websocket_api.async_response
+async def ws_log(hass: HomeAssistant, connection, msg: dict) -> None:
+    """A page of the panel's event log, newest first, read when the page is
+    scrolled: {"events": [...], "next": offset of the following page or None}."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        connection.send_error(msg["id"], "not_found", "Panel not loaded")
+        return
+    try:
+        page = await entry.runtime_data.gateway.get_log_page(msg["offset"], msg["count"])
+    except Exception as err:  # noqa: BLE001 - shown in the panel
+        connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
+        return
+    connection.send_result(msg["id"], {
+        "events": [
+            {"id": e.id, "timestamp": e.timestamp.isoformat(), "type": e.type,
+             "location": e.location, "agent": e.agent}
+            for e in page.events
+        ],
+        "next": page.next_offset,
+    })
 
 
 @websocket_api.websocket_command({

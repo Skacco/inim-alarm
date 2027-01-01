@@ -144,6 +144,11 @@ class InimPrimePanelLogEventsCoordinator(InimPrimeBaseCoordinator):
         self.faults_in_progress = dict((stored_data or {}).get("faults") or {})
         if stored_data and "logs" in stored_data:
             last_panel_log_events = deserialize_panel_log_events(stored_data["logs"])
+            # up to 2.0.1 a SmartLiving's log was kept newest first
+            if (len(last_panel_log_events) > 1 and
+                    last_panel_log_events[0].timestamp > last_panel_log_events[-1].timestamp):
+                last_panel_log_events.reverse()
+                self.faults_in_progress = {}
         else:
             last_panel_log_events = []
         return last_panel_log_events
