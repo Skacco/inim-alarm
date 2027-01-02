@@ -61,6 +61,34 @@ _DEFAULT_TERMINAL_NAME = re.compile(
 )
 
 
+async def _search_log(read_times, target: datetime, start: datetime, length: int, width: int) -> int:
+    """Where the newest event not after `target` is (see find_log_offset), in a
+    log of `length` events that begins at `start`, reading `width` at a time."""
+    low, low_time = -1, None
+    high, high_time = length, start
+    offset, tries = 0, 0
+    while True:
+        times = await read_times(offset, width)
+        if not times:
+            high = offset
+        elif times[0] <= target:
+            high, high_time = offset, times[0]
+        elif times[-1] > target:
+            low, low_time = offset + len(times) - 1, times[-1]
+        else:   # the day starts within these
+            return offset + next(i for i, when in enumerate(times) if when <= target)
+        if high - low <= 20 or low_time is None:
+            return max(low, 0)
+        tries += 1
+        span = (low_time - high_time).total_seconds()
+        share = (low_time - target).total_seconds() / span if span > 0 else 0.5
+        # events are not evenly spread: after two guesses just halve
+        if tries > 2 or not 0 <= share <= 1:
+            share = 0.5
+        guess = low + int((high - low) * share) - width // 2
+        offset = min(max(guess, low + 1), high - 1)
+
+
 class InimPrimeGateway:
 
     def __init__(
@@ -913,42 +941,18 @@ class InimPrimeGateway:
             await self._wait_polling_released()
             return await source.find_log_offset(day)
 
-        if self._smartliving is not None:
-            width = 3    # each event is a request
-
-            async def read_times(offset: int, count: int) -> list[datetime]:
-                return [e.timestamp.replace(tzinfo = None) for e in (await self.get_log_page(offset, count)).events]
-        else:
-            width = 50   # as quick as a few
-            await self._wait_polling_released()
-            read_times = await self._native.log_times_reader()
-        target = datetime.combine(day, time_of_day.max)
-        first_day, high = await self._log_extent()
+        first_day, length = await self._log_extent()
         if first_day is None:
             return 0
-        low, high_time = -1, datetime.combine(first_day, time_of_day.min)
-        low_time = None
-        offset, tries = 0, 0
-        while True:
-            times = await read_times(offset, width)
-            if not times:
-                high = offset
-            elif times[0] <= target:
-                high, high_time = offset, times[0]
-            elif times[-1] > target:
-                low, low_time = offset + len(times) - 1, times[-1]
-            else:   # the day starts within this page
-                return offset + next(i for i, when in enumerate(times) if when <= target)
-            if high - low <= 20 or low_time is None:
-                return max(low, 0)
-            tries += 1
-            span = (low_time - high_time).total_seconds()
-            share = (low_time - target).total_seconds() / span if span > 0 else 0.5
-            # events are not evenly spread: after two guesses just halve
-            if tries > 2 or not 0 <= share <= 1:
-                share = 0.5
-            guess = low + int((high - low) * share) - width // 2
-            offset = min(max(guess, low + 1), high - 1)
+        start = datetime.combine(first_day, time_of_day.min)
+        target = datetime.combine(day, time_of_day.max)
+        if self._smartliving is not None:
+            async def read_times(offset: int, count: int) -> list[datetime]:
+                return [e.timestamp.replace(tzinfo = None) for e in (await self.get_log_page(offset, count)).events]
+            return await _search_log(read_times, target, start, length, 3)   # each event is a request
+        await self._wait_polling_released()
+        # 50 events are as quick as a few
+        return await self._native.search_log(lambda read: _search_log(read, target, start, length, 50))
 
     # ------------------------------------------------------------------
     # Commands
