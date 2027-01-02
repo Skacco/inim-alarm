@@ -284,6 +284,22 @@ async def test_native_and_primelan_become_native_only(hass):
     assert ir.async_get(hass).async_get_issue("inim_alarm", f"primelan_dropped_{only.entry_id}") is None
 
 
+async def _times_reader(page):
+    async def read(offset, count):
+        return [e.timestamp for e in (await page(offset, count)).events]
+    return read
+
+
+async def test_log_times_match_the_events():
+    client, _ = _fake_client()
+    adapter = na.NativeAdapter(client)
+    events = (await adapter.get_log_page(0, 6)).events
+    read = await adapter.log_times_reader()
+    assert await read(0, 6) == [e.timestamp for e in events]
+    assert await read(2, 3) == [e.timestamp for e in events[2:5]]
+    assert await read(100_000, 50) == []
+
+
 async def test_log_from_a_day_back(monkeypatch):
     from datetime import date, datetime, timedelta
     from custom_components.inim_alarm.adapters.primelan_adapter import PrimelanAdapter
@@ -300,17 +316,19 @@ async def test_log_from_a_day_back(monkeypatch):
     client, _ = _fake_client()
     gateway = InimPrimeGateway(native = na.NativeAdapter(client))
     monkeypatch.setattr(na.NativeAdapter, "get_log_page", lambda self, offset, count: page(offset, count))
+    monkeypatch.setattr(na.NativeAdapter, "log_times_reader", lambda self: _times_reader(page))
     primelan = PrimelanAdapter.__new__(PrimelanAdapter)
 
     async def get_log_events(limit):
         return log[:limit][::-1]
     primelan._client = SimpleNamespace(get_log_events = get_log_events)
 
+    await gateway.log_start()
     for day in (date(2027, 1, 1), date(2026, 12, 31), date(2026, 12, 30), date(2026, 11, 2), date(2026, 1, 10), date(2020, 1, 1)):
         exact = sum(e.timestamp.date() > day for e in log)
         reads.clear()
         assert 0 <= exact - await gateway.find_log_offset(day) <= 20
-        assert len(reads) < 20
+        assert len(reads) < 8
         assert await primelan.find_log_offset(day) == exact
     # the oldest day: with the log's size known (full, then not full yet) or not
     first = log[-1].timestamp.date()
@@ -325,3 +343,37 @@ async def test_log_from_a_day_back(monkeypatch):
         assert len(reads) <= (2 if capacity == 3000 else 20)
         reads.clear()
         assert await gateway.log_start() == first and not reads   # once a day
+
+
+async def test_log_from_a_day_back_with_uneven_events(monkeypatch):
+    """Quiet weeks and days with hundreds of events: still a few reads."""
+    import random
+    from datetime import datetime, timedelta
+    from custom_components.inim_alarm.models.log_events import LogPage
+    rng, when, log = random.Random(1), datetime(2027, 1, 2, 12), []
+    while len(log) < 4000:
+        when -= timedelta(days = rng.choice((0, 0, 1, 6)))
+        for _ in range(rng.choice((2, 10, 40, 400))):
+            when -= timedelta(seconds = rng.randint(0, 200))
+            log.append(SimpleNamespace(id = len(log), timestamp = when))
+    log = log[:4000]
+    reads = []
+
+    async def page(self, offset, count):
+        reads.append(offset)
+        return LogPage(log[offset:offset + count], offset + count if offset + count < 4000 else None, 4000)
+    client, _ = _fake_client()
+    monkeypatch.setattr(na.NativeAdapter, "get_log_page", page)
+    monkeypatch.setattr(na.NativeAdapter, "log_times_reader", lambda self: _times_reader(lambda o, c: page(None, o, c)))
+    gateway = InimPrimeGateway(native = na.NativeAdapter(client))
+    await gateway.log_start()
+    counts = []
+    day = log[0].timestamp.date() + timedelta(days = 1)
+    while day >= log[-1].timestamp.date() - timedelta(days = 1):
+        reads.clear()
+        exact = sum(e.timestamp.date() > day for e in log)
+        assert 0 <= exact - await gateway.find_log_offset(day) <= 20
+        counts.append(len(reads))
+        day -= timedelta(days = 1)
+    print("reads", max(counts), sum(counts) / len(counts))
+    assert max(counts) <= 10 and sum(counts) / len(counts) < 5
