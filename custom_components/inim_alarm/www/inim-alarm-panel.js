@@ -648,14 +648,14 @@ const EN = {
   "Notifica non inviata": "Notification not sent",
   "Nessun telefono con l'app Home Assistant.": "No phone with the Home Assistant app.",
   "Riavvia Home Assistant per attivare le notifiche.": "Restart Home Assistant to turn notifications on.",
-  "Allarme scattato": "Alarm triggered", "Allarme scattato o sabotaggio": "Alarm triggered or tampering",
+  "Allarme scattato": "Alarm triggered", "Critica, come l'allarme. Di una zona, un'area, la centrale o una periferica.": "Critical, like the alarm. Of a zone, an area, the panel or a device.",
   "Critica: suona anche col telefono in silenzioso. Con la zona e la foto della telecamera.": "Critical: it rings even on silent. With the zone and the camera picture.",
   "Allarme inserito": "Alarm armed",
   "Con la modalità e chi l'ha inserito.": "With the mode and who armed it.",
   "Allarme disinserito": "Alarm disarmed",
   "Con chi l'ha disinserito.": "With who disarmed it.",
   "Guasti e sabotaggi": "Faults and tampering",
-  "Mancanza rete, batteria, sabotaggio, GSM…": "Power loss, battery, tampering, GSM…",
+  "Mancanza rete, batteria, GSM…": "Power loss, battery, GSM…",
   "Automatica": "Automatic",
   "Nessuna": "None",
   "Telecamera da mostrare in caso d'allarme": "Camera shown on alarm",
@@ -6071,10 +6071,11 @@ class InimAlarmPanel extends HTMLElement {
     const phones = Object.keys(this._hass.services?.notify || {}).filter((s) => s.startsWith("mobile_app_")).sort();
     const nice = (s) => s.replace(/^mobile_app_/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     const EV = [
-      ["triggered", "mdi:alarm-light", "Allarme scattato o sabotaggio", "Critica: suona anche col telefono in silenzioso. Con la zona e la foto della telecamera."],
+      ["triggered", "mdi:alarm-light", "Allarme scattato", "Critica: suona anche col telefono in silenzioso. Con la zona e la foto della telecamera."],
+      ["tamper", "mdi:shield-alert", "Sabotaggio", "Critica, come l'allarme. Di una zona, un'area, la centrale o una periferica."],
       ["armed", "mdi:shield-lock", "Allarme inserito", "Con la modalità e chi l'ha inserito."],
       ["disarmed", "mdi:shield-off-outline", "Allarme disinserito", "Con chi l'ha disinserito."],
-      ["faults", "mdi:alert", "Guasti e sabotaggi", "Mancanza rete, batteria, sabotaggio, GSM…"],
+      ["faults", "mdi:alert", "Guasti", "Mancanza rete, batteria, GSM…"],
     ];
     if (!phones.length) return `<div class="card muted">${t("Nessun telefono con l'app Home Assistant.")}</div>${this._tabsCard(p)}`;
     const any = Object.values(n.phones).some((ev) => ev.length);
@@ -6107,7 +6108,7 @@ class InimAlarmPanel extends HTMLElement {
         <button class="small ${asking ? "confirm" : ""}" data-notifytest ${any || to ? "" : "disabled"}>
           <ha-icon icon="${asking ? "mdi:alert-circle-outline" : "mdi:send"}"></ha-icon>${t(asking ? "Tocca di nuovo per confermare" : "Invia una prova")}</button>
       </div>
-      <div class="muted nsmall">${t("Arriva come «🧪 PROVA», anche con le notifiche silenziate. «Tutti» = chi l'ha spuntata; un telefono = solo lui.")}${ev === "triggered" ? ` <b>${t("Suona come un allarme vero, anche col telefono in silenzioso.")}</b>` : ""}</div>
+      <div class="muted nsmall">${t("Arriva come «🧪 PROVA», anche con le notifiche silenziate. «Tutti» = chi l'ha spuntata; un telefono = solo lui.")}${["triggered", "tamper"].includes(ev) ? ` <b>${t("Suona come un allarme vero, anche col telefono in silenzioso.")}</b>` : ""}</div>
     </div>`;
   }
 

@@ -415,7 +415,7 @@ Solo Prime Native (firmware 4 e 5; dall'1 al 3 in sola lettura e non ancora prov
 
 ### Impostazioni (⚙️)
 - **Questo dispositivo**: suono quando scatta l'allarme (utile sui tablet a parete).
-- **Notifiche** (solo amministratori): per **ogni telefono** con l'app di Home Assistant scegli cosa riceve: *allarme scattato o sabotaggio* (notifica critica, suona anche col telefono in silenzioso, con la zona e la foto della telecamera), *allarme inserito*, *allarme disinserito* (con chi l'ha fatto), *guasti e sabotaggi*. Toccando la notifica si apre il pannello sulla Dashboard. *Invia una prova* manda una notifica di test.
+- **Notifiche** (solo amministratori): per **ogni telefono** con l'app di Home Assistant scegli cosa riceve: *allarme scattato* e *sabotaggio* (notifiche critiche, suonano anche col telefono in silenzioso, con la zona e la foto della telecamera), *allarme inserito*, *allarme disinserito* (con chi l'ha fatto), *guasti*. Toccando la notifica si apre il pannello sulla Dashboard. *Invia una prova* manda una notifica di test.
 - **Schede visibili** (solo amministratori): quali schede vede ogni persona.
 
 <img width="900" alt="Impostazioni" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-impostazioni.png" />

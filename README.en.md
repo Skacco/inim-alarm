@@ -314,7 +314,7 @@ Tabs sit at the top, like Home Assistant dashboards (icons only on a phone, with
 - **Outputs**: all outputs and shutters; the ⭐ picks the ones shown on the Dashboard, the **hand** the ones switched by **holding** them (gates, doors). Shutters show their estimated position and "Closing… 60%" while moving.
 - **Cameras**: which cameras to use and, per zone, which one to show when it raises an alarm (*Automatic*: the nearest on the floor plan).
 - **Thermostats** (24 h chart), **Radio** (signal and battery), **Terminals** (resistances and the terminals not at rest).
-- **Settings (⚙️)**: alarm sound on this device; **Notifications** (admins only): each phone with the Home Assistant app chooses what it gets (alarm going off as a critical notification with the zone and the camera snapshot, armed, disarmed with who did it, faults and tampers), tapping one opens the Dashboard; **Visible tabs** per person (admins only).
+- **Settings (⚙️)**: alarm sound on this device; **Notifications** (admins only): each phone with the Home Assistant app chooses what it gets (alarm going off as a critical notification with the zone and the camera snapshot, armed, tampering (critical too), disarmed with who did it, faults), tapping one opens the Dashboard; **Visible tabs** per person (admins only).
 
 Only Home Assistant admins can change favourites, long press, cameras, notifications and floor plans. On a wall tablet, the panel goes back to the Dashboard after 2 minutes without touches.
 
