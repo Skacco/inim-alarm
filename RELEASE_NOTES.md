@@ -1,3 +1,13 @@
+## Novità 2.1.0
+
+- registro eventi completo, con scorrimento e filtro per data
+- sabotaggio: memoria di aree e zone (Prime) e notifica dedicata
+- pannello separato nella barra laterale per ogni centrale (opzione)
+- con più centrali il pannello si riapre sull'ultima scelta
+- fix notifiche con più centrali
+- fix ordine degli eventi su SmartLiving
+- caduta di connessione singola segnalata come avviso, non più come errore
+
 ## Novità 2.0.1
 
 - orario nelle notifiche di allarme
