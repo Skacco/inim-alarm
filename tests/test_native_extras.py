@@ -312,3 +312,16 @@ async def test_log_from_a_day_back(monkeypatch):
         assert 0 <= exact - await gateway.find_log_offset(day) <= 20
         assert len(reads) < 20
         assert await primelan.find_log_offset(day) == exact
+    # the oldest day: with the log's size known (full, then not full yet) or not
+    first = log[-1].timestamp.date()
+    for capacity in (3000, 4000, None):
+        async def sized(offset, count, capacity = capacity):
+            found = await page(offset, count)
+            return LogPage(found.events, found.next_offset, capacity)
+        monkeypatch.setattr(na.NativeAdapter, "get_log_page", lambda self, offset, count, sized = sized: sized(offset, count))
+        gateway = InimPrimeGateway(native = na.NativeAdapter(client))
+        reads.clear()
+        assert await gateway.log_start() == first
+        assert len(reads) <= (2 if capacity == 3000 else 20)
+        reads.clear()
+        assert await gateway.log_start() == first and not reads   # once a day

@@ -467,7 +467,7 @@ const EN = {
   "Tutti i terminali a riposo": "All terminals at rest",
   "Card non disponibile": "Card not available",
   "Ultimi eventi": "Latest events",
-  "Vedi tutti": "See all", "Lettura del registro…": "Reading the log…", "Altri eventi…": "More events…", "Fine del registro": "End of the log", "Fine del periodo": "End of the period", "Nessun evento in questo periodo": "No events in this period", "Dal": "From", "Al": "To", "Togli le date": "Clear the dates", "Ricerca degli eventi…": "Looking for the events…",
+  "Vedi tutti": "See all", "Lettura del registro…": "Reading the log…", "Altri eventi…": "More events…", "Fine del registro": "End of the log", "Eventi dal": "Events since", "Fine del periodo": "End of the period", "Nessun evento in questo periodo": "No events in this period", "Dal": "From", "Al": "To", "Togli le date": "Clear the dates", "Ricerca degli eventi…": "Looking for the events…",
   "Cerca più indietro": "Search further back", "Registro non letto": "Log not read", "Oggi": "Today", "Ieri": "Yesterday",
   "Tutti": "All",
   "Allarmi": "Alarms",
@@ -6785,11 +6785,23 @@ class InimAlarmPanel extends HTMLElement {
         log.error = err?.message || String(err); log.errorAt = Date.now();
         this._retryRead("log", () => this._tab === "registro" && this._log === log && this._loadLog(this._p || p, top));
       })
-      .finally(() => { log.loading = false; this._sig = ""; this._maybeRender(); });
+      .finally(() => { log.loading = false; this._sig = ""; this._maybeRender(); if (first && log.items) this._loadLogStart(p); });
+  }
+
+  // the oldest day the panel still has: the calendar starts there
+  _loadLogStart(p) {
+    const starts = this._logStarts = this._logStarts || {};
+    if (p.entry_id in starts) return;
+    starts[p.entry_id] = null;
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/log_start", entry_id: p.entry_id })
+      .then((res) => { starts[p.entry_id] = res.day || null; this._sig = ""; this._maybeRender(); })
+      .catch(() => { delete starts[p.entry_id]; });   // asked again the next time the log is opened
   }
 
   // the days to show ("YYYY-MM-DD", the panel's own): read again from there
   _setLogDays(from, to) {
+    const min = this._logStarts?.[this._p?.entry_id];
+    if (min) { if (from && from < min) from = min; if (to && to < min) to = min; }
     if (from && to && from > to) [from, to] = [to, from];
     this._logDays = from || to ? { from, to } : null;
     this._log = null;
@@ -6815,11 +6827,12 @@ class InimAlarmPanel extends HTMLElement {
     const now = new Date(), max = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     // the date as written in Home Assistant's language, not in the browser's: the
     // browser's own field lies invisible on top of it and opens the calendar
-    const pick = (key, label, v) => `<label>${t(label)}<span class="dpick"><span>${v
-      ? esc(new Date(`${v}T12:00`).toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit", year: "numeric" })) : "––/––/––––"}</span><ha-icon icon="mdi:calendar"></ha-icon>
-      <input type="date" data-logday="${key}" max="${max}" value="${v || ""}"></span></label>`;
+    const min = this._logStarts?.[p.entry_id];
+    const written = (v) => esc(new Date(`${v}T12:00`).toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit", year: "numeric" }));
+    const pick = (key, label, v) => `<label>${t(label)}<span class="dpick"><span>${v ? written(v) : "––/––/––––"}</span><ha-icon icon="mdi:calendar"></ha-icon>
+      <input type="date" data-logday="${key}" ${min ? `min="${min}"` : ""} max="${max}" value="${v || ""}"></span></label>`;
     const days = `<div class="evdates">${pick("from", "Dal", from)}${pick("to", "Al", to)}${from || to
-        ? `<button class="small" data-logclear title="${t("Togli le date")}" aria-label="${t("Togli le date")}"><ha-icon icon="mdi:close"></ha-icon></button>` : ""}</div>`;
+        ? `<button class="small" data-logclear title="${t("Togli le date")}" aria-label="${t("Togli le date")}"><ha-icon icon="mdi:close"></ha-icon></button>` : ""}${min ? `<span class="evsince">${t("Eventi dal")} ${written(min)}</span>` : ""}</div>`;
     const filters = `${days}<div class="evf">${EVENT_FILTERS.map(([k, label]) =>
       `<button class="evbtn ${this._evFilter === k ? "sel" : ""}" data-evf="${k}">${t(label)}</button>`).join("")}</div>`;
     if (!log.items) {
@@ -8331,6 +8344,7 @@ const STYLE = `
   .ev.imp .w { color: var(--k); font-weight: 500; }
   .evdates { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; font-size: 14px; color: var(--secondary-text-color); }
   .evdates label { display: flex; align-items: center; gap: 6px; }
+  .evsince { font-size: 12px; }
   .dpick { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px;
     border: 1px solid var(--divider-color); color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
   .dpick ha-icon { --mdc-icon-size: 16px; color: var(--secondary-text-color); }

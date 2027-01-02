@@ -89,6 +89,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_peripherals)
     websocket_api.async_register_command(hass, ws_programming)
     websocket_api.async_register_command(hass, ws_log)
+    websocket_api.async_register_command(hass, ws_log_start)
     websocket_api.async_register_command(hass, ws_refresh_status)
     websocket_api.async_register_command(hass, ws_icons)
     websocket_api.async_register_command(hass, ws_set_icon)
@@ -495,6 +496,25 @@ async def ws_programming(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return
     connection.send_result(msg["id"], data)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/log_start",
+    vol.Required("entry_id"): str,
+})
+@websocket_api.async_response
+async def ws_log_start(hass: HomeAssistant, connection, msg: dict) -> None:
+    """{"day": the oldest day in the panel's event log, or None}."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        connection.send_error(msg["id"], "not_found", "Panel not loaded")
+        return
+    try:
+        day = await entry.runtime_data.gateway.log_start()
+    except Exception as err:  # noqa: BLE001 - only a limit for the calendar
+        connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
+        return
+    connection.send_result(msg["id"], {"day": day.isoformat() if day else None})
 
 
 @websocket_api.websocket_command({

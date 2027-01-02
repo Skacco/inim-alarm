@@ -1628,23 +1628,24 @@ class NativeAdapter:
         return (await self._read_log(limit, 0))[0]
 
     async def get_log_page(self, offset: int, count: int) -> LogPage:
-        events, end = await self._read_log(count, offset)
-        return LogPage(events[::-1], None if end else offset + count)
+        events, end, capacity = await self._read_log(count, offset)
+        return LogPage(events[::-1], None if end else offset + count, capacity)
 
-    async def _read_log(self, limit: int, skip: int) -> tuple[list[UnifiedLogEvent], bool]:
-        """Events (oldest first), and whether the log has nothing before them."""
+    async def _read_log(self, limit: int, skip: int) -> tuple[list[UnifiedLogEvent], bool, int]:
+        """Events (oldest first), whether the log has nothing before them, and
+        how many the panel keeps."""
         from ..const import (
             NATIVE_EVENT_OBJECT_KINDS, NATIVE_LOG_INFO_LENGTH, NATIVE_LOG_INFO_OPERATION,
             NATIVE_NO_USER_LABEL, NATIVE_REMOTE_LABEL,
         )
 
-        async def _do() -> tuple[list[UnifiedLogEvent], bool]:
+        async def _do() -> tuple[list[UnifiedLogEvent], bool, int]:
             types = await self._load_event_types()
             info = extras.parse_log_info(await self._command(
                 extras.command_payload(NATIVE_LOG_INFO_OPERATION), NATIVE_LOG_INFO_LENGTH,
             ))
             if not info.capacity or not info.record_size:
-                return [], True
+                return [], True, 0
             indexes = extras.record_indexes(info, limit, skip)
             end = skip + limit >= info.capacity
             raws: dict[int, bytes] = {}
@@ -1698,7 +1699,7 @@ class NativeAdapter:
                     location = location,
                     value = None,
                 ))
-            return events, end
+            return events, end, info.capacity
         return await self._call_with_reconnect(_do, kind = "log_events")
 
     @property

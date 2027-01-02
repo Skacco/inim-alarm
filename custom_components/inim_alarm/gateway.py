@@ -76,6 +76,7 @@ class InimPrimeGateway:
         self._primelan = primelan
         # SmartLiving panels: a backend of its own, never combined with the
         # Prime ones. It serves zones, areas and their commands.
+        self._log_start: tuple[date, date | None] | None = None   # (day read, oldest event)
         self._smartliving = smartliving
         # Output labels from PrimeLAN, used to name native outputs whose
         # label the native protocol does not carry.
@@ -865,6 +866,37 @@ class InimPrimeGateway:
             raise InimPrimeFeatureNotSupportedError("This panel has no event log")
         await self._wait_polling_released()
         return await source.get_log_page(offset, count)
+
+    async def log_start(self) -> date | None:
+        """The day of the oldest event the panel still keeps; None when it would
+        take reading the whole log (PrimeLAN alone)."""
+        if not (self._smartliving or self._native):
+            return None
+        today = date.today()
+        if self._log_start is not None and self._log_start[0] == today:
+            return self._log_start[1]
+        page = await self.get_log_page(0, 1)
+        oldest = []
+        if page.capacity:   # a full log: its last records
+            oldest = (await self.get_log_page(max(0, page.capacity - 10), 10)).events
+        if not oldest:      # not full (or its size not known): where it ends
+            async def _inside(offset: int) -> bool:
+                found = await self.get_log_page(offset, 1)
+                return bool(found.events) or found.next_offset is not None
+
+            low, high = 0, 200
+            while await _inside(high):
+                low, high = high, high * 2
+            while high - low > 20:
+                middle = (low + high) // 2
+                if await _inside(middle):
+                    low = middle
+                else:
+                    high = middle
+            oldest = (await self.get_log_page(low, 25)).events
+        day = oldest[-1].timestamp.date() if oldest else None
+        self._log_start = (today, day)
+        return day
 
     async def find_log_offset(self, day: date) -> int:
         """An offset for get_log_page just before (at most 20 events) the newest

@@ -16,3 +16,4 @@ class LogPage:
     """A stretch of the log, newest first, going back in time."""
     events: list[UnifiedLogEvent]
     next_offset: int | None      # None: the log ends here
+    capacity: int | None = None  # how many events the panel keeps, when it says so
