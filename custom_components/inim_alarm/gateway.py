@@ -25,7 +25,7 @@ from .models.gsm import UnifiedGSM
 from .models.log_events import LogPage, UnifiedLogEvent
 from .models.outputs import UnifiedOutput
 from .models.scenarios import UnifiedScenario
-from .models.partitions import UnifiedPartition, UnifiedArmingStatus
+from .models.partitions import UnifiedPartition, UnifiedArmingStatus, UnifiedPartitionState
 from .models.system_faults import UnifiedSystemFaults, SMARTLIVING_SYSTEM_FAULTS, SMARTLIVING_PANEL_FLAGS
 from .models.zones import UnifiedZoneState, UnifiedZone
 
@@ -736,6 +736,17 @@ class InimPrimeGateway:
         if self._primelan is None and self._smartliving_extras:
             return self._smartliving.system_faults
         return self._primelan.system_faults if self._primelan is not None else None
+
+    def partition_state(self, partition_id: int) -> UnifiedPartitionState | None:
+        """The area's state now. On the Prime native link an area stays "tamper"
+        until its memories are cleared, while its zones go back at once (seen on a
+        real panel): it is going on only while one of them is tampered with."""
+        partition = self.get_partition(partition_id)
+        state = partition.partition_state if partition else None
+        if state is UnifiedPartitionState.TAMPER and self._native is not None and not any(
+                partition_id in (zone.partitions or ()) and zone.tampered for zone in self._native.zones.values()):
+            return UnifiedPartitionState.OK
+        return state
 
     @property
     def count_bypassed_zones(self) -> int:

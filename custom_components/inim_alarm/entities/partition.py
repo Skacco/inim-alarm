@@ -62,10 +62,8 @@ class PartitionStateSensor(
 
     @property
     def native_value(self) -> str | None:
-        partition = self.coordinator.gateway.get_partition(self.partition_id)
-        if partition and partition.partition_state is not None:
-            return partition.partition_state.name.lower()
-        return None
+        state = self.coordinator.gateway.partition_state(self.partition_id)
+        return state.name.lower() if state is not None else None
 
     @property
     def extra_state_attributes(self) -> dict[str, int]:

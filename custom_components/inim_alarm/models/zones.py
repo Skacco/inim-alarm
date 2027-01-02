@@ -23,6 +23,11 @@ class UnifiedZone:
     native_state_str: str | None = None
     tamper_memory: bool | None = None   # Prime, native link only
 
+    @property
+    def tampered(self) -> bool:
+        """Now. Prime/STUDIO too shows a shorted line as tampering."""
+        return self.state in (UnifiedZoneState.TAMPER, UnifiedZoneState.SHORT_CIRCUIT)
+
     ### Special methods
     def __hash__(self) -> int:
         return hash(self.zone_id)

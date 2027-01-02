@@ -8,33 +8,45 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.inim_alarm import alarm_notify
 from custom_components.inim_alarm.const import DOMAIN
+from custom_components.inim_alarm.gateway import InimPrimeGateway
 from custom_components.inim_alarm.entities.panel import TamperMemoryBinarySensor
 from custom_components.inim_alarm.entities.partition import PartitionTamperMemoryBinarySensor
-from custom_components.inim_alarm.models.partitions import UnifiedPartitionState
-from custom_components.inim_alarm.models.zones import UnifiedZoneState
+from custom_components.inim_alarm.models.partitions import UnifiedPartition, UnifiedPartitionState
+from custom_components.inim_alarm.models.zones import UnifiedZone, UnifiedZoneState
 
 
-def _sensor(areas, zones):
-    gateway = SimpleNamespace(all_partitions=areas, zones=zones)
-    return TamperMemoryBinarySensor(SimpleNamespace(serial_number="1", gateway=gateway), None)
+def _area(i, label, state, memory):
+    return UnifiedPartition(i, label, None, None, state, False, memory)
 
 
-def _item(label, tampered, **state):
-    return SimpleNamespace(label=label, tamper_memory=tampered, **state)
+def _zone(i, label, areas, state, memory):
+    return UnifiedZone(i, i, label, frozenset(areas), state, False, False, tamper_memory=memory)
 
 
 def test_state_and_names():
-    sensor = _sensor(
-        {0: _item("CASA  \x00", False, partition_state=UnifiedPartitionState.OK),
-         3: _item("PERIMETRO \x00", True, partition_state=UnifiedPartitionState.TAMPER)},
-        {7: _item("PORTA", True, state=UnifiedZoneState.STANDBY), 8: _item("SALA", None, state=UnifiedZoneState.ALARM),
-         9: _item("SIRENA", True, state=UnifiedZoneState.SHORT_CIRCUIT)})
+    native = SimpleNamespace(
+        partitions={0: _area(0, "CASA  \x00", UnifiedPartitionState.OK, False),
+                    2: _area(2, "SECONDO PIANO", UnifiedPartitionState.TAMPER, True),
+                    3: _area(3, "PERIMETRO \x00", UnifiedPartitionState.TAMPER, True)},
+        # the lines of the second floor are back to normal, the siren's is still shorted
+        zones={7: _zone(7, "VELUX", [2], UnifiedZoneState.STANDBY, True), 8: _zone(8, "SALA", [0], UnifiedZoneState.ALARM, None),
+               9: _zone(9, "SIRENA", [3], UnifiedZoneState.SHORT_CIRCUIT, True)})
+    native.get_partition = native.partitions.get
+    gateway = InimPrimeGateway(native=native)
+    sensor = TamperMemoryBinarySensor(SimpleNamespace(serial_number="1", gateway=gateway), None)
     assert sensor.is_on
     assert sensor.extra_state_attributes == {
-        "aree": ["PERIMETRO"], "zone": ["PORTA", "SIRENA"], "aree_in_corso": ["PERIMETRO"], "zone_in_corso": ["SIRENA"],
-        "partition_ids": [3], "zone_ids": [7, 9]}
-    quiet = _sensor({0: _item("CASA", False)}, {7: _item("PORTA", None)})
-    assert not quiet.is_on and quiet.extra_state_attributes["zone_in_corso"] == []
+        "aree": ["SECONDO PIANO", "PERIMETRO"], "zone": ["VELUX", "SIRENA"],
+        "aree_in_corso": ["PERIMETRO"], "zone_in_corso": ["SIRENA"], "partition_ids": [2, 3], "zone_ids": [7, 9]}
+    assert [gateway.partition_state(i) for i in (0, 2, 3)] == [
+        UnifiedPartitionState.OK, UnifiedPartitionState.OK, UnifiedPartitionState.TAMPER]
+    native.partitions = {0: _area(0, "CASA", UnifiedPartitionState.OK, False)}
+    native.zones = {}
+    assert not sensor.is_on
+
+
+def _item(label, tampered):
+    return SimpleNamespace(label=label, tamper_memory=tampered)
 
 
 def test_each_area():
