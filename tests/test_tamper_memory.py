@@ -9,6 +9,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.inim_alarm import alarm_notify
 from custom_components.inim_alarm.const import DOMAIN
 from custom_components.inim_alarm.entities.panel import TamperMemoryBinarySensor
+from custom_components.inim_alarm.entities.partition import PartitionTamperMemoryBinarySensor
+from custom_components.inim_alarm.models.partitions import UnifiedPartitionState
+from custom_components.inim_alarm.models.zones import UnifiedZoneState
 
 
 def _sensor(areas, zones):
@@ -16,17 +19,29 @@ def _sensor(areas, zones):
     return TamperMemoryBinarySensor(SimpleNamespace(serial_number="1", gateway=gateway), None)
 
 
-def _item(label, tampered):
-    return SimpleNamespace(label=label, tamper_memory=tampered)
+def _item(label, tampered, **state):
+    return SimpleNamespace(label=label, tamper_memory=tampered, **state)
 
 
 def test_state_and_names():
-    sensor = _sensor({0: _item("CASA  \x00", False), 3: _item("PERIMETRO \x00", True)},
-                     {7: _item("PORTA", True), 8: _item("SALA", None)})
+    sensor = _sensor(
+        {0: _item("CASA  \x00", False, partition_state=UnifiedPartitionState.OK),
+         3: _item("PERIMETRO \x00", True, partition_state=UnifiedPartitionState.TAMPER)},
+        {7: _item("PORTA", True, state=UnifiedZoneState.STANDBY), 8: _item("SALA", None, state=UnifiedZoneState.ALARM),
+         9: _item("SIRENA", True, state=UnifiedZoneState.SHORT_CIRCUIT)})
     assert sensor.is_on
-    assert sensor.extra_state_attributes == {"aree": ["PERIMETRO"], "zone": ["PORTA"], "partition_ids": [3], "zone_ids": [7]}
+    assert sensor.extra_state_attributes == {
+        "aree": ["PERIMETRO"], "zone": ["PORTA", "SIRENA"], "aree_in_corso": ["PERIMETRO"], "zone_in_corso": ["SIRENA"],
+        "partition_ids": [3], "zone_ids": [7, 9]}
     quiet = _sensor({0: _item("CASA", False)}, {7: _item("PORTA", None)})
-    assert not quiet.is_on and quiet.extra_state_attributes["zone"] == []
+    assert not quiet.is_on and quiet.extra_state_attributes["zone_in_corso"] == []
+
+
+def test_each_area():
+    areas = {3: _item("PERIMETRO", True)}
+    coordinator = SimpleNamespace(serial_number="1", gateway=SimpleNamespace(get_partition=areas.get))
+    sensor = PartitionTamperMemoryBinarySensor(coordinator, SimpleNamespace(partition_id=3, label="PERIMETRO"))
+    assert sensor.is_on and sensor.unique_id == "1_partition_3_tamper_memory" and sensor.name == "PERIMETRO Memoria sabotaggio"
 
 
 @pytest.mark.parametrize("muted", [None, "2027-01-02"])

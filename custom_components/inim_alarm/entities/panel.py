@@ -15,7 +15,9 @@ from ..const import INIM_PRIME_DEVICE_MANUFACTURER, DOMAIN
 from ..coordinators import InimPrimePanelLogEventsCoordinator, InimPrimeSystemFaultsUpdateCoordinator, \
     InimPrimeZonesUpdateCoordinator, InimPrimePartitionsUpdateCoordinator
 from ..models.log_events import UnifiedLogEvent
+from ..models.partitions import UnifiedPartitionState
 from ..models.system_faults import UnifiedSystemFault
+from ..models.zones import UnifiedZoneState
 
 
 def create_panel_device_info(
@@ -418,22 +420,29 @@ class TamperMemoryBinarySensor(
         if self._zones_coordinator is not None:
             self.async_on_remove(self._zones_coordinator.async_add_listener(self._handle_coordinator_update))
 
-    def _tampered(self) -> tuple[dict[int, str], dict[int, str]]:
+    def _names(self, what) -> tuple[dict[int, str], dict[int, str]]:
+        """({area: name}, {zone: name}) of those for which what(item) holds."""
         gateway = self.coordinator.gateway
 
         def names(items) -> dict[int, str]:
             return {i: (x.label or "").replace("\x00", "").strip() or str(i)
-                    for i, x in (items or {}).items() if x.tamper_memory}
+                    for i, x in (items or {}).items() if what(x)}
         return names(gateway.all_partitions), names(gateway.zones)
 
     @property
     def is_on(self) -> bool:
-        return any(self._tampered())
+        return any(self._names(lambda x: x.tamper_memory))
 
     @property
     def extra_state_attributes(self) -> dict:
-        areas, zones = self._tampered()
-        return {"aree": list(areas.values()), "zone": list(zones.values()), 
+        areas, zones = self._names(lambda x: x.tamper_memory)
+        # still going on; Prime/STUDIO too shows a shorted line as tampering
+        areas_now, zones_now = self._names(lambda x: (
+            getattr(x, "partition_state", None) is UnifiedPartitionState.TAMPER
+            or getattr(x, "state", None) in (UnifiedZoneState.TAMPER, UnifiedZoneState.SHORT_CIRCUIT)
+        ))
+        return {"aree": list(areas.values()), "zone": list(zones.values()),
+                "aree_in_corso": list(areas_now.values()), "zone_in_corso": list(zones_now.values()),
                 "partition_ids": list(areas), "zone_ids": list(zones)}
 
 

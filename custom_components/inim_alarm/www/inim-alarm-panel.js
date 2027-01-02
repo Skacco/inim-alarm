@@ -278,7 +278,7 @@ const EN = {
   "Aree": "Areas",
   "Cancella memoria": "Clear memory",
   "Zone aperte": "Open zones",
-  "Memorie di allarme": "Alarm memories", "Memorie di sabotaggio": "Tamper memories", "memoria sabotaggio": "tamper memory", "sabotaggio": "tampering",
+  "Memorie di allarme": "Alarm memories", "Memorie di sabotaggio": "Tamper memories", "memoria sabotaggio": "tamper memory", "sabotaggio in corso": "tampering in progress", "Sabotaggio in corso": "Tampering in progress",
   "Cancella tutte le memorie": "Clear all memories",
   "Zone escluse": "Bypassed zones",
   "Includi tutte": "Unbypass all",
@@ -3521,13 +3521,16 @@ class InimAlarmPanel extends HTMLElement {
     const bypassed = zones.filter((z) => this._s(z.bypass)?.state === "on");
     const memories = zones.filter((z) => this._s(z.alarm_memory)?.state === "on");
     const faults = (p.faults || []).filter((f) => this._s(f)?.state === "on");
-    const tamper = this._s(p.panel.tamper_memory);   // the areas and zones tampered with, until cleared
-    const tampered = tamper?.state === "on" ? tamper.attributes : null;
+    // the areas and zones tampered with: going on (red), or over and in memory until cleared (orange)
+    const tamper = this._s(p.panel.tamper_memory)?.attributes;
+    const tamperNow = { zone: tamper?.zone_in_corso || [], aree: tamper?.aree_in_corso || [] };
+    const tamperOn = tamperNow.zone.length + tamperNow.aree.length > 0;
+    const tampered = tamperOn || this._s(p.panel.tamper_memory)?.state === "on" ? tamper : null;
     const summary = [
       open.length && `${open.length} ${t(open.length === 1 ? "zona aperta" : "zone aperte")}`,
       bypassed.length && `${bypassed.length} ${t(bypassed.length === 1 ? "esclusa" : "escluse")}`,
       memories.length && `${memories.length} ${t(memories.length === 1 ? "memoria" : "memorie")}`,
-      tampered && t("sabotaggio"),
+      tampered && t(tamperOn ? "sabotaggio in corso" : "memoria sabotaggio"),
       faults.length && `${faults.length} ${t(faults.length === 1 ? "guasto" : "guasti")}`,
     ].filter(Boolean).join(" · ") || t("Tutto regolare");
 
@@ -3637,7 +3640,7 @@ class InimAlarmPanel extends HTMLElement {
       return `
         <div class="area ${cls}" data-more="${esc(a.arming || a.state)}">
           <div class="area-name"><ha-icon icon="${nameIcon(a.name || "", false, "mdi:home-outline")}"></ha-icon><span class="aname">${esc(a.name || this._name(a.state))}</span>${areaInfo(a)}</div>
-          <div class="area-arm">${esc(t(ARMING[arm] || arm || "—"))}${st && st !== "ok" ? ` · <b>${esc(t(AREA_STATE[st] || st))}</b>` : ""}${mem ? ` · <b>${t("memoria")}</b>` : ""}${tmem ? ` · <b>${t("memoria sabotaggio")}</b>` : ""}</div>
+          <div class="area-arm">${esc(t(ARMING[arm] || arm || "—"))}${st && st !== "ok" ? ` · <b>${esc(t(AREA_STATE[st] || st))}</b>` : ""}${mem ? ` · <b>${t("memoria")}</b>` : ""}${tmem ? ` · <b class="tmem">${t("memoria sabotaggio")}</b>` : ""}</div>
           ${(mem || tmem) && a.reset_memory ? `<button class="small" data-press="${esc(a.reset_memory)}">${t("Cancella memoria")}</button>` : ""}
         </div>`;
     }).join("");
@@ -3691,9 +3694,10 @@ class InimAlarmPanel extends HTMLElement {
       p.panel.reset_memories ? `<button class="small" data-press="${esc(p.panel.reset_memories)}">${t("Cancella tutte le memorie")}</button>` : "", "mem"));
     else if (!tampered) empty.push(t("nessuna memoria"));
     if (tampered) {
-      const list = [...(tampered.zone || []).map((n) => [n, "mdi:shield-alert-outline"]), ...(tampered.aree || []).map((n) => [n, "mdi:home-alert-outline"])];
-      boxes.push(box(t("Memorie di sabotaggio"), "mdi:shield-alert-outline", list.length,
-        list.map(([n, icon]) => `<button class="chip orange" data-more="${esc(p.panel.tamper_memory)}"><ha-icon icon="${icon}"></ha-icon>${esc(n)}</button>`).join(""),
+      const list = [["zone", "mdi:shield-alert-outline"], ["aree", "mdi:home-alert-outline"]].flatMap(([k, icon]) =>
+        [...new Set([...tamperNow[k], ...(tampered[k] || [])])].map((n) => [n, icon, tamperNow[k].includes(n)]));
+      boxes.push(box(t(tamperOn ? "Sabotaggio in corso" : "Memorie di sabotaggio"), "mdi:shield-alert-outline", list.length,
+        list.map(([n, icon, now]) => `<button class="chip ${now ? "red" : "orange"}" data-more="${esc(p.panel.tamper_memory)}"><ha-icon icon="${now ? icon : "mdi:history"}"></ha-icon>${esc(n)}${tamperOn ? ` · ${t(now ? "in corso" : "finito")}` : ""}</button>`).join(""),
         p.panel.reset_memories ? `<button class="small" data-press="${esc(p.panel.reset_memories)}">${t("Cancella tutte le memorie")}</button>` : "", "tmem"));
     }
     if (bypassed.length) boxes.push(box(t("Zone escluse"), "mdi:shield-remove-outline", bypassed.length, chips(bypassed, "grey", "mdi:minus-circle"),
@@ -8353,6 +8357,7 @@ const STYLE = `
   .ev .l { color: var(--secondary-text-color); font-size: 12px; grid-column: 3; }
   .ev.imp { background: color-mix(in srgb, var(--k) 8%, transparent); border-radius: 8px; }
   .ev.imp .w { color: var(--k); font-weight: 500; }
+  .area b.tmem { color: var(--inim-partial); }
   .evdates { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; font-size: 14px; color: var(--secondary-text-color); }
   .evdates label { display: flex; align-items: center; gap: 6px; }
   .evsince { font-size: 12px; }

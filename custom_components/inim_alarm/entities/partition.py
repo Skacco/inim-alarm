@@ -176,3 +176,20 @@ class PartitionAlarmMemoryBinarySensor(
         if partition:
             return partition.alarm_memory
         return None
+
+
+class PartitionTamperMemoryBinarySensor(PartitionAlarmMemoryBinarySensor):
+    """Tampered with, until the memories are cleared (Prime, native link). While it
+    is going on the area's state is "tamper"."""
+    _attr_device_class = BinarySensorDeviceClass.TAMPER
+    _attr_icon = "mdi:shield-alert"
+
+    def __init__(self, coordinator: InimPrimePartitionsUpdateCoordinator, partition: UnifiedPartition):
+        super().__init__(coordinator, partition)
+        self._attr_name = f"{partition.label} Memoria sabotaggio"
+        self._attr_unique_id = f"{self.coordinator.serial_number}_partition_{self.partition_id}_tamper_memory"
+
+    @property
+    def is_on(self) -> bool | None:
+        partition = self.coordinator.gateway.get_partition(self.partition_id)
+        return partition.tamper_memory if partition else None
