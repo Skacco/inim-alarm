@@ -37,6 +37,7 @@ class OptionsKey:
     ALARM_PIN: Final = "alarm_pin"            # PIN required to disarm that entity
     SIDEBAR_PANEL: Final = "sidebar_panel"          # "Allarme" panel in the sidebar (default on)
     SIDEBAR_DASHBOARD: Final = "sidebar_dashboard"  # generated Lovelace dashboard in the sidebar (default off)
+    SIDEBAR_SEPARATE: Final = "sidebar_separate"   # a sidebar page of its own, with several panels (default off)
     SIDEBAR_TITLE: Final = "sidebar_title"          # name of the panel in the sidebar (default "Allarme")
     SIDEBAR_ADMIN_ONLY: Final = "sidebar_admin_only"  # panel shown to administrators only (default off)
     # former options of the cycle pause, only removed from old entries now

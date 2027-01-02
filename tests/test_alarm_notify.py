@@ -13,6 +13,7 @@ def _run(event, *, old=None, new=None, who=None, fault=None):
         data={},
         services=SimpleNamespace(has_service=lambda *_: True, async_call=call),
         states=SimpleNamespace(get=lambda _: None),
+        config_entries=SimpleNamespace(async_get_entry=lambda _: SimpleNamespace(entry_id="01AAAAAAAAAAAA", options={})),
     )
     settings = {"sent": {}, "data": {"e1": {}}}
     entry = SimpleNamespace(entry_id="e1", title="Casa")

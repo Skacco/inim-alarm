@@ -389,6 +389,7 @@ def build_general_params_schema(
         has_primelan: bool,
         current_options: ConfigOptions | None = None,
         output_users: dict[int, str] | None = None,
+    several_panels: bool = False,
 ) -> dict:
     """The non-interval general parameters: hide unused areas, show hidden
     outputs (both backends) and the log fetch limit (PrimeLAN)."""
@@ -423,6 +424,12 @@ def build_general_params_schema(
         OptionsKey.SIDEBAR_TITLE,
         description = {"suggested_value": (current_options.sidebar_title or None) if current_options else None},
     )] = str
+    # only when there is more than one panel (or it is on already)
+    if several_panels or (current_options and current_options.sidebar_separate):
+        schema[vol.Required(
+            OptionsKey.SIDEBAR_SEPARATE,
+            default = bool(current_options.sidebar_separate) if current_options else False,
+        )] = bool
     schema[vol.Required(
         OptionsKey.SIDEBAR_ADMIN_ONLY,
         default = bool(current_options.sidebar_admin_only) if current_options else False,

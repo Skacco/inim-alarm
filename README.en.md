@@ -223,6 +223,8 @@ It helps to give these outputs recognisable names (e.g. "Open living room blind"
 ## Sidebar
 Two switches in *General parameters*: **Show the Alarm panel in the sidebar** (on by default) and **Also show the automatic dashboard in the sidebar** (off by default; the dashboard made of Home Assistant cards, `strategy: custom:inim-alarm`, shown as *Alarm (dashboard)*). **Name in the sidebar** sets the panel entry's name (empty: *Alarm*).
 
+With two or more panels on the same Home Assistant there is one page, with a menu at the top to switch between them (it reopens on the last one chosen). For one entry per panel, turn on **Separate sidebar page for this panel** in that panel's options: it gets an entry of its own, named by **Name in the sidebar** (empty: the panel's name). The switch shows only with more than one panel.
+
 ## Hide unused areas
 Hides the areas never named on the panel (with the default name like `AREA 013`) and their entities.
 

@@ -236,6 +236,8 @@ Due interruttori in *Parametri generali*:
 - **Mostra il pannello Allarme nella barra laterale** (acceso di default): il [Pannello Allarme](#pannello-allarme). Con **Nome nella barra laterale** scegli il nome della voce (di default *Allarme*).
 - **Mostra anche la plancia automatica nella barra laterale** (spento di default): la [plancia automatica](#plancia-automatica) fatta con le card di Home Assistant, già pronta come voce *Allarme (plancia)*.
 
+Con due o più centrali sullo stesso Home Assistant il pannello è uno solo, con un menu in alto per passare da una all'altra (si riapre sull'ultima scelta). Se preferisci una voce per centrale, accendi **Pagina separata nella barra laterale per questa centrale** nelle opzioni della centrale: ha una voce tutta sua, con il nome scelto in **Nome nella barra laterale** (vuoto: il nome della centrale). L'interruttore compare solo con più di una centrale.
+
 ## Push in tempo reale (opzionale, richiede PrimeLAN)
 Si appoggia alla funzione **«Gestione Api Http in uscita»** della centrale, che fa parte della Web API **PrimeLAN**: quindi è disponibile solo con la modalità PrimeLAN attiva. Se acceso, la centrale invia gli **eventi** a Home Assistant via **webhook locale**, così zone, aree, uscite e guasti si aggiornano **all'istante** senza aspettare il polling (comodo soprattutto se alzi gli intervalli di scansione per alleggerire la centrale). Il polling resta attivo come riconciliazione.
 

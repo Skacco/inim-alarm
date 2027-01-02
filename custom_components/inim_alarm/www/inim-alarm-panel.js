@@ -3005,6 +3005,11 @@ class InimAlarmPanel extends HTMLElement {
     if (this._card || this._popup) return;
     const params = new URLSearchParams(location.search);
     const tab = params.get("tab");
+    if (params.get("entry")) {   // the panel that sent the notification
+      this._askedEntry = params.get("entry");
+      params.delete("entry");
+      if (this._allRoles) this._pickRoles();
+    }
     if (!tab) {
       const start = this._startTab();
       if (arrived && this._tab !== start && location.pathname.startsWith("/inim-alarm")) {
@@ -3160,7 +3165,11 @@ class InimAlarmPanel extends HTMLElement {
   }
 
   set narrow(v) { this._narrow = v; this._sig = ""; this._maybeRender(); }
-  set panel(v) { this._panel = v; }
+  set panel(v) {
+    const before = this._panel?.config?.entry_id;
+    this._panel = v;
+    if (this._allRoles && before !== v?.config?.entry_id) { this._pickRoles(); this._sig = ""; this._maybeRender(); }
+  }
   set route(v) { this._route = v; }
 
   async _load() {
@@ -3170,7 +3179,8 @@ class InimAlarmPanel extends HTMLElement {
     try { await import("/inim_alarm/inim-zone-gauge.js"); } catch (e) { /* optional */ }
     try {
       const res = await this._hass.connection.sendMessagePromise({ type: "inim_alarm/dashboard_entities" });
-      this._roles = res.panels || [];
+      this._allRoles = res.panels || [];
+      this._pickRoles();
     } catch (e) {
       this._roles = [];
       this._error = t("Impossibile leggere le entità dell'integrazione.");
@@ -3178,6 +3188,21 @@ class InimAlarmPanel extends HTMLElement {
     this._loading = false;
     this._sig = "";
     this._maybeRender();
+  }
+
+  // The panels this page shows: a sidebar page of its own has just one, the common
+  // page those without one (all of them for cards, which choose by number). The
+  // common page opens on the panel chosen last time.
+  _pickRoles() {
+    const all = this._allRoles;
+    if (this._card || this._popup) { this._roles = all; return; }
+    const own = this._panel?.config?.entry_id;
+    const mine = all.filter((r) => own ? r.entry_id === own : !r.separate);
+    this._roles = mine.length ? mine : all;
+    let last = null;
+    try { last = localStorage.getItem("inim-panel-entry"); } catch (e) { /* no storage */ }
+    last = this._askedEntry || last;
+    this._entry = Math.max(0, this._roles.findIndex((r) => r.entry_id === last));
   }
 
   // the alarm panel entity: the PIN one if there is one; a card can ask for the other
@@ -7085,7 +7110,10 @@ class InimAlarmPanel extends HTMLElement {
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
     root.querySelector("select.entry")?.addEventListener("change", (e) => {
-      this._entry = Number(e.target.value); this._sig = ""; this._maybeRender();
+      this._entry = Number(e.target.value);
+      this._askedEntry = null;
+      try { localStorage.setItem("inim-panel-entry", this._p?.entry_id || ""); } catch (err) { /* no storage */ }
+      this._sig = ""; this._maybeRender();
     });
     root.querySelectorAll("span[data-cover], .srow .zmain[data-more]").forEach((el) => el.addEventListener("click", (e) => {
       e.stopPropagation();

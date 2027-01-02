@@ -12,7 +12,7 @@ from homeassistant.helpers.selector import (
 from .const import OptionsKey
 from ..port_exposure import async_port_reachable, port_check_result_text
 from ..models.line_resistances import LINE_RESISTANCES_SCAN_INTERVAL_MIN
-from ..const import NATIVE_PORT_CHECK_SERVER_DEFAULT, PLANCIA_README_URL
+from ..const import DOMAIN, NATIVE_PORT_CHECK_SERVER_DEFAULT, PLANCIA_README_URL
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 from .models import ConfigOptions, extract_command_partitions
 from ..entry_data import get_entry_options, get_entry_data
@@ -393,7 +393,8 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
                     self._pending[OptionsKey.WEBHOOK_ID] = webhook.async_generate_id()
                     # First activation: also surface the URL once in a notification.
                     self._notify_webhook_url = True
-            for key in (OptionsKey.SIDEBAR_PANEL, OptionsKey.SIDEBAR_DASHBOARD, OptionsKey.SIDEBAR_ADMIN_ONLY):
+            for key in (OptionsKey.SIDEBAR_PANEL, OptionsKey.SIDEBAR_DASHBOARD, OptionsKey.SIDEBAR_ADMIN_ONLY,
+                        OptionsKey.SIDEBAR_SEPARATE):
                 if key in user_input:
                     self._pending[key] = bool(user_input[key])
             # empty: the default name ("Allarme")
@@ -414,6 +415,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
                 has_primelan=self._has_primelan,
                 current_options=self._config_options(),
                 output_users=await self._output_users(),
+                several_panels = len(self.hass.config_entries.async_entries(DOMAIN)) > 1,
             )
         )
         # Not the last step: submitting returns to the menu (the single save is
@@ -603,6 +605,7 @@ class InimPrimeOptionsFlowHandler(OptionsFlowWithReload):
             sidebar_dashboard=o.get("sidebar_dashboard"),
             sidebar_title=o.get("sidebar_title"),
             sidebar_admin_only=o.get("sidebar_admin_only"),
+            sidebar_separate=o.get("sidebar_separate"),
         )
 
     def _scenario_choices(self) -> list[tuple[int, str]]:

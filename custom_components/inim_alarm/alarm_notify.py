@@ -28,7 +28,6 @@ _NOTIFY_STORE = f"{DOMAIN}.notify"
 EVENTS = ("triggered", "armed", "disarmed", "faults")
 _ALARM_KEYS = ("alarm_panel", "alarm_panel_native")
 _FAULT_PREFIX = "panel_system_fault_"
-_PANEL_PATH = "/inim-alarm?tab=allarme"   # a tap on the notification opens the Dashboard tab
 _MODES = {
     "armed_away": "Fuori casa", "armed_home": "In casa", "armed_night": "Notte",
     "armed_vacation": "Vacanza", "armed_custom_bypass": "Personalizzato",
@@ -269,7 +268,11 @@ async def _send(hass: HomeAssistant, entry_id: str, event: str, title: str, mess
     message = f"{at} · {message}" if message else at
     if not targets:
         return 0
-    data: dict = {"url": _PANEL_PATH, "clickAction": _PANEL_PATH, "tag": f"inim_{event}", "group": "inim_alarm"}
+    # a tap on the notification opens the Dashboard tab of this panel's page
+    from .sidebar import PANEL_URL_PATH, panel_path  # noqa: PLC0415
+    entry = hass.config_entries.async_get_entry(entry_id)
+    url = f"/{panel_path(entry) if entry else PANEL_URL_PATH}?tab=allarme&entry={entry_id}"
+    data: dict = {"url": url, "clickAction": url, "tag": f"inim_{event}_{entry_id[-8:]}", "group": "inim_alarm"}
     if camera:
         data["image"] = f"/api/camera_proxy/{camera}"
         data["entity_id"] = camera

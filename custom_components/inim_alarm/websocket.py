@@ -329,6 +329,7 @@ def entities_for_entry(hass: HomeAssistant, entry) -> dict:
 })
 @websocket_api.async_response
 async def ws_dashboard_entities(hass: HomeAssistant, connection, msg: dict) -> None:
+    from .sidebar import is_separate  # noqa: PLC0415
     entries = [
         entry for entry in hass.config_entries.async_entries(DOMAIN)
         if entry.state is ConfigEntryState.LOADED
@@ -353,6 +354,8 @@ async def ws_dashboard_entities(hass: HomeAssistant, connection, msg: dict) -> N
         # panel for administrators only (option): the others don't see it at all
         panel["admin_only"] = bool(entry.options.get("sidebar_admin_only"))
         panel["admin_users"] = admin_users
+        # it has a sidebar page of its own (option): not in the common one
+        panel["separate"] = is_separate(entry)
         panels.append(panel)
     connection.send_result(msg["id"], {"panels": panels})
 

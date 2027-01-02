@@ -1,7 +1,9 @@
 """Sidebar entries, both optional (integration options, General parameters).
 
 * "Allarme" (url /inim-alarm, on by default): our own panel,
-  www/inim-alarm-panel.js, registered as a custom panel.
+  www/inim-alarm-panel.js, registered as a custom panel. One page for all the
+  panels (config entries), which it lets choose; an entry can ask for a page of
+  its own instead (url /inim-alarm-<end of the entry id>, option "separate").
 * "Allarme (plancia)" (url /inim-alarm-plancia, off by default): a Lovelace dashboard
   whose default content is the ``custom:inim-alarm`` strategy. It behaves like
   a dashboard made by the user in storage mode: "Take control" and edits are
@@ -54,43 +56,65 @@ def _title(hass: HomeAssistant, titles: dict[str, str]) -> str:
     return titles["it" if str(hass.config.language or "").lower().startswith("it") else "en"]
 
 
-def _panel_title(hass: HomeAssistant) -> str:
-    """The name chosen in the options (the first entry that has one), else "Allarme"."""
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        title = str(entry.options.get(OptionsKey.SIDEBAR_TITLE) or "").strip()
-        if title:
-            return title
-    return _title(hass, PANEL_TITLE)
+def is_separate(entry) -> bool:
+    """The entry has a sidebar page of its own."""
+    return bool(entry.options.get(OptionsKey.SIDEBAR_SEPARATE)) and _has_panel(entry)
 
 
-def _admin_only(hass: HomeAssistant) -> bool:
-    """The panel for administrators only, if an entry asks for it."""
-    return any(
-        entry.options.get(OptionsKey.SIDEBAR_ADMIN_ONLY)
-        for entry in hass.config_entries.async_entries(DOMAIN)
+def panel_path(entry) -> str:
+    """Url path of the sidebar page that shows this entry."""
+    return f"{PANEL_URL_PATH}-{entry.entry_id[-8:].lower()}" if is_separate(entry) else PANEL_URL_PATH
+
+
+def _has_panel(entry) -> bool:
+    return entry.options.get(OptionsKey.SIDEBAR_PANEL, True) is not False
+
+
+def _own_title(entry) -> str:
+    return str(entry.options.get(OptionsKey.SIDEBAR_TITLE) or "").strip()
+
+
+def _sharing(hass: HomeAssistant, path: str) -> list:
+    """The entries shown by the page at this path."""
+    return [e for e in hass.config_entries.async_entries(DOMAIN) if panel_path(e) == path]
+
+
+def _panel_title(hass: HomeAssistant, path: str) -> str:
+    """The name chosen in the options (the first entry that has one), else the
+    entry's own for a page of its own and "Allarme" for the common one."""
+    entries = _sharing(hass, path)
+    title = next((name for e in entries if (name := _own_title(e))), "")
+    if not title and path != PANEL_URL_PATH and entries:
+        title = entries[0].title
+    return title or _title(hass, PANEL_TITLE)
+
+
+def _admin_only(hass: HomeAssistant, path: str) -> bool:
+    """The page for administrators only, if an entry it shows asks for it."""
+    return any(e.options.get(OptionsKey.SIDEBAR_ADMIN_ONLY) for e in _sharing(hass, path))
+
+
+def _active(entry, unloading: str | None = None) -> bool:
+    # an entry updates the sidebar at the end of its own setup, still "in progress"
+    return entry.entry_id != unloading and entry.state in (
+        ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS)
+
+
+def _wanted(hass: HomeAssistant, unloading: str | None) -> tuple[set[str], bool]:
+    """(paths of the pages, dashboard) wanted by at least one loaded entry."""
+    active = [e for e in hass.config_entries.async_entries(DOMAIN) if _active(e, unloading)]
+    return (
+        {panel_path(e) for e in active if _has_panel(e)},
+        any(e.options.get(OptionsKey.SIDEBAR_DASHBOARD, False) for e in active),
     )
-
-
-def _wanted(hass: HomeAssistant, unloading: str | None) -> tuple[bool, bool]:
-    """(panel, dashboard): wanted by at least one loaded entry."""
-    panel = dashboard = False
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        # an entry calls this at the end of its own setup, still "in progress"
-        if entry.entry_id == unloading or entry.state not in (
-            ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS
-        ):
-            continue
-        panel |= entry.options.get(OptionsKey.SIDEBAR_PANEL, True) is not False
-        dashboard |= bool(entry.options.get(OptionsKey.SIDEBAR_DASHBOARD, False))
-    return panel, dashboard
 
 
 async def async_update_sidebar(hass: HomeAssistant, unloading: str | None = None) -> None:
     """Add or remove the sidebar entries to match the options."""
     if "frontend" not in hass.config.components:
         return
-    state = hass.data.setdefault(_STATE, {"panel": False, "dashboard": False, "static": False})
-    want_panel, want_dashboard = _wanted(hass, unloading)
+    state = hass.data.setdefault(_STATE, {"pages": {}, "dashboard": False, "static": False})
+    want_pages, want_dashboard = _wanted(hass, unloading)
     if not state["static"]:
         # the panel's script also holds the dashboard card (custom:inim-alarm-card):
         # served even with the sidebar panel turned off
@@ -99,16 +123,17 @@ async def async_update_sidebar(hass: HomeAssistant, unloading: str | None = None
         hass.http.register_view(_VersionView())
         state["static"] = True
     try:
-        if want_panel and not state["panel"]:
-            await _async_register_panel(hass, state)
-            state["panel"] = True
-        elif not want_panel and state["panel"]:
-            _remove_panel(hass, PANEL_URL_PATH)
-            if state.get("unsub"):
-                state.pop("unsub")()
-            state["panel"] = False
-        if state["panel"]:
-            _track_icon(hass, state)
+        pages = state["pages"]
+        for path in set(pages) - want_pages:
+            _remove_panel(hass, path)
+            if unsub := pages.pop(path).get("unsub"):
+                unsub()
+        for path in sorted(want_pages):
+            page = pages.setdefault(path, {})
+            # also when it is already there: the options (name, administrators
+            # only) may have changed
+            _register_page(hass, path, page.setdefault("icon", PANEL_ICON))
+            _track_icon(hass, path, page)
     except Exception as err:  # noqa: BLE001 - optional
         _LOGGER.debug("Sidebar panel not updated: %r", err)
     try:
@@ -228,37 +253,40 @@ class _VersionView(HomeAssistantView):
         return web.Response(text = str(version), headers = {"Cache-Control": "no-store, max-age=0"})
 
 
-def _register_panel_entry(hass: HomeAssistant, icon: str, update: bool = False) -> None:
+def _register_page(hass: HomeAssistant, path: str, icon: str) -> None:
     from homeassistant.components import frontend
 
     # the loader, which loads the script's current version: no restart after an update
     version = int(LOADER_FILE.stat().st_mtime)
+    own = next((e.entry_id for e in _sharing(hass, path) if is_separate(e)), None)
     frontend.async_register_built_in_panel(
         hass,
         "custom",
-        sidebar_title = _panel_title(hass),
+        sidebar_title = _panel_title(hass, path),
         sidebar_icon = icon,
-        frontend_url_path = PANEL_URL_PATH,
-        require_admin = _admin_only(hass),
+        frontend_url_path = path,
+        require_admin = _admin_only(hass, path),
         config = {
             "_panel_custom": {
                 "name": PANEL_ELEMENT,
                 "module_url": f"{LOADER_URL}?v={version}",
                 "embed_iframe": False,
                 "trust_external": False,
-            }
+            },
+            # the only panel this page shows; None: all those without a page of their own
+            "entry_id": own,
         },
-        update = update,
+        update = frontend.async_panel_exists(hass, path),
     )
 
 
-def _watched(hass: HomeAssistant) -> dict[str, list[str]]:
+def _watched(hass: HomeAssistant, path: str) -> dict[str, list[str]]:
     """Entities that decide the sidebar icon, by kind."""
     from .websocket import entities_for_entry
 
     out: dict[str, list[str]] = {"count": [], "on": [], "terminal": []}
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.state not in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS):
+    for entry in _sharing(hass, path):
+        if not _active(entry):
             continue
         roles = entities_for_entry(hass, entry)
         panel = roles["panel"]
@@ -288,35 +316,23 @@ def _needs_attention(hass: HomeAssistant, watched: dict[str, list[str]]) -> bool
     return False
 
 
-def _track_icon(hass: HomeAssistant, state: dict) -> None:
+def _track_icon(hass: HomeAssistant, path: str, page: dict) -> None:
     """Swap the sidebar icon (shield / shield with "!") as things need a look."""
     from homeassistant.core import callback
     from homeassistant.helpers.event import async_track_state_change_event
 
-    if state.get("unsub"):
-        state.pop("unsub")()
-    watched = _watched(hass)
+    if page.get("unsub"):
+        page.pop("unsub")()
+    watched = _watched(hass, path)
     ids = [e for kind in watched.values() for e in kind]
 
     @callback
     def _refresh(_event=None) -> None:
         icon = PANEL_ICON_ALERT if _needs_attention(hass, watched) else PANEL_ICON
-        if icon != state.get("icon") and state.get("panel"):
-            state["icon"] = icon
-            _register_panel_entry(hass, icon, update = True)
+        if icon != page.get("icon"):
+            page["icon"] = icon
+            _register_page(hass, path, icon)
 
     if ids:
-        state["unsub"] = async_track_state_change_event(hass, ids, _refresh)
+        page["unsub"] = async_track_state_change_event(hass, ids, _refresh)
     _refresh()
-
-
-async def _async_register_panel(hass: HomeAssistant, state: dict) -> None:
-    from homeassistant.components import frontend
-
-    if frontend.async_panel_exists(hass, PANEL_URL_PATH):
-        # already there: register it again, the options (name, administrators
-        # only) may have changed
-        _register_panel_entry(hass, state.get("icon") or PANEL_ICON, update = True)
-        return
-    _register_panel_entry(hass, PANEL_ICON)
-    state["icon"] = PANEL_ICON

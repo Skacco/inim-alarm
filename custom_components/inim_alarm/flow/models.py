@@ -98,6 +98,7 @@ class ConfigOptions:
     sidebar_dashboard: bool | None = None
     sidebar_title: str | None = None
     sidebar_admin_only: bool | None = None
+    sidebar_separate: bool | None = None
 
     def to_options_dict(self) -> InimPrimeOptionsData:
         assert self.zones_scan_interval is not None
