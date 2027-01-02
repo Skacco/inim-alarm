@@ -9,7 +9,7 @@ native grows those features. Outputs come from native when it is configured
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, time as time_of_day
 import asyncio
 import re
 import time
@@ -76,7 +76,7 @@ class InimPrimeGateway:
         self._primelan = primelan
         # SmartLiving panels: a backend of its own, never combined with the
         # Prime ones. It serves zones, areas and their commands.
-        self._log_start: tuple[date, date | None] | None = None   # (day read, oldest event)
+        self._log_start: tuple[date, date | None, int] | None = None   # (day read, oldest event, length)
         self._smartliving = smartliving
         # Output labels from PrimeLAN, used to name native outputs whose
         # label the native protocol does not carry.
@@ -872,13 +872,18 @@ class InimPrimeGateway:
         take reading the whole log (PrimeLAN alone)."""
         if not (self._smartliving or self._native):
             return None
+        return (await self._log_extent())[0]
+
+    async def _log_extent(self) -> tuple[date | None, int]:
+        """(day of the oldest event, how many there are), read once a day."""
         today = date.today()
         if self._log_start is not None and self._log_start[0] == today:
-            return self._log_start[1]
+            return self._log_start[1:]
         page = await self.get_log_page(0, 1)
-        oldest = []
+        oldest, length = [], 0
         if page.capacity:   # a full log: its last records
             oldest = (await self.get_log_page(max(0, page.capacity - 10), 10)).events
+            length = page.capacity
         if not oldest:      # not full (or its size not known): where it ends
             async def _inside(offset: int) -> bool:
                 found = await self.get_log_page(offset, 1)
@@ -894,42 +899,56 @@ class InimPrimeGateway:
                 else:
                     high = middle
             oldest = (await self.get_log_page(low, 25)).events
+            length = high
         day = oldest[-1].timestamp.date() if oldest else None
-        self._log_start = (today, day)
-        return day
+        self._log_start = (today, day, length)
+        return day, length
 
     async def find_log_offset(self, day: date) -> int:
-        """An offset for get_log_page just before (at most 20 events) the newest
-        event of `day` or earlier. The log is in time order: a few short reads,
-        halving each time, instead of reading all of it."""
+        """An offset for get_log_page at, or at most 20 events before, the
+        newest event of `day` or earlier. The log is in time order: the place is
+        guessed from the dates at the two ends, closer at each read."""
         source = self._smartliving or self._native or self._primelan
         if hasattr(source, "find_log_offset"):
             await self._wait_polling_released()
             return await source.find_log_offset(day)
 
-        async def _later(offset: int) -> bool:
-            """The event at this offset is after the day."""
-            for _ in range(5):   # records of an unknown type are left out
-                page = await self.get_log_page(offset, 3)
-                if page.events:
-                    return page.events[0].timestamp.date() > day
-                if page.next_offset is None:   # past the end of the log
-                    return False
-                offset = page.next_offset
-            return False
+        if self._smartliving is not None:
+            width = 3    # each event is a request
 
-        if not await _later(0):
+            async def read_times(offset: int, count: int) -> list[datetime]:
+                return [e.timestamp.replace(tzinfo = None) for e in (await self.get_log_page(offset, count)).events]
+        else:
+            width = 50   # as quick as a few
+            await self._wait_polling_released()
+            read_times = await self._native.log_times_reader()
+        target = datetime.combine(day, time_of_day.max)
+        first_day, high = await self._log_extent()
+        if first_day is None:
             return 0
-        low, high = 0, 200
-        while await _later(high):
-            low, high = high, high * 2
-        while high - low > 20:
-            middle = (low + high) // 2
-            if await _later(middle):
-                low = middle
-            else:
-                high = middle
-        return low
+        low, high_time = -1, datetime.combine(first_day, time_of_day.min)
+        low_time = None
+        offset, tries = 0, 0
+        while True:
+            times = await read_times(offset, width)
+            if not times:
+                high = offset
+            elif times[0] <= target:
+                high, high_time = offset, times[0]
+            elif times[-1] > target:
+                low, low_time = offset + len(times) - 1, times[-1]
+            else:   # the day starts within this page
+                return offset + next(i for i, when in enumerate(times) if when <= target)
+            if high - low <= 20 or low_time is None:
+                return max(low, 0)
+            tries += 1
+            span = (low_time - high_time).total_seconds()
+            share = (low_time - target).total_seconds() / span if span > 0 else 0.5
+            # events are not evenly spread: after two guesses just halve
+            if tries > 2 or not 0 <= share <= 1:
+                share = 0.5
+            guess = low + int((high - low) * share) - width // 2
+            offset = min(max(guess, low + 1), high - 1)
 
     # ------------------------------------------------------------------
     # Commands

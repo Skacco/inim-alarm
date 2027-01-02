@@ -8,6 +8,7 @@ PrimeLAN only.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from dataclasses import replace
 
 import asyncio
@@ -1630,6 +1631,31 @@ class NativeAdapter:
     async def get_log_page(self, offset: int, count: int) -> LogPage:
         events, end, capacity = await self._read_log(count, offset)
         return LogPage(events[::-1], None if end else offset + count, capacity)
+
+    async def log_times_reader(self):
+        """A reader of the events' times alone, (offset, count) -> newest first:
+        one request each, without names, for a search through the log."""
+        from ..const import NATIVE_LOG_INFO_LENGTH, NATIVE_LOG_INFO_OPERATION
+
+        async def _info() -> extras.LogInfo:
+            return extras.parse_log_info(await self._command(
+                extras.command_payload(NATIVE_LOG_INFO_OPERATION), NATIVE_LOG_INFO_LENGTH,
+            ))
+        info = await self._call_with_reconnect(_info, kind = "log_events")
+
+        async def read(offset: int, count: int) -> list[datetime]:
+            async def _do() -> list[datetime]:
+                if not info.capacity or not info.record_size:
+                    return []
+                times = []
+                size = info.record_size
+                for first, run in extras.contiguous_runs(extras.record_indexes(info, count, offset)):
+                    block = await self._read_memory(info.address + first * size, run * size)
+                    records = (extras.parse_record(first + i, block[i * size:(i + 1) * size]) for i in range(run))
+                    times += [record.timestamp for record in records if record is not None]
+                return times[::-1]
+            return await self._call_with_reconnect(_do, kind = "log_events")
+        return read
 
     async def _read_log(self, limit: int, skip: int) -> tuple[list[UnifiedLogEvent], bool, int]:
         """Events (oldest first), whether the log has nothing before them, and
