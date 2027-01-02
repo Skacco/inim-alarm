@@ -282,3 +282,33 @@ async def test_native_and_primelan_become_native_only(hass):
     assert ir.async_get(hass).async_get_issue("inim_alarm", f"primelan_dropped_{both.entry_id}")
     assert only.data["primelan"] == {"api_key": "k"}        # PrimeLAN only: untouched
     assert ir.async_get(hass).async_get_issue("inim_alarm", f"primelan_dropped_{only.entry_id}") is None
+
+
+async def test_log_from_a_day_back(monkeypatch):
+    from datetime import date, datetime, timedelta
+    from custom_components.inim_alarm.adapters.primelan_adapter import PrimelanAdapter
+    from custom_components.inim_alarm.models.log_events import LogPage
+    # 3000 events, one every 3 hours, the newest first
+    newest = datetime(2026, 12, 31, 23)
+    log = [SimpleNamespace(id = i, timestamp = newest - timedelta(hours = 3 * i), type = "", agent = None, location = None, value = None)
+           for i in range(3000)]
+    reads = []
+
+    async def page(offset, count):
+        reads.append(count)
+        return LogPage(log[offset:offset + count], offset + count if offset + count < len(log) else None)
+    client, _ = _fake_client()
+    gateway = InimPrimeGateway(native = na.NativeAdapter(client))
+    monkeypatch.setattr(na.NativeAdapter, "get_log_page", lambda self, offset, count: page(offset, count))
+    primelan = PrimelanAdapter.__new__(PrimelanAdapter)
+
+    async def get_log_events(limit):
+        return log[:limit][::-1]
+    primelan._client = SimpleNamespace(get_log_events = get_log_events)
+
+    for day in (date(2027, 1, 1), date(2026, 12, 31), date(2026, 12, 30), date(2026, 11, 2), date(2026, 1, 10), date(2020, 1, 1)):
+        exact = sum(e.timestamp.date() > day for e in log)
+        reads.clear()
+        assert 0 <= exact - await gateway.find_log_offset(day) <= 20
+        assert len(reads) < 20
+        assert await primelan.find_log_offset(day) == exact

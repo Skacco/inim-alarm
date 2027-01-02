@@ -467,7 +467,7 @@ const EN = {
   "Tutti i terminali a riposo": "All terminals at rest",
   "Card non disponibile": "Card not available",
   "Ultimi eventi": "Latest events",
-  "Vedi tutti": "See all", "Lettura del registro…": "Reading the log…", "Altri eventi…": "More events…", "Fine del registro": "End of the log",
+  "Vedi tutti": "See all", "Lettura del registro…": "Reading the log…", "Altri eventi…": "More events…", "Fine del registro": "End of the log", "Fine del periodo": "End of the period", "Nessun evento in questo periodo": "No events in this period", "Dal": "From", "Al": "To", "Togli le date": "Clear the dates", "Ricerca degli eventi…": "Looking for the events…",
   "Cerca più indietro": "Search further back", "Registro non letto": "Log not read", "Oggi": "Today", "Ieri": "Yesterday",
   "Tutti": "All",
   "Allarmi": "Alarms",
@@ -6767,7 +6767,9 @@ class InimAlarmPanel extends HTMLElement {
     const log = this._log = cur || { entry: p.entry_id, next: 0 };
     log.loading = true; log.error = null;
     const seen = this._s(p.panel.log_events)?.attributes.events?.[0]?.timestamp;
-    this._hass.connection.sendMessagePromise({ type: "inim_alarm/log", entry_id: p.entry_id, offset: top && !first ? 0 : log.next })
+    const { from, to } = this._logDays || {};
+    const start = first && to ? { until: to } : { offset: top && !first ? 0 : log.next };
+    this._hass.connection.sendMessagePromise({ type: "inim_alarm/log", entry_id: p.entry_id, ...start })
       .then((res) => {
         // an event logged meanwhile moves the pages by one: what is already here is left out
         const key = (e) => `${e.id}|${e.timestamp}|${e.type}`;
@@ -6775,7 +6777,9 @@ class InimAlarmPanel extends HTMLElement {
         const fresh = (res.events || []).filter((e) => !known.has(key(e)));
         log.items = top && !first ? [...fresh, ...log.items] : [...(log.items || []), ...fresh];
         if (first || top) log.seen = seen;
-        if (first || !top) { log.next = res.next; log.pages = (log.pages || 0) + 1; }
+        // older than the first day asked for: nothing more to read
+        const last = (res.events || []).at(-1);
+        if (first || !top) { log.next = from && last && last.timestamp.slice(0, 10) < from ? null : res.next; log.pages = (log.pages || 0) + 1; }
       })
       .catch((err) => {
         log.error = err?.message || String(err); log.errorAt = Date.now();
@@ -6784,7 +6788,16 @@ class InimAlarmPanel extends HTMLElement {
       .finally(() => { log.loading = false; this._sig = ""; this._maybeRender(); });
   }
 
+  // the days to show ("YYYY-MM-DD", the panel's own): read again from there
+  _setLogDays(from, to) {
+    if (from && to && from > to) [from, to] = [to, from];
+    this._logDays = from || to ? { from, to } : null;
+    this._log = null;
+    this._sig = ""; this._maybeRender();
+  }
+
   _openLog() {
+    this._logDays = null;
     this._log = null;   // from the newest event
     this._tab = "registro";
     this._sig = ""; this._maybeRender();
@@ -6796,14 +6809,22 @@ class InimAlarmPanel extends HTMLElement {
     const log = this._log;
     if (log.error && !log.loading && Date.now() - log.errorAt > 6000) this._loadLog(p);   // the page was hidden meanwhile
     const newest = this._s(p.panel.log_events)?.attributes.events?.[0]?.timestamp;
-    if (log.items && !log.loading && !log.error && newest && newest !== log.seen) this._loadLog(p, true);
-    const filters = `<div class="evf">${EVENT_FILTERS.map(([k, label]) =>
+    const { from, to } = this._logDays || {};
+    // with a last day the new events are not in the list
+    if (log.items && !to && !log.loading && !log.error && newest && newest !== log.seen) this._loadLog(p, true);
+    const now = new Date(), max = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const days = `<div class="evdates"><label>${t("Dal")}<input type="date" data-logday="from" max="${max}" value="${from || ""}"></label>
+      <label>${t("Al")}<input type="date" data-logday="to" max="${max}" value="${to || ""}"></label>${from || to
+        ? `<button class="small" data-logclear title="${t("Togli le date")}" aria-label="${t("Togli le date")}"><ha-icon icon="mdi:close"></ha-icon></button>` : ""}</div>`;
+    const filters = `${days}<div class="evf">${EVENT_FILTERS.map(([k, label]) =>
       `<button class="evbtn ${this._evFilter === k ? "sel" : ""}" data-evf="${k}">${t(label)}</button>`).join("")}</div>`;
     if (!log.items) {
-      return log.error ? this._readError("Registro non letto", log.error, "") : `<div class="card muted">${t("Lettura del registro…")}</div>`;
+      return log.error ? this._readError("Registro non letto", log.error, "")
+        : `<div class="card evlog">${filters}<div class="evend muted"><span class="spin"></span>${t(to ? "Ricerca degli eventi…" : "Lettura del registro…")}</div></div>`;
     }
     const evRe = EVENT_FILTERS.find(([k]) => k === this._evFilter)?.[2];
-    const shown = log.items.filter((e) => !evRe || evRe.test(e.type || ""));
+    const shown = log.items.filter((e) => (!evRe || evRe.test(e.type || ""))
+      && (!from || e.timestamp.slice(0, 10) >= from) && (!to || e.timestamp.slice(0, 10) <= to));
     const dayOf = (d) => d.toLocaleDateString(LOCALE(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const today = new Date(), yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
     const names = { [dayOf(today)]: `${t("Oggi")} · `, [dayOf(yesterday)]: `${t("Ieri")} · ` };
@@ -6822,7 +6843,7 @@ class InimAlarmPanel extends HTMLElement {
     const mark = `${this._evFilter}|${shown.length}`;
     if (log.mark !== mark) { log.mark = mark; log.markPage = log.pages; }
     const wait = evRe && log.pages - log.markPage >= 5;
-    const foot = log.next === null ? `<div class="evend muted">${t(shown.length ? "Fine del registro" : "Nessun evento di questo tipo nel registro")}</div>`
+    const foot = log.next === null ? `<div class="evend muted">${t(from || to ? (shown.length ? (from ? "Fine del periodo" : "Fine del registro") : "Nessun evento in questo periodo") : shown.length ? "Fine del registro" : "Nessun evento di questo tipo nel registro")}</div>`
       : log.error ? this._readError("Registro non letto", log.error, "")
       : wait && !log.loading ? `<div class="evend"><button class="small" data-logmore><ha-icon icon="mdi:history"></ha-icon>${t("Cerca più indietro")}</button></div>`
       : `<div class="evend muted" data-logend><span class="spin"></span>${t("Altri eventi…")}</div>`;
@@ -7132,6 +7153,13 @@ class InimAlarmPanel extends HTMLElement {
       this._sig = ""; this._maybeRender();
     }));
     root.querySelectorAll("[data-logall]").forEach((el) => el.addEventListener("click", () => this._openLog()));
+    root.querySelectorAll("[data-logday]").forEach((el) => el.addEventListener("change", () => {
+      // a year being typed (0002…) is not a date yet
+      if (el.value && el.value < "2000") return;
+      const days = { ...(this._logDays || {}), [el.dataset.logday]: el.value || undefined };
+      this._setLogDays(days.from, days.to);
+    }));
+    root.querySelector("[data-logclear]")?.addEventListener("click", () => this._setLogDays());
     root.querySelector("[data-logmore]")?.addEventListener("click", () => {
       if (!this._log || !this._p) return;
       this._log.markPage = this._log.pages;
@@ -8294,6 +8322,10 @@ const STYLE = `
   .ev .l { color: var(--secondary-text-color); font-size: 12px; grid-column: 3; }
   .ev.imp { background: color-mix(in srgb, var(--k) 8%, transparent); border-radius: 8px; }
   .ev.imp .w { color: var(--k); font-weight: 500; }
+  .evdates { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; font-size: 14px; color: var(--secondary-text-color); }
+  .evdates label { display: flex; align-items: center; gap: 6px; }
+  .evdates input { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--divider-color);
+    background: transparent; color: var(--primary-text-color); min-width: 0; }
   .evf { display: flex; gap: 4px; margin: -4px -4px 8px; padding: 0 4px 2px; overflow-x: auto; scrollbar-width: none; }
   .evf::-webkit-scrollbar { display: none; }
   .evf .evbtn { flex: none; white-space: nowrap; }

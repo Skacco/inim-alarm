@@ -3,6 +3,7 @@ inim-terminali, inim-uscite, inim-termostati, inim-radio): which entity plays wh
 generated dashboards keep working when entities are renamed."""
 from __future__ import annotations
 
+from datetime import date
 import asyncio
 import logging
 import re
@@ -501,6 +502,8 @@ async def ws_programming(hass: HomeAssistant, connection, msg: dict) -> None:
     vol.Required("entry_id"): str,
     vol.Optional("offset", default = 0): vol.All(int, vol.Range(min = 0, max = 100000)),
     vol.Optional("count", default = 50): vol.All(int, vol.Range(min = 1, max = 100)),
+    # start from this day (YYYY-MM-DD) going back, instead of from an offset
+    vol.Optional("until"): vol.All(str, vol.Date()),
 })
 @websocket_api.async_response
 async def ws_log(hass: HomeAssistant, connection, msg: dict) -> None:
@@ -511,7 +514,11 @@ async def ws_log(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "not_found", "Panel not loaded")
         return
     try:
-        page = await entry.runtime_data.gateway.get_log_page(msg["offset"], msg["count"])
+        gateway = entry.runtime_data.gateway
+        offset = msg["offset"]
+        if "until" in msg:
+            offset = await gateway.find_log_offset(date.fromisoformat(msg["until"]))
+        page = await gateway.get_log_page(offset, msg["count"])
     except Exception as err:  # noqa: BLE001 - shown in the panel
         connection.send_error(msg["id"], "read_failed", str(err) or type(err).__name__)
         return

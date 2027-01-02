@@ -247,6 +247,10 @@ async def test_outputs_and_event_log(hass: HomeAssistant, hass_ws_client):
         answer = (await client.receive_json())["result"]
         await client.send_json({"id": 2, "type": "inim_alarm/log", "entry_id": "nope"})
         assert not (await client.receive_json())["success"]
+        # back from a day: older than everything in the log, nothing more to read
+        await client.send_json({"id": 3, "type": "inim_alarm/log", "entry_id": entry.entry_id, "until": "2001-01-01"})
+        past = await client.receive_json()
+        assert past["success"] and past["result"]["next"] is None
     assert (0x002007, bytes.fromhex("010203040506") + bytes([9, 1])) in panel.commands
     assert [e["type"] for e in answer["events"]] == ["Allarme zona"] and answer["next"] == 1
     # oldest first, like the Prime's; the pages go back in time

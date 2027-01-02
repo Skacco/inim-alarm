@@ -799,6 +799,16 @@ class PrimelanAdapter:
         end = len(events) < limit or limit >= 4000
         return LogPage(page[::-1], None if end else offset + count)
 
+    async def find_log_offset(self, day) -> int:
+        """How many events there are after this day."""
+        limit = 500
+        while True:
+            events = await self.get_log_events(limit)
+            later = sum(e.timestamp.date() > day for e in events)
+            if later < len(events) or len(events) < limit or limit >= 4000:
+                return later
+            limit *= 2
+
     async def get_log_events(self, limit: int) -> list[UnifiedLogEvent]:
         events = await self._client.get_log_events(limit = limit)
         return [

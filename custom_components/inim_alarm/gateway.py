@@ -9,6 +9,7 @@ native grows those features. Outputs come from native when it is configured
 """
 from __future__ import annotations
 
+from datetime import date
 import asyncio
 import re
 import time
@@ -864,6 +865,39 @@ class InimPrimeGateway:
             raise InimPrimeFeatureNotSupportedError("This panel has no event log")
         await self._wait_polling_released()
         return await source.get_log_page(offset, count)
+
+    async def find_log_offset(self, day: date) -> int:
+        """An offset for get_log_page just before (at most 20 events) the newest
+        event of `day` or earlier. The log is in time order: a few short reads,
+        halving each time, instead of reading all of it."""
+        source = self._smartliving or self._native or self._primelan
+        if hasattr(source, "find_log_offset"):
+            await self._wait_polling_released()
+            return await source.find_log_offset(day)
+
+        async def _later(offset: int) -> bool:
+            """The event at this offset is after the day."""
+            for _ in range(5):   # records of an unknown type are left out
+                page = await self.get_log_page(offset, 3)
+                if page.events:
+                    return page.events[0].timestamp.date() > day
+                if page.next_offset is None:   # past the end of the log
+                    return False
+                offset = page.next_offset
+            return False
+
+        if not await _later(0):
+            return 0
+        low, high = 0, 200
+        while await _later(high):
+            low, high = high, high * 2
+        while high - low > 20:
+            middle = (low + high) // 2
+            if await _later(middle):
+                low = middle
+            else:
+                high = middle
+        return low
 
     # ------------------------------------------------------------------
     # Commands
