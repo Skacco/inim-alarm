@@ -648,7 +648,7 @@ const EN = {
   "Notifica non inviata": "Notification not sent",
   "Nessun telefono con l'app Home Assistant.": "No phone with the Home Assistant app.",
   "Riavvia Home Assistant per attivare le notifiche.": "Restart Home Assistant to turn notifications on.",
-  "Allarme scattato": "Alarm triggered",
+  "Allarme scattato": "Alarm triggered", "Allarme scattato o sabotaggio": "Alarm triggered or tampering",
   "Critica: suona anche col telefono in silenzioso. Con la zona e la foto della telecamera.": "Critical: it rings even on silent. With the zone and the camera picture.",
   "Allarme inserito": "Alarm armed",
   "Con la modalità e chi l'ha inserito.": "With the mode and who armed it.",
@@ -6071,7 +6071,7 @@ class InimAlarmPanel extends HTMLElement {
     const phones = Object.keys(this._hass.services?.notify || {}).filter((s) => s.startsWith("mobile_app_")).sort();
     const nice = (s) => s.replace(/^mobile_app_/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     const EV = [
-      ["triggered", "mdi:alarm-light", "Allarme scattato", "Critica: suona anche col telefono in silenzioso. Con la zona e la foto della telecamera."],
+      ["triggered", "mdi:alarm-light", "Allarme scattato o sabotaggio", "Critica: suona anche col telefono in silenzioso. Con la zona e la foto della telecamera."],
       ["armed", "mdi:shield-lock", "Allarme inserito", "Con la modalità e chi l'ha inserito."],
       ["disarmed", "mdi:shield-off-outline", "Allarme disinserito", "Con chi l'ha disinserito."],
       ["faults", "mdi:alert", "Guasti e sabotaggi", "Mancanza rete, batteria, sabotaggio, GSM…"],

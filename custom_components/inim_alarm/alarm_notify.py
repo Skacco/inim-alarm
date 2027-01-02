@@ -120,11 +120,7 @@ def async_register(hass: HomeAssistant) -> None:
         elif key.startswith(_FAULT_PREFIX) and old.state == "off" and new.state == "on":
             hass.async_create_task(_on_fault(hass, config_entry, new.name))
         elif key == "tamper_memory" and old.state == "off" and new.state == "on":
-            # the zones say more than the areas they are in
-            names = new.attributes.get("zone") or new.attributes.get("aree") or []
-            hass.async_create_task(_send(
-                hass, config_entry.entry_id, "faults", "⚠️ Sabotaggio", ", ".join(names) or "Centrale",
-            ))
+            hass.async_create_task(_on_tamper(hass, config_entry, new.attributes))
 
     hass.bus.async_listen(EVENT_STATE_CHANGED, _listener)
 
@@ -210,6 +206,21 @@ async def _on_alarm(hass: HomeAssistant, entry, old: str, new: str) -> None:
         await _send(hass, entry.entry_id, "disarmed", "Allarme disinserito", f"da {who}" if who else "")
 
 
+async def _on_tamper(hass: HomeAssistant, entry, attributes) -> None:
+    """An alarm like the others (the siren sounds), critical, to whoever gets the
+    alarm going off. Silenced during maintenance, when devices are opened on purpose."""
+    if _muted_until(await _settings(hass), entry.entry_id):
+        return
+    from .websocket import entities_for_entry
+    numbers = set(attributes.get("zone_ids") or [])
+    zones = [z["state"] for z in entities_for_entry(hass, entry)["zones"] if z.get("zone_id") in numbers and z.get("state")]
+    zone_names, area_names = attributes.get("zone") or [], attributes.get("aree") or []
+    # the zones say more than the areas they are in
+    message = f"Zona: {', '.join(zone_names[:4])}" if zone_names else f"Area: {', '.join(area_names[:4])}"
+    camera = await _camera(hass, entry.entry_id, zones) if zones else None
+    await _send(hass, entry.entry_id, "triggered", "🚨 SABOTAGGIO!", message, critical=True, camera=camera, tag="tamper")
+
+
 async def _snapshot(hass: HomeAssistant, entry_id: str, camera: str) -> str | None:
     """Save a picture of the camera now; its URL (None if the camera did not answer)."""
     from homeassistant.components.camera import async_get_image
@@ -257,7 +268,7 @@ def _muted_until(settings: dict, entry_id: str) -> datetime | None:
 
 async def _send(hass: HomeAssistant, entry_id: str, event: str, title: str, message: str,
                 critical: bool = False, camera: str | None = None, force: bool = False,
-                target: str | None = None, test: bool = False) -> int:
+                target: str | None = None, test: bool = False, tag: str | None = None) -> int:
     settings = await _settings(hass)
     # maintenance: everything is silenced except the alarm going off (and the tests)
     if not critical and not test and _muted_until(settings, entry_id):
@@ -278,7 +289,7 @@ async def _send(hass: HomeAssistant, entry_id: str, event: str, title: str, mess
     from .sidebar import PANEL_URL_PATH, panel_path  # noqa: PLC0415
     entry = hass.config_entries.async_get_entry(entry_id)
     url = f"/{panel_path(entry) if entry else PANEL_URL_PATH}?tab=allarme&entry={entry_id}"
-    data: dict = {"url": url, "clickAction": url, "tag": f"inim_{event}_{entry_id[-8:]}", "group": "inim_alarm"}
+    data: dict = {"url": url, "clickAction": url, "tag": f"inim_{tag or event}_{entry_id[-8:]}", "group": "inim_alarm"}
     if camera:
         data["image"] = f"/api/camera_proxy/{camera}"
         data["entity_id"] = camera

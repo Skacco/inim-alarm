@@ -433,7 +433,8 @@ class TamperMemoryBinarySensor(
     @property
     def extra_state_attributes(self) -> dict:
         areas, zones = self._tampered()
-        return {"aree": list(areas.values()), "zone": list(zones.values()), "partition_ids": list(areas)}
+        return {"aree": list(areas.values()), "zone": list(zones.values()), 
+                "partition_ids": list(areas), "zone_ids": list(zones)}
 
 
 # Panel flags (native link): tampers of the panel and of its devices, service
