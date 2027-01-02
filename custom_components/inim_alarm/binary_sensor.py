@@ -6,7 +6,7 @@ from .runtime_data import InimPrimeConfigEntry
 from .models.system_faults import UNIFIED_EXPOSED_SYSTEM_FAULTS
 
 from .entities.panel import SystemFaultBinarySensor, BackendConnectivityBinarySensor, PanelFlagBinarySensor, \
-    PANEL_FLAG_INFO
+    TamperMemoryBinarySensor, PANEL_FLAG_INFO
 from .entities.partition import PartitionAlarmMemoryBinarySensor
 from .entities.timer import TimerActiveBinarySensor, TimerEnabledBinarySensor
 from .entities.zone import ZoneStateBinarySensor, ZoneAlarmMemoryBinarySensor
@@ -34,6 +34,8 @@ async def async_setup_entry(hass, entry: InimPrimeConfigEntry, async_add_entitie
     if partitions_coordinator is not None:
         for partition in partitions_coordinator.gateway.partitions.values():
             entities.append(PartitionAlarmMemoryBinarySensor(partitions_coordinator, partition))
+        if partitions_coordinator.gateway.native_adapter is not None:
+            entities.append(TamperMemoryBinarySensor(partitions_coordinator, zones_coordinator))
 
     if system_faults_coordinator is not None:
         known = system_faults_coordinator.gateway.system_faults_known

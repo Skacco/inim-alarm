@@ -119,6 +119,12 @@ def async_register(hass: HomeAssistant) -> None:
             hass.async_create_task(_on_alarm(hass, config_entry, old.state, new.state))
         elif key.startswith(_FAULT_PREFIX) and old.state == "off" and new.state == "on":
             hass.async_create_task(_on_fault(hass, config_entry, new.name))
+        elif key == "tamper_memory" and old.state == "off" and new.state == "on":
+            # the zones say more than the areas they are in
+            names = new.attributes.get("zone") or new.attributes.get("aree") or []
+            hass.async_create_task(_send(
+                hass, config_entry.entry_id, "faults", "⚠️ Sabotaggio", ", ".join(names) or "Centrale",
+            ))
 
     hass.bus.async_listen(EVENT_STATE_CHANGED, _listener)
 

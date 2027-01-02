@@ -291,7 +291,7 @@ def _watched(hass: HomeAssistant, path: str) -> dict[str, list[str]]:
         roles = entities_for_entry(hass, entry)
         panel = roles["panel"]
         out["count"] += [panel[k] for k in ("zone_alarm_memories", "partition_alarm_memories") if k in panel]
-        out["on"] += roles["faults"]
+        out["on"] += roles["faults"] + [panel[k] for k in ("tamper_memory",) if k in panel]
         out["terminal"] += [t["resistance"] for t in roles["terminals"]]
     return out
 

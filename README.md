@@ -273,6 +273,7 @@ L'integrazione raggruppa le entità in pochi dispositivi.
 ## Centrale Inim
 Rappresenta la centrale.
 - **Sensori:** Zone escluse, Memorie allarme zone, Memorie allarme aree, Scenario attivo.
+- **Memoria sabotaggio** (Prime, modalità Native): acceso se una linea o un'area è stata sabotata, anche se il sabotaggio è finito, finché non cancelli le memorie. Gli attributi `zone` e `aree` dicono quali.
 - **Diagnostica:** Tensione alimentazione, i sensori di **guasto** (Batteria scarica, Guasto rete, Linea telefonica assente, Disturbo radio, Sabotaggio, Guasto GSM, Guasto Internet, ecc.) e i sensori di **connessione** per modalità di integrazione (**Connessione Native** o **Connessione PrimeLAN**, `connectivity`): accesi quando l'ultimo polling della modalità è andato a buon fine, con l'attributo `ultimo_ok` (aggiornato al massimo una volta al minuto). Hanno anche due attributi a solo scopo diagnostico, `ultima_caduta` e `durata_ultima_caduta` (in secondi): è normale vederli aggiornati spesso, vedi la nota qui sotto.
 - **Nota sulle cadute di connessione:** ogni ~71,6 minuti la centrale può riavviare le proprie connessioni di rete per circa 11 secondi, se in quel momento è aperta una connessione. L'integrazione chiude le sue connessioni (Native e, se configurata, PrimeLAN) per circa un secondo attorno a quegli istanti per evitarlo, mantenendo comunque stati e comandi.
 - **Registro eventi** (event entity): traccia i log della centrale. Non è in tempo reale (vedi sezione sulla card del registro).

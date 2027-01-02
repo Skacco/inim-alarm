@@ -21,6 +21,7 @@ class UnifiedZone:
     alarm_memory: bool | None
     native_status_bytes: bytes | None = None
     native_state_str: str | None = None
+    tamper_memory: bool | None = None   # Prime, native link only
 
     ### Special methods
     def __hash__(self) -> int:
