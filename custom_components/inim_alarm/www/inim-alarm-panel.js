@@ -6813,8 +6813,12 @@ class InimAlarmPanel extends HTMLElement {
     // with a last day the new events are not in the list
     if (log.items && !to && !log.loading && !log.error && newest && newest !== log.seen) this._loadLog(p, true);
     const now = new Date(), max = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const days = `<div class="evdates"><label>${t("Dal")}<input type="date" data-logday="from" max="${max}" value="${from || ""}"></label>
-      <label>${t("Al")}<input type="date" data-logday="to" max="${max}" value="${to || ""}"></label>${from || to
+    // the date as written in Home Assistant's language, not in the browser's: the
+    // browser's own field lies invisible on top of it and opens the calendar
+    const pick = (key, label, v) => `<label>${t(label)}<span class="dpick"><span>${v
+      ? esc(new Date(`${v}T12:00`).toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit", year: "numeric" })) : "––/––/––––"}</span><ha-icon icon="mdi:calendar"></ha-icon>
+      <input type="date" data-logday="${key}" max="${max}" value="${v || ""}"></span></label>`;
+    const days = `<div class="evdates">${pick("from", "Dal", from)}${pick("to", "Al", to)}${from || to
         ? `<button class="small" data-logclear title="${t("Togli le date")}" aria-label="${t("Togli le date")}"><ha-icon icon="mdi:close"></ha-icon></button>` : ""}</div>`;
     const filters = `${days}<div class="evf">${EVENT_FILTERS.map(([k, label]) =>
       `<button class="evbtn ${this._evFilter === k ? "sel" : ""}" data-evf="${k}">${t(label)}</button>`).join("")}</div>`;
@@ -7153,6 +7157,9 @@ class InimAlarmPanel extends HTMLElement {
       this._sig = ""; this._maybeRender();
     }));
     root.querySelectorAll("[data-logall]").forEach((el) => el.addEventListener("click", () => this._openLog()));
+    root.querySelectorAll("[data-logday]").forEach((el) => el.addEventListener("click", () => {
+      try { el.showPicker(); } catch (e) { /* the browser opens it by itself */ }
+    }));
     root.querySelectorAll("[data-logday]").forEach((el) => el.addEventListener("change", () => {
       // a year being typed (0002…) is not a date yet
       if (el.value && el.value < "2000") return;
@@ -8324,8 +8331,11 @@ const STYLE = `
   .ev.imp .w { color: var(--k); font-weight: 500; }
   .evdates { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; font-size: 14px; color: var(--secondary-text-color); }
   .evdates label { display: flex; align-items: center; gap: 6px; }
-  .evdates input { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--divider-color);
-    background: transparent; color: var(--primary-text-color); min-width: 0; }
+  .dpick { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid var(--divider-color); color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  .dpick ha-icon { --mdc-icon-size: 16px; color: var(--secondary-text-color); }
+  .dpick:focus-within { border-color: var(--primary-color); }
+  .dpick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
   .evf { display: flex; gap: 4px; margin: -4px -4px 8px; padding: 0 4px 2px; overflow-x: auto; scrollbar-width: none; }
   .evf::-webkit-scrollbar { display: none; }
   .evf .evbtn { flex: none; white-space: nowrap; }

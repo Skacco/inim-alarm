@@ -355,7 +355,7 @@ Le schede sono in alto, come nelle plance di Home Assistant (su telefono solo le
 - **Aree, zone aperte, memorie, zone escluse, guasti**: affiancate due per riga, una card solo per quello che c'è; il resto in una riga verde "nessuna memoria · nessuna esclusione · nessun guasto" (sopra il registro, su schermo largo).
 - **Casa**: la [Casa 3D](#casa-3d) del piano scelto, gli altri piani in piccolo accanto (un tocco per cambiare piano) e le telecamere preferite.
 - **Preferiti**: uscite, tapparelle, termostati e telecamere scelti con la ⭐ nelle altre schede; con *Riordina* li metti nell'ordine che vuoi.
-- **Registro eventi** con icone per tipo e filtro *Tutti / Allarmi* (toccando il titolo si apre il registro completo, che si legge scorrendo e si può limitare a un periodo con **Dal** e **Al**), e sotto il riepilogo degli **ultimi 7 giorni**. Aree, Casa e registro si possono chiudere: la scelta viene ricordata per ogni utente.
+- **Registro eventi** con icone per tipo e filtro *Tutti / Allarmi* (toccando il titolo si apre il registro completo, che si legge scorrendo e si può limitare a un periodo con **Dal** e **Al**; la centrale conserva gli ultimi 4000 eventi sulle Prime, da 250 a 1000 sulle SmartLiving secondo il modello), e sotto il riepilogo degli **ultimi 7 giorni**. Aree, Casa e registro si possono chiudere: la scelta viene ricordata per ogni utente.
 
 <img width="900" alt="Dashboard completa: aree e zone, la Casa 3D con gli altri piani e le telecamere, preferiti, ultimi 7 giorni accanto al registro" src="https://raw.githubusercontent.com/Skacco/inim-alarm/main/docs/pannello-dashboard-intera.png" />
 
