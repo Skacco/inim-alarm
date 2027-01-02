@@ -284,20 +284,23 @@ async def test_native_and_primelan_become_native_only(hass):
     assert ir.async_get(hass).async_get_issue("inim_alarm", f"primelan_dropped_{only.entry_id}") is None
 
 
-async def _times_reader(page):
+async def _search(search, page):
     async def read(offset, count):
         return [e.timestamp for e in (await page(offset, count)).events]
-    return read
+    return await search(read)
 
 
 async def test_log_times_match_the_events():
     client, _ = _fake_client()
     adapter = na.NativeAdapter(client)
     events = (await adapter.get_log_page(0, 6)).events
-    read = await adapter.log_times_reader()
-    assert await read(0, 6) == [e.timestamp for e in events]
-    assert await read(2, 3) == [e.timestamp for e in events[2:5]]
-    assert await read(100_000, 50) == []
+
+    async def search(read):
+        assert await read(0, 6) == [e.timestamp for e in events]
+        assert await read(2, 3) == [e.timestamp for e in events[2:5]]
+        assert await read(100_000, 50) == []
+        return 7
+    assert await adapter.search_log(search) == 7
 
 
 async def test_log_from_a_day_back(monkeypatch):
@@ -316,7 +319,7 @@ async def test_log_from_a_day_back(monkeypatch):
     client, _ = _fake_client()
     gateway = InimPrimeGateway(native = na.NativeAdapter(client))
     monkeypatch.setattr(na.NativeAdapter, "get_log_page", lambda self, offset, count: page(offset, count))
-    monkeypatch.setattr(na.NativeAdapter, "log_times_reader", lambda self: _times_reader(page))
+    monkeypatch.setattr(na.NativeAdapter, "search_log", lambda self, search: _search(search, page))
     primelan = PrimelanAdapter.__new__(PrimelanAdapter)
 
     async def get_log_events(limit):
@@ -364,7 +367,7 @@ async def test_log_from_a_day_back_with_uneven_events(monkeypatch):
         return LogPage(log[offset:offset + count], offset + count if offset + count < 4000 else None, 4000)
     client, _ = _fake_client()
     monkeypatch.setattr(na.NativeAdapter, "get_log_page", page)
-    monkeypatch.setattr(na.NativeAdapter, "log_times_reader", lambda self: _times_reader(lambda o, c: page(None, o, c)))
+    monkeypatch.setattr(na.NativeAdapter, "search_log", lambda self, search: _search(search, lambda o, c: page(None, o, c)))
     gateway = InimPrimeGateway(native = na.NativeAdapter(client))
     await gateway.log_start()
     counts = []
