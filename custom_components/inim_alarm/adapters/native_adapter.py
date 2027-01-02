@@ -156,6 +156,7 @@ def _zone_to_unified(zone: NativeZone, terminal: NativeTerminal) -> UnifiedZone:
             alarm_memory = zone.zone_status.alarm_memory,
             native_status_bytes = terminal.terminal_status.raw,
             native_state_str = zone.zone_status.state.name,
+            tamper_memory = zone.zone_status.tamper_memory,
         )
 
     return unified_zone
@@ -181,6 +182,7 @@ def _partition_to_unified(partition: NativePartition) -> UnifiedPartition:
             arming_status = _ARMING_STATUS_MAP[partition.status.arming_status],
             partition_state = _PARTITION_STATE_MAP[partition.status.partition_state],
             alarm_memory = partition.status.alarm_memory,
+            tamper_memory = partition.status.tamper_memory,
         )
 
     return unified_partition

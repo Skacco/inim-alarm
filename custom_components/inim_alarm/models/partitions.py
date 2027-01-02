@@ -22,6 +22,7 @@ class UnifiedPartition:
     arming_status: UnifiedArmingStatus | None
     partition_state: UnifiedPartitionState | None
     alarm_memory: bool | None
+    tamper_memory: bool | None = None   # Prime, native link only
 
     ### Special methods
     def __hash__(self) -> int:

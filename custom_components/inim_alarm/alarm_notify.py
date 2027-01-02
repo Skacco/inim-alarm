@@ -25,9 +25,10 @@ _LOGGER = logging.getLogger(__name__)
 _NOTIFY = f"{DOMAIN}_notify"
 _NOTIFY_STORE = f"{DOMAIN}.notify"
 # triggered: the alarm goes off (critical: it rings even with the phone on silent)
-EVENTS = ("triggered", "armed", "disarmed", "faults")
+EVENTS = ("triggered", "tamper", "armed", "disarmed", "faults")
 _ALARM_KEYS = ("alarm_panel", "alarm_panel_native")
 _FAULT_PREFIX = "panel_system_fault_"
+_TAMPER_FAULT = "panel_system_fault_sabotage_fault"
 _MODES = {
     "armed_away": "Fuori casa", "armed_home": "In casa", "armed_night": "Notte",
     "armed_vacation": "Vacanza", "armed_custom_bypass": "Personalizzato",
@@ -78,11 +79,24 @@ def _move_old_shots(hass: HomeAssistant) -> None:
             pass
 
 
+def _with_tamper(data: dict) -> dict:
+    """Once, when tampering became a choice of its own (2.1): on for the phones
+    that got the alarm going off or the faults, where it was before."""
+    if not data.get("tamper_choice"):
+        data["tamper_choice"] = True
+        for conf in [c for c in data.values() if isinstance(c, dict)]:
+            lists = list(conf["phones"].values()) if isinstance(conf.get("phones"), dict) else [conf.get("events")]
+            for events in lists:
+                if isinstance(events, list) and {"triggered", "faults"} & set(events) and "tamper" not in events:
+                    events.append("tamper")
+    return data
+
+
 async def _settings(hass: HomeAssistant) -> dict:
     data = hass.data.get(_NOTIFY)
     if data is None:
         store = Store(hass, 1, _NOTIFY_STORE)
-        data = {"store": store, "data": await store.async_load() or {}, "sent": {}}
+        data = {"store": store, "data": _with_tamper(await store.async_load() or {}), "sent": {}}
         hass.data[_NOTIFY] = data
     return data
 
@@ -117,8 +131,13 @@ def async_register(hass: HomeAssistant) -> None:
         key = entity.unique_id[len(prefix):] if entity.unique_id.startswith(prefix) else ""
         if key in _ALARM_KEYS:
             hass.async_create_task(_on_alarm(hass, config_entry, old.state, new.state))
+        elif key == _TAMPER_FAULT and old.state == "off" and new.state == "on":
+            # of the panel or of a device (keypad, siren...): it does not say which
+            hass.async_create_task(_on_tamper(hass, config_entry, {}))
         elif key.startswith(_FAULT_PREFIX) and old.state == "off" and new.state == "on":
             hass.async_create_task(_on_fault(hass, config_entry, new.name))
+        elif key == "tamper_memory" and old.state == "off" and new.state == "on":
+            hass.async_create_task(_on_tamper(hass, config_entry, new.attributes))
 
     hass.bus.async_listen(EVENT_STATE_CHANGED, _listener)
 
@@ -202,6 +221,31 @@ async def _on_alarm(hass: HomeAssistant, entry, old: str, new: str) -> None:
     elif new == "disarmed" and (old.startswith("armed_") or old in ("triggered", "pending", "disarming")):
         who = await _who(hass, entry.entry_id)
         await _send(hass, entry.entry_id, "disarmed", "Allarme disinserito", f"da {who}" if who else "")
+
+
+async def _on_tamper(hass: HomeAssistant, entry, attributes) -> None:
+    """Critical like the alarm (the siren sounds), but silenced during maintenance,
+    when devices are opened on purpose."""
+    settings = await _settings(hass)
+    if _muted_until(settings, entry.entry_id):
+        return
+    zone_names, area_names = attributes.get("zone") or [], attributes.get("aree") or []
+    # a tampered line also sets the panel's general tamper: that one, which does
+    # not say where, is left out right after one that does
+    key = f"{entry.entry_id}:tamper"
+    if zone_names or area_names:
+        settings["sent"][key] = time.monotonic()
+    elif time.monotonic() - settings["sent"].get(key, float("-inf")) < 120:
+        return
+    from .websocket import entities_for_entry
+    numbers = set(attributes.get("zone_ids") or [])
+    zones = [z["state"] for z in entities_for_entry(hass, entry)["zones"]
+             if z.get("zone_id") in numbers and z.get("state")] if numbers else []
+    # the zones say more than the areas they are in
+    message = (f"Zona: {', '.join(zone_names[:4])}" if zone_names
+               else f"Area: {', '.join(area_names[:4])}" if area_names else "Centrale o periferica")
+    camera = await _camera(hass, entry.entry_id, zones) if zones else None
+    await _send(hass, entry.entry_id, "tamper", "🚨 SABOTAGGIO!", message, critical=True, camera=camera)
 
 
 async def _snapshot(hass: HomeAssistant, entry_id: str, camera: str) -> str | None:
@@ -335,6 +379,8 @@ async def ws_notify_test(hass: HomeAssistant, connection, msg: dict) -> None:
         cam = await _camera(hass, entry_id, [])
         sent = await _send(hass, entry_id, "triggered", "🚨 ALLARME!", "Zona: prova",
                            critical=True, camera=cam, target=target, test=True)
+    elif event == "tamper":
+        sent = await _send(hass, entry_id, "tamper", "🚨 SABOTAGGIO!", "Zona: prova", critical=True, target=target, test=True)
     elif event == "armed":
         sent = await _send(hass, entry_id, "armed", "Allarme inserito", "Fuori casa", target=target, test=True)
     elif event == "disarmed":

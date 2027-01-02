@@ -393,6 +393,50 @@ class PartitionsAlarmMemoryCountSensor(
         return self.coordinator.gateway.count_partition_alarm_memories
 
 
+class TamperMemoryBinarySensor(
+    CoordinatorEntity[InimPrimePartitionsUpdateCoordinator],
+    BinarySensorEntity,
+):
+    """An area or a zone was tampered with: on until the memories are cleared,
+    also when it is over (Prime, native link)."""
+    _attr_name = "Memoria sabotaggio"
+    _attr_icon = "mdi:shield-alert"
+    _attr_device_class = BinarySensorDeviceClass.TAMPER
+
+    def __init__(
+            self,
+            coordinator: InimPrimePartitionsUpdateCoordinator,
+            zones_coordinator: InimPrimeZonesUpdateCoordinator | None,
+    ):
+        super().__init__(coordinator)
+        self._zones_coordinator = zones_coordinator
+        self._attr_unique_id = f"{self.coordinator.serial_number}_tamper_memory"
+        self._attr_device_info = create_panel_device_info(self.coordinator.serial_number)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._zones_coordinator is not None:
+            self.async_on_remove(self._zones_coordinator.async_add_listener(self._handle_coordinator_update))
+
+    def _tampered(self) -> tuple[dict[int, str], dict[int, str]]:
+        gateway = self.coordinator.gateway
+
+        def names(items) -> dict[int, str]:
+            return {i: (x.label or "").replace("\x00", "").strip() or str(i)
+                    for i, x in (items or {}).items() if x.tamper_memory}
+        return names(gateway.all_partitions), names(gateway.zones)
+
+    @property
+    def is_on(self) -> bool:
+        return any(self._tampered())
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        areas, zones = self._tampered()
+        return {"aree": list(areas.values()), "zone": list(zones.values()), 
+                "partition_ids": list(areas), "zone_ids": list(zones)}
+
+
 # Panel flags (native link): tampers of the panel and of its devices, service
 # jumper and programming mode, as Prime/STUDIO's System page shows them.
 PANEL_FLAG_INFO: dict[str, tuple[str, str, BinarySensorDeviceClass | None]] = {

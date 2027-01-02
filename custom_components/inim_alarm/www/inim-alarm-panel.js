@@ -278,7 +278,7 @@ const EN = {
   "Aree": "Areas",
   "Cancella memoria": "Clear memory",
   "Zone aperte": "Open zones",
-  "Memorie di allarme": "Alarm memories",
+  "Memorie di allarme": "Alarm memories", "Memorie di sabotaggio": "Tamper memories", "memoria sabotaggio": "tamper memory", "sabotaggio": "tampering",
   "Cancella tutte le memorie": "Clear all memories",
   "Zone escluse": "Bypassed zones",
   "Includi tutte": "Unbypass all",
@@ -648,14 +648,14 @@ const EN = {
   "Notifica non inviata": "Notification not sent",
   "Nessun telefono con l'app Home Assistant.": "No phone with the Home Assistant app.",
   "Riavvia Home Assistant per attivare le notifiche.": "Restart Home Assistant to turn notifications on.",
-  "Allarme scattato": "Alarm triggered",
+  "Allarme scattato": "Alarm triggered", "Critica, come l'allarme. Di una zona, un'area, la centrale o una periferica.": "Critical, like the alarm. Of a zone, an area, the panel or a device.",
   "Critica: suona anche col telefono in silenzioso. Con la zona e la foto della telecamera.": "Critical: it rings even on silent. With the zone and the camera picture.",
   "Allarme inserito": "Alarm armed",
   "Con la modalità e chi l'ha inserito.": "With the mode and who armed it.",
   "Allarme disinserito": "Alarm disarmed",
   "Con chi l'ha disinserito.": "With who disarmed it.",
   "Guasti e sabotaggi": "Faults and tampering",
-  "Mancanza rete, batteria, sabotaggio, GSM…": "Power loss, battery, tampering, GSM…",
+  "Mancanza rete, batteria, GSM…": "Power loss, battery, GSM…",
   "Automatica": "Automatic",
   "Nessuna": "None",
   "Telecamera da mostrare in caso d'allarme": "Camera shown on alarm",
@@ -3521,10 +3521,13 @@ class InimAlarmPanel extends HTMLElement {
     const bypassed = zones.filter((z) => this._s(z.bypass)?.state === "on");
     const memories = zones.filter((z) => this._s(z.alarm_memory)?.state === "on");
     const faults = (p.faults || []).filter((f) => this._s(f)?.state === "on");
+    const tamper = this._s(p.panel.tamper_memory);   // the areas and zones tampered with, until cleared
+    const tampered = tamper?.state === "on" ? tamper.attributes : null;
     const summary = [
       open.length && `${open.length} ${t(open.length === 1 ? "zona aperta" : "zone aperte")}`,
       bypassed.length && `${bypassed.length} ${t(bypassed.length === 1 ? "esclusa" : "escluse")}`,
       memories.length && `${memories.length} ${t(memories.length === 1 ? "memoria" : "memorie")}`,
+      tampered && t("sabotaggio"),
       faults.length && `${faults.length} ${t(faults.length === 1 ? "guasto" : "guasti")}`,
     ].filter(Boolean).join(" · ") || t("Tutto regolare");
 
@@ -3629,12 +3632,13 @@ class InimAlarmPanel extends HTMLElement {
       const st = this._s(a.state)?.state;
       const arm = this._s(a.arming)?.state;
       const mem = this._s(a.alarm_memory)?.state === "on";
+      const tmem = (tampered?.partition_ids || []).includes(Number(a.partition_id));
       const cls = st === "alarm" || st === "tamper" ? "alarm" : arm && arm !== "disarmed" ? "armed" : "ok";
       return `
         <div class="area ${cls}" data-more="${esc(a.arming || a.state)}">
           <div class="area-name"><ha-icon icon="${nameIcon(a.name || "", false, "mdi:home-outline")}"></ha-icon><span class="aname">${esc(a.name || this._name(a.state))}</span>${areaInfo(a)}</div>
-          <div class="area-arm">${esc(t(ARMING[arm] || arm || "—"))}${st && st !== "ok" ? ` · <b>${esc(t(AREA_STATE[st] || st))}</b>` : ""}${mem ? ` · <b>${t("memoria")}</b>` : ""}</div>
-          ${mem && a.reset_memory ? `<button class="small" data-press="${esc(a.reset_memory)}">${t("Cancella memoria")}</button>` : ""}
+          <div class="area-arm">${esc(t(ARMING[arm] || arm || "—"))}${st && st !== "ok" ? ` · <b>${esc(t(AREA_STATE[st] || st))}</b>` : ""}${mem ? ` · <b>${t("memoria")}</b>` : ""}${tmem ? ` · <b>${t("memoria sabotaggio")}</b>` : ""}</div>
+          ${(mem || tmem) && a.reset_memory ? `<button class="small" data-press="${esc(a.reset_memory)}">${t("Cancella memoria")}</button>` : ""}
         </div>`;
     }).join("");
 
@@ -3685,7 +3689,13 @@ class InimAlarmPanel extends HTMLElement {
     else empty.push(t("nessuna zona aperta"));
     if (memories.length) boxes.push(box(t("Memorie di allarme"), "mdi:alarm-light-outline", memories.length, chips(memories, "orange", "mdi:history"),
       p.panel.reset_memories ? `<button class="small" data-press="${esc(p.panel.reset_memories)}">${t("Cancella tutte le memorie")}</button>` : "", "mem"));
-    else empty.push(t("nessuna memoria"));
+    else if (!tampered) empty.push(t("nessuna memoria"));
+    if (tampered) {
+      const list = [...(tampered.zone || []).map((n) => [n, "mdi:shield-alert-outline"]), ...(tampered.aree || []).map((n) => [n, "mdi:home-alert-outline"])];
+      boxes.push(box(t("Memorie di sabotaggio"), "mdi:shield-alert-outline", list.length,
+        list.map(([n, icon]) => `<button class="chip orange" data-more="${esc(p.panel.tamper_memory)}"><ha-icon icon="${icon}"></ha-icon>${esc(n)}</button>`).join(""),
+        p.panel.reset_memories ? `<button class="small" data-press="${esc(p.panel.reset_memories)}">${t("Cancella tutte le memorie")}</button>` : "", "tmem"));
+    }
     if (bypassed.length) boxes.push(box(t("Zone escluse"), "mdi:shield-remove-outline", bypassed.length, chips(bypassed, "grey", "mdi:minus-circle"),
       p.panel.reset_bypasses ? `<button class="small" data-icon="mdi:shield-plus-outline" data-press="${esc(p.panel.reset_bypasses)}">${t("Includi tutte")}</button>` : "", "byp"));
     else empty.push(t("nessuna esclusione"));
@@ -6062,9 +6072,10 @@ class InimAlarmPanel extends HTMLElement {
     const nice = (s) => s.replace(/^mobile_app_/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     const EV = [
       ["triggered", "mdi:alarm-light", "Allarme scattato", "Critica: suona anche col telefono in silenzioso. Con la zona e la foto della telecamera."],
+      ["tamper", "mdi:shield-alert", "Sabotaggio", "Critica, come l'allarme. Di una zona, un'area, la centrale o una periferica."],
       ["armed", "mdi:shield-lock", "Allarme inserito", "Con la modalità e chi l'ha inserito."],
       ["disarmed", "mdi:shield-off-outline", "Allarme disinserito", "Con chi l'ha disinserito."],
-      ["faults", "mdi:alert", "Guasti e sabotaggi", "Mancanza rete, batteria, sabotaggio, GSM…"],
+      ["faults", "mdi:alert", "Guasti", "Mancanza rete, batteria, GSM…"],
     ];
     if (!phones.length) return `<div class="card muted">${t("Nessun telefono con l'app Home Assistant.")}</div>${this._tabsCard(p)}`;
     const any = Object.values(n.phones).some((ev) => ev.length);
@@ -6097,7 +6108,7 @@ class InimAlarmPanel extends HTMLElement {
         <button class="small ${asking ? "confirm" : ""}" data-notifytest ${any || to ? "" : "disabled"}>
           <ha-icon icon="${asking ? "mdi:alert-circle-outline" : "mdi:send"}"></ha-icon>${t(asking ? "Tocca di nuovo per confermare" : "Invia una prova")}</button>
       </div>
-      <div class="muted nsmall">${t("Arriva come «🧪 PROVA», anche con le notifiche silenziate. «Tutti» = chi l'ha spuntata; un telefono = solo lui.")}${ev === "triggered" ? ` <b>${t("Suona come un allarme vero, anche col telefono in silenzioso.")}</b>` : ""}</div>
+      <div class="muted nsmall">${t("Arriva come «🧪 PROVA», anche con le notifiche silenziate. «Tutti» = chi l'ha spuntata; un telefono = solo lui.")}${["triggered", "tamper"].includes(ev) ? ` <b>${t("Suona come un allarme vero, anche col telefono in silenzioso.")}</b>` : ""}</div>
     </div>`;
   }
 

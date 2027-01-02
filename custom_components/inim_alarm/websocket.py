@@ -49,6 +49,7 @@ _PANEL_ROLES = {
     "count_bypassed_zones": "bypassed_zones",
     "count_zone_alarm_memories": "zone_alarm_memories",
     "count_partition_alarm_memories": "partition_alarm_memories",
+    "tamper_memory": "tamper_memory",
     "disable_all_zone_bypasses": "reset_bypasses",
     "reset_all_partition_memories": "reset_memories",
     "panel_log_events": "log_events",
